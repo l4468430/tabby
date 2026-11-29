@@ -1,0 +1,77 @@
+import { ConfigProvider } from 'tabby-core'
+
+/** @hidden */
+export class SessionToolsConfigProvider extends ConfigProvider {
+    defaults = {
+        sessionTools: {
+            log: {
+                enabled: true,
+                autoStartTypes: ['ssh', 'serial', 'telnet'],
+                directory: '~/Documents/Tabby/logs',
+                fileNamePattern: '{name}_{date}_{time}.log',
+                onExistingFile: 'append',
+                lineTimestamp: true,
+                logInput: false,
+            },
+            timestamp: {
+                format: 'YYYY-MM-DD HH:mm:ss',
+                inTerminal: false,
+            },
+            compose: {
+                enabled: true,
+                historySize: 200,
+                persistHistory: true,
+                historyScope: 'global',
+            },
+            highlight: {
+                enabled: false,
+                rules: [
+                    {
+                        enabled: true,
+                        pattern: 'error|failed|failure|critical|fatal|denied|panic',
+                        isRegex: true,
+                        caseSensitive: false,
+                        foreground: '#ff5252',
+                        background: null,
+                        bold: true,
+                    },
+                    {
+                        enabled: true,
+                        pattern: 'warn|warning',
+                        isRegex: true,
+                        caseSensitive: false,
+                        foreground: '#ffd740',
+                        background: null,
+                        bold: false,
+                    },
+                    {
+                        enabled: true,
+                        pattern: 'success|succeeded|ok|passed|connected',
+                        isRegex: true,
+                        caseSensitive: false,
+                        foreground: '#00e676',
+                        background: null,
+                        bold: false,
+                    },
+                ],
+            },
+            quickCommands: [],
+            autoReconnect: {
+                enabled: false,
+                initialDelay: 2,
+                multiplier: 2,
+                maxDelay: 60,
+                maxAttempts: 0,
+            },
+        },
+        hotkeys: {
+            'session-tools': {
+                __nonStructural: true,
+                'toggle-logging': [],
+                'toggle-compose-bar': [],
+                'focus-compose-bar': [],
+                'quick-commands': [],
+            },
+        },
+    }
+}

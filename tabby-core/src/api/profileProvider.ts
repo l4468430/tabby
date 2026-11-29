@@ -20,6 +20,12 @@ export interface Profile {
     weight: number
     isBuiltin: boolean
     isTemplate: boolean
+
+    /**
+     * Per-profile settings contributed by plugins, keyed by plugin name.
+     * null means "nothing was set for this profile"
+     */
+    extensions?: Record<string, any> | null
 }
 
 export interface ConnectableProfile extends Profile {

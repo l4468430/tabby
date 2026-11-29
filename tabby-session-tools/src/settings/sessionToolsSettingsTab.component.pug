@@ -1,0 +1,349 @@
+div
+    h3.mb-3(translate) Session log
+
+    .form-line
+        .header
+            .title(translate) Record session logs
+            .description(translate) Save what sessions print into files. Individual sessions can override this in their settings.
+        toggle(
+            [(ngModel)]='cfg.log.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line.flex-wrap(*ngIf='cfg.log.enabled')
+        .header.w-100
+            .title(translate) Start recording automatically
+            .description(translate) Sessions of these types are recorded as soon as they connect. Any other session can be recorded from its right-click menu.
+        .d-flex.gap-4.flex-wrap
+            checkbox([text]='"SSH"|translate', [(ngModel)]='autoStartTypes.ssh', (ngModelChange)='setAutoStart("ssh", $event)')
+            checkbox([text]='"Serial"|translate', [(ngModel)]='autoStartTypes.serial', (ngModelChange)='setAutoStart("serial", $event)')
+            checkbox([text]='"Telnet"|translate', [(ngModel)]='autoStartTypes.telnet', (ngModelChange)='setAutoStart("telnet", $event)')
+            checkbox([text]='"Local terminal"|translate', [(ngModel)]='autoStartTypes.local', (ngModelChange)='setAutoStart("local", $event)')
+
+    .form-line(*ngIf='cfg.log.enabled')
+        .header
+            .title(translate) Log directory
+            .description(translate) A leading ~ stands for the home directory. Relative paths are resolved against it.
+        .input-group
+            input.form-control(
+                type='text',
+                [(ngModel)]='cfg.log.directory',
+                (ngModelChange)='save()'
+            )
+            button.btn.btn-secondary((click)='browseLogDirectory()', translate) Browse…
+
+    .form-line.flex-wrap(*ngIf='cfg.log.enabled')
+        .header.w-100
+            .title(translate) Log file name
+            .description(
+                translate='Variables: {vars}',
+                [translateParams]='{vars: fileNameVariables}'
+            )
+        input.form-control.w-100(
+            type='text',
+            [(ngModel)]='cfg.log.fileNamePattern',
+            (ngModelChange)='save()'
+        )
+        small.w-100.text-muted.mt-1(translate) Result
+        code.d-block.w-100 {{ fileNamePreview }}
+
+    .form-line(*ngIf='cfg.log.enabled')
+        .header
+            .title(translate) When the log file already exists
+        select.form-control(
+            [(ngModel)]='cfg.log.onExistingFile',
+            (ngModelChange)='save()'
+        )
+            option(value='append', translate) Append to it
+            option(value='overwrite', translate) Overwrite it
+
+    .form-line(*ngIf='cfg.log.enabled')
+        .header
+            .title(translate) Timestamp every line
+            .description(
+                translate='Format: {format}',
+                [translateParams]='{format: timestampPreview}'
+            )
+        toggle(
+            [(ngModel)]='cfg.log.lineTimestamp',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.log.enabled')
+        .header
+            .title(translate) Record keyboard input
+            .description(translate) Also writes what you type, marked as [INPUT]. Warning: this includes passwords you enter.
+        toggle(
+            [(ngModel)]='cfg.log.logInput',
+            (ngModelChange)='save()'
+        )
+
+div.mt-4
+    h3(translate) Timestamps
+
+    .form-line.flex-wrap
+        .header.w-100
+            .title(translate) Format
+            .description(
+                translate='Tokens: {tokens}. The Xshell-style %Y-%m-%d %H:%M:%S is accepted too.',
+                [translateParams]='{tokens: timestampTokens}'
+            )
+        input.form-control.w-100(
+            type='text',
+            [(ngModel)]='cfg.timestamp.format',
+            (ngModelChange)='save()'
+        )
+        small.w-100.text-muted.mt-1(translate) Result
+        code.d-block.w-100 {{ timestampPreview }}
+
+    .form-line
+        .header
+            .title(translate) Show a timestamp on every line in the terminal
+            .description(translate) Prefixes each line of output with the time it was printed
+        toggle(
+            [(ngModel)]='cfg.timestamp.inTerminal',
+            (ngModelChange)='save()'
+        )
+
+div.mt-4
+    h3(translate) Compose bar
+
+    .form-line
+        .header
+            .title(translate) Show the compose bar
+            .description(translate) An input box under every terminal pane. Enter sends the text to the session; the up and down arrow keys browse what you sent before.
+        toggle(
+            [(ngModel)]='cfg.compose.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.compose.enabled')
+        .header
+            .title(translate) History size
+            .description(translate) Number of entries kept. 0 turns the history off.
+        input.form-control(
+            type='number',
+            min='0',
+            [(ngModel)]='cfg.compose.historySize',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.compose.enabled')
+        .header
+            .title(translate) Keep the history across restarts
+        toggle(
+            [(ngModel)]='cfg.compose.persistHistory',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.compose.enabled')
+        .header
+            .title(translate) History scope
+            .description(translate) Share one history between all sessions, or keep a separate one for each profile
+        select.form-control(
+            [(ngModel)]='cfg.compose.historyScope',
+            (ngModelChange)='save()'
+        )
+            option(value='global', translate) Shared by all sessions
+            option(value='profile', translate) Separate for each profile
+
+    .form-line(*ngIf='cfg.compose.enabled')
+        button.btn.btn-secondary((click)='clearComposeHistory()', translate) Clear compose bar history
+div.mt-4
+    h3(translate) Keyword highlighting
+
+    .form-line
+        .header
+            .title(translate) Highlight keywords
+            .description(translate) Colors the keywords listed below in every line of output. Full-screen programs are left alone. Keep the regular expressions simple: they run on every line.
+        toggle(
+            [(ngModel)]='cfg.highlight.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line.flex-wrap(*ngIf='cfg.highlight.enabled')
+        .header.w-100
+            .title(translate) Rules
+            .description(translate) A rule colors every occurrence of its keyword. Where matches overlap, the one that starts first wins.
+        .d-flex.flex-column.gap-2.w-100
+            .input-group.rule-row(*ngFor='let rule of rules')
+                .input-group-text
+                    input.form-check-input.m-0(
+                        type='checkbox',
+                        [(ngModel)]='rule.enabled',
+                        (ngModelChange)='commitRules()',
+                        [title]='"Enabled"|translate'
+                    )
+                input.form-control(
+                    type='text',
+                    placeholder='Keyword or regular expression',
+                    [(ngModel)]='rule.pattern',
+                    (ngModelChange)='commitRules()'
+                )
+                input.form-control.form-control-color(
+                    type='color',
+                    [(ngModel)]='rule.foreground',
+                    (ngModelChange)='commitRules()',
+                    [title]='"Text color"|translate'
+                )
+                input.form-control.form-control-color(
+                    *ngIf='rule.background',
+                    type='color',
+                    [(ngModel)]='rule.background',
+                    (ngModelChange)='commitRules()',
+                    [title]='"Background color"|translate'
+                )
+                .input-group-text.p-0.border-0
+                    .hover-reveal(ngbDropdown)
+                        button.btn.btn-link.btn-sm(ngbDropdownToggle)
+                            i.fas.fa-fw.fa-cog
+                        .dropdown-menu-right(ngbDropdownMenu)
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setRegex(rule, false)',
+                                [class.active]='!rule.isRegex'
+                            )
+                                i.fas.fa-fw([class.fa-check]='!rule.isRegex')
+                                span(translate) Exact match
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setRegex(rule, true)',
+                                [class.active]='rule.isRegex'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.isRegex')
+                                span(translate) Regex
+                            a.dropdown-item(
+                                href='#',
+                                (click)="toggleFlag(rule, 'caseSensitive')",
+                                [class.active]='rule.caseSensitive'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.caseSensitive')
+                                span(translate) Case sensitive
+                            a.dropdown-item(
+                                href='#',
+                                (click)="toggleFlag(rule, 'bold')",
+                                [class.active]='rule.bold'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.bold')
+                                span(translate) Bold
+                            a.dropdown-item(
+                                href='#',
+                                (click)='toggleBackground(rule)',
+                                [class.active]='rule.background'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.background')
+                                span(translate) Background color
+                button.btn.btn-link.btn-sm(
+                    (click)='deleteRule(rule)',
+                    [ngbTooltip]='"Delete"|translate'
+                )
+                    i.fas.fa-fw.fa-trash-alt
+            button.btn.btn-secondary.btn-sm.align-self-start((click)='addRule()')
+                i.fas.fa-plus
+                span(translate) New rule
+
+div.mt-4
+    h3(translate) Quick commands
+
+    .form-line.flex-wrap
+        .header.w-100
+            .title(translate) Commands
+            .description(translate) Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in.
+        .d-flex.flex-column.gap-2.w-100
+            .input-group(*ngFor='let command of quickCommands')
+                input.form-control(
+                    type='text',
+                    placeholder='Name',
+                    [(ngModel)]='command.name',
+                    (ngModelChange)='commitQuickCommands()'
+                )
+                input.form-control(
+                    type='text',
+                    placeholder='Command',
+                    [(ngModel)]='command.command',
+                    (ngModelChange)='commitQuickCommands()'
+                )
+                .input-group-text.p-0.border-0
+                    .hover-reveal(ngbDropdown)
+                        button.btn.btn-link.btn-sm(ngbDropdownToggle)
+                            i.fas.fa-fw.fa-cog
+                        .dropdown-menu-right(ngbDropdownMenu)
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setAddNewLine(command, true)',
+                                [class.active]='command.addNewLine'
+                            )
+                                i.fas.fa-fw([class.fa-check]='command.addNewLine')
+                                span(translate) Send with a line break
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setAddNewLine(command, false)',
+                                [class.active]='!command.addNewLine'
+                            )
+                                i.fas.fa-fw([class.fa-check]='!command.addNewLine')
+                                span(translate) Send without a line break
+                button.btn.btn-link.btn-sm(
+                    (click)='deleteQuickCommand(command)',
+                    [ngbTooltip]='"Delete"|translate'
+                )
+                    i.fas.fa-fw.fa-trash-alt
+            button.btn.btn-secondary.btn-sm.align-self-start((click)='addQuickCommand()')
+                i.fas.fa-plus
+                span(translate) New command
+
+div.mt-4
+    h3(translate) Auto reconnect
+
+    .form-line
+        .header
+            .title(translate) Keep retrying after a connection drops
+            .description(translate) Applies to sessions set to reconnect when they end. Waits a little longer before each retry instead of trying just once.
+        toggle(
+            [(ngModel)]='cfg.autoReconnect.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.autoReconnect.enabled')
+        .header
+            .title(translate) First retry delay
+            .description(translate) Seconds
+        input.form-control(
+            type='number',
+            min='0',
+            [(ngModel)]='cfg.autoReconnect.initialDelay',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.autoReconnect.enabled')
+        .header
+            .title(translate) Delay multiplier
+            .description(translate) The wait before every further retry is this many times longer
+        input.form-control(
+            type='number',
+            min='1',
+            step='0.1',
+            [(ngModel)]='cfg.autoReconnect.multiplier',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.autoReconnect.enabled')
+        .header
+            .title(translate) Longest delay
+            .description(translate) Seconds
+        input.form-control(
+            type='number',
+            min='0',
+            [(ngModel)]='cfg.autoReconnect.maxDelay',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.autoReconnect.enabled')
+        .header
+            .title(translate) Give up after this many attempts
+            .description(translate) 0 keeps retrying forever
+        input.form-control(
+            type='number',
+            min='0',
+            [(ngModel)]='cfg.autoReconnect.maxAttempts',
+            (ngModelChange)='save()'
+        )

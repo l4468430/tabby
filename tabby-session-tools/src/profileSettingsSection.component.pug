@@ -1,0 +1,30 @@
+.form-line
+    .header
+        .title(translate) Session log
+        .description(translate) Save what this session prints into a file
+    select.form-control([(ngModel)]='settings.log', (ngModelChange)='commit()')
+        option(value='default', translate) Use the global setting
+        option(value='on', translate) Always record
+        option(value='off', translate) Never record
+
+.form-line(*ngIf='settings.log !== "off"')
+    .header
+        .title(translate) Log file name
+        .description(translate) Optional. Overrides the global file name rule
+    input.form-control(
+        type='text',
+        [placeholder]='globalPattern',
+        [(ngModel)]='settings.logFileNamePattern',
+        (ngModelChange)='commit()'
+    )
+
+.form-line(*ngIf='settings.log !== "off"')
+    .header
+        .title(translate) Log directory
+        .description(translate) Optional. Overrides the global log directory
+    input.form-control(
+        type='text',
+        [placeholder]='globalDirectory',
+        [(ngModel)]='settings.logDirectory',
+        (ngModelChange)='commit()'
+    )

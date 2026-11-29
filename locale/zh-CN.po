@@ -2579,3 +2579,361 @@ msgstr "缩小"
 msgctxt "[Dynamic] port forwarding"
 msgid "id.port-forwarding.dynamic"
 msgstr "动态端口转发"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "0 keeps retrying forever"
+msgstr "0 表示一直重试"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "A leading ~ stands for the home directory. Relative paths are resolved against it."
+msgstr "开头的 ~ 表示用户主目录，相对路径也相对于它解析。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "A rule colors every occurrence of its keyword. Where matches overlap, the one that starts first wins."
+msgstr "每条规则会为其关键字的每次出现着色；匹配重叠时，位置靠前的优先。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Also writes what you type, marked as [INPUT]. Warning: this includes passwords you enter."
+msgstr "同时记录你输入的内容，并标注为 [INPUT]。注意：这会把你输入的密码也写进日志。"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Always record"
+msgstr "始终记录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "An input box under every terminal pane. Enter sends the text to the session; the up and down arrow keys browse what you sent before."
+msgstr "在每个终端窗格下方显示一个输入框。回车把文本发送到会话，上下方向键可翻阅之前发送过的内容。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Append to it"
+msgstr "追加到文件末尾"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Applies to sessions set to reconnect when they end. Waits a little longer before each retry instead of trying just once."
+msgstr "仅对设置为“会话结束时重新连接”的会话生效。每次重试前等待一会儿并逐次加长，而不是只重试一次。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Auto reconnect"
+msgstr "自动重新连接"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Background color"
+msgstr "背景色"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Bold"
+msgstr "粗体"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Browse…"
+msgstr "浏览…"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Cannot write the session log"
+msgstr "无法写入会话日志"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Case sensitive"
+msgstr "区分大小写"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Clear compose bar history"
+msgstr "清空撰写栏历史"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Clear history"
+msgstr "清空历史"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Colors the keywords listed below in every line of output. Full-screen programs are left alone. Keep the regular expressions simple: they run on every line."
+msgstr "给下方列出的关键字在每行输出中着色。全屏程序不受影响。正则表达式请保持简单，它们会在每一行上运行。"
+
+#: tabby-session-tools/src/contextMenu.ts
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Compose bar"
+msgstr "撰写栏"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Delay multiplier"
+msgstr "延迟倍数"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Enabled"
+msgstr "启用"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "First retry delay"
+msgstr "首次重试延迟"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Focus the compose bar"
+msgstr "聚焦撰写栏"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Format"
+msgstr "格式"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Format: {format}"
+msgstr "格式：{format}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Give up after this many attempts"
+msgstr "重试达到此次数后放弃"
+
+#: tabby-terminal/src/api/connectableTerminalTab.component.ts
+msgid "Giving up after {count} failed attempts to reconnect"
+msgstr "重新连接 {count} 次均失败，放弃重试"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Highlight keywords"
+msgstr "高亮关键字"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "History (Up/Down)"
+msgstr "历史（上/下方向键）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "History scope"
+msgstr "历史范围"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "History size"
+msgstr "历史条数"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Keep retrying after a connection drops"
+msgstr "连接断开后持续重试"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Keep the history across restarts"
+msgstr "重启后保留历史"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Keyword highlighting"
+msgstr "关键字高亮"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Log directory"
+msgstr "日志目录"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Log file name"
+msgstr "日志文件名"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Longest delay"
+msgstr "最长延迟"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Never record"
+msgstr "从不记录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "New command"
+msgstr "新建命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "New rule"
+msgstr "新建规则"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "No quick commands configured yet"
+msgstr "还没有配置快捷命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Number of entries kept. 0 turns the history off."
+msgstr "保留的条数，0 表示关闭历史。"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Open a terminal before running a quick command"
+msgstr "请先打开一个终端再运行快捷命令"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Open log folder"
+msgstr "打开日志目录"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Optional. Overrides the global file name rule"
+msgstr "可选，覆盖全局的文件名规则"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Optional. Overrides the global log directory"
+msgstr "可选，覆盖全局的日志目录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Overwrite it"
+msgstr "覆盖该文件"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Prefixes each line of output with the time it was printed"
+msgstr "在每行输出前加上它被打印时的时间"
+
+#: tabby-session-tools/src/commands.ts
+#: tabby-session-tools/src/contextMenu.ts
+#: tabby-session-tools/src/hotkeys.ts
+#: tabby-session-tools/src/sessionTools.service.ts
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Quick commands"
+msgstr "快捷命令"
+
+#: tabby-terminal/src/api/connectableTerminalTab.component.ts
+msgid "Reconnecting in {seconds} seconds (attempt {count})"
+msgstr "{seconds} 秒后重新连接（第 {count} 次）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Record keyboard input"
+msgstr "记录键盘输入"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Record session log"
+msgstr "记录会话日志"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Record session logs"
+msgstr "记录会话日志"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Recording session log"
+msgstr "开始记录会话日志"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Recording to {file} - click to stop"
+msgstr "正在记录到 {file}，点击停止"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Result"
+msgstr "结果"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Rules"
+msgstr "规则"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Save what sessions print into files. Individual sessions can override this in their settings."
+msgstr "把会话的输出保存到文件。单个会话可以在各自的设置里覆盖。"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Save what this session prints into a file"
+msgstr "把这个会话的输出保存到文件"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Seconds"
+msgstr "秒"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Send"
+msgstr "发送"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Send with a line break"
+msgstr "发送并自动回车"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Send without a line break"
+msgstr "只发送文本，不回车"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Sending to all tabs - click to send to this pane only"
+msgstr "发送到全部标签页，点击改为只发送到当前窗格"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Sending to this pane - click to send to all tabs"
+msgstr "只发送到当前窗格，点击改为发送到全部标签页"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Separate for each profile"
+msgstr "每个配置单独保存"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Session log"
+msgstr "会话日志"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Session log stopped"
+msgstr "会话日志已停止"
+
+#: tabby-session-tools/src/settings.ts
+msgid "Session tools"
+msgstr "会话工具"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Sessions of these types are recorded as soon as they connect. Any other session can be recorded from its right-click menu."
+msgstr "这些类型的会话在连接后自动开始记录，其他会话可以通过右键菜单开始记录。"
+
+#: tabby-session-tools/src/commands.ts
+msgid "Set up quick commands…"
+msgstr "设置快捷命令…"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Share one history between all sessions, or keep a separate one for each profile"
+msgstr "所有会话共用一份历史，或每个配置单独保存"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Shared by all sessions"
+msgstr "所有会话共用"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Show a timestamp on every line in the terminal"
+msgstr "在终端每行显示时间戳"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Show or hide the compose bar"
+msgstr "显示或隐藏撰写栏"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Show the compose bar"
+msgstr "显示撰写栏"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Start recording automatically"
+msgstr "自动开始记录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Text color"
+msgstr "文字颜色"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in."
+msgstr "经常发送的文本。它们会出现在命令面板、工具栏菜单和终端的右键菜单里，并发送到你正在使用的终端。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "The wait before every further retry is this many times longer"
+msgstr "之后每次重试的等待时间都乘以这个倍数"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Timestamp every line"
+msgstr "每行加时间戳"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Timestamps"
+msgstr "时间戳"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Toggle session log recording"
+msgstr "开始或停止记录会话日志"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Tokens: {tokens}. The Xshell-style %Y-%m-%d %H:%M:%S is accepted too."
+msgstr "可用标记：{tokens}。也支持 Xshell 风格的 %Y-%m-%d %H:%M:%S。"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Type a command and press Enter"
+msgstr "输入命令后按回车发送"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Use the global setting"
+msgstr "跟随全局设置"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Variables: {vars}"
+msgstr "变量：{vars}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "When the log file already exists"
+msgstr "日志文件已存在时"
+

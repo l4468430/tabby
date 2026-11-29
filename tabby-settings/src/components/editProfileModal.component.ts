@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import { Observable, OperatorFunction, debounceTime, map, distinctUntilChanged } from 'rxjs'
-import { Component, Input, ViewChild, ViewContainerRef, ComponentFactoryResolver, Injector } from '@angular/core'
+import { Component, Inject, Input, Optional, ViewChild, ViewContainerRef, ComponentFactoryResolver, Injector } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap'
-import { PartialProfileGroup, Profile, ProfileProvider, ProfileSettingsComponent, ProfilesService, TAB_COLORS, ProfileGroup, ConnectableProfileProvider, FullyDefined, ConfigProxy } from 'tabby-core'
+import { PartialProfileGroup, Profile, ProfileProvider, ProfileSettingsComponent, ProfilesService, TAB_COLORS, ProfileGroup, ConnectableProfileProvider, FullyDefined, ConfigProxy, ConfigService } from 'tabby-core'
+import { ProfileSettingsSectionProvider } from '../api'
 
 const iconsData = require('../../../tabby-core/src/icons.json')
 const iconsClassList = Array.from(Object.keys(iconsData)).sort().map(
@@ -24,6 +25,7 @@ export class EditProfileModalComponent<P extends Profile, PP extends ProfileProv
     @Input() profileGroup: PartialProfileGroup<ProfileGroup> | undefined
     groups: PartialProfileGroup<ProfileGroup>[]
     @ViewChild('placeholder', { read: ViewContainerRef }) placeholder: ViewContainerRef
+    @ViewChild('sectionPlaceholder', { read: ViewContainerRef }) sectionPlaceholder: ViewContainerRef
 
     iconBrowserOpen = false
     iconBrowserSearch = ''
@@ -37,6 +39,8 @@ export class EditProfileModalComponent<P extends Profile, PP extends ProfileProv
         private componentFactoryResolver: ComponentFactoryResolver,
         private profilesService: ProfilesService,
         private modalInstance: NgbActiveModal,
+        private config: ConfigService,
+        @Optional() @Inject(ProfileSettingsSectionProvider) private sectionProviders: ProfileSettingsSectionProvider[]|null,
     ) {
         if (this.defaultsMode === 'disabled') {
             this.profilesService.getProfileGroups().then(groups => {
@@ -75,6 +79,18 @@ export class EditProfileModalComponent<P extends Profile, PP extends ProfileProv
                 this.placeholder.insert(componentRef.hostView)
             })
         }
+
+        setTimeout(() => {
+            const providers = (this.config.enabledServices(this.sectionProviders ?? []) as ProfileSettingsSectionProvider[])
+                .filter(provider => this.defaultsMode === 'disabled' || provider.shownInDefaultsMode)
+                .sort((a, b) => a.weight - b.weight)
+            for (const provider of providers) {
+                const componentFactory = this.componentFactoryResolver.resolveComponentFactory(provider.getComponentType())
+                const componentRef = componentFactory.create(this.injector)
+                componentRef.instance.profile = this.profile
+                this.sectionPlaceholder.insert(componentRef.hostView)
+            }
+        })
     }
 
     groupTypeahead: OperatorFunction<string, readonly PartialProfileGroup<ProfileGroup>[]> = (text$: Observable<string>) =>

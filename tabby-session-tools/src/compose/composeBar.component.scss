@@ -1,0 +1,42 @@
+:host {
+    display: block;
+}
+
+.compose-bar {
+    height: 30px;
+    padding: 0 6px;
+    background: var(--theme-bg-more);
+    border-top: 1px solid var(--theme-bg-more-2);
+
+    button {
+        flex-shrink: 0;
+    }
+}
+
+.compose-log-toggle {
+    color: var(--theme-fg-less, #888);
+
+    &.recording {
+        color: var(--theme-danger, #e53935);
+    }
+}
+
+.compose-send-scope {
+    color: var(--theme-fg-less, #888);
+
+    &.active {
+        color: var(--theme-primary, #3f8cff);
+    }
+}
+
+.compose-input {
+    flex: 1 1 auto;
+    min-width: 60px;
+}
+
+.compose-history-entry {
+    max-width: 60vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

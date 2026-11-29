@@ -17,6 +17,10 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
 
     protected reconnectOffered = false
     protected isDisconnectedByHand = false
+    /** Reconnect attempts in a row that did not lead to a connection that stayed up */
+    private reconnectAttempts = 0
+    private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    private reconnectingAsScheduled = false
 
     constructor (protected injector: Injector) {
         super(injector)
@@ -37,6 +41,20 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
                     break
             }
         })
+
+        this.destroyed$.subscribe(() => this.cancelScheduledReconnect())
+
+        this.sessionChanged$.subscribe(session => {
+            this.cancelScheduledReconnect()
+            if (session) {
+                // once a connection has stayed up for a while, earlier failures no longer count
+                setTimeout(() => {
+                    if (this.session === session && session.open) {
+                        this.reconnectAttempts = 0
+                    }
+                }, 5000)
+            }
+        })
     }
 
     ngOnInit (): void {
@@ -46,9 +64,16 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     }
 
     protected onFrontendReady (): void {
-        this.initializeSession().then(() => {
-            this.clearServiceMessagesOnConnect()
-        })
+        this.initializeSession().then(
+            () => {
+                this.retryIfSessionFailed()
+                this.clearServiceMessagesOnConnect()
+            },
+            () => {
+                // the session has reported the error itself
+                this.retryIfSessionFailed()
+            },
+        )
         super.onFrontendReady()
     }
 
@@ -70,7 +95,9 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         if (this.frontend) {
             this.frontend.resetTerminalModes()
             if (this.profile.behaviorOnSessionEnd === 'reconnect' && !this.isDisconnectedByHand) {
-                this.reconnect()
+                if (!this.scheduleReconnect()) {
+                    this.reconnect()
+                }
             } else if (this.profile.behaviorOnSessionEnd === 'keep' || !this.shouldTabBeDestroyedOnSessionClose()) {
                 this.offerReconnection()
             }
@@ -117,10 +144,21 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     }
 
     async reconnect (): Promise<void> {
+        if (this.reconnectingAsScheduled) {
+            this.reconnectingAsScheduled = false
+        } else {
+            // asked for by hand: start over
+            this.cancelScheduledReconnect()
+            this.reconnectAttempts = 0
+        }
         this.session?.destroy()
         this.frontend?.resetTerminalModes()
         this.profile = this.injector.get(ProfilesService).refreshConfigProxyForProfile(this.profile)
-        await this.initializeSession()
+        try {
+            await this.initializeSession()
+        } finally {
+            this.retryIfSessionFailed()
+        }
         this.clearServiceMessagesOnConnect()
         this.session?.releaseInitialDataBuffer()
     }
@@ -131,4 +169,64 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         }
     }
 
+    /**
+     * Called after a connection attempt. When it did not lead to an open session (the host was
+     * unreachable, the port was busy, ...), the next attempt is scheduled for profiles that are
+     * set to reconnect, as configured in "Session tools > Auto reconnect".
+     */
+    private retryIfSessionFailed (): void {
+        if (this.session?.open) {
+            return
+        }
+        if (this.isDisconnectedByHand || this.profile.behaviorOnSessionEnd !== 'reconnect') {
+            return
+        }
+        this.scheduleReconnect()
+    }
+
+    /**
+     * Waits before the next reconnect, for as long as "Session tools > Auto reconnect" is set up.
+     * Returns false when nothing is configured and the caller should reconnect right away.
+     */
+    private scheduleReconnect (): boolean {
+        if (this.reconnectTimer !== null) {
+            return true
+        }
+        const settings = this.config.store.sessionTools?.autoReconnect
+        if (!settings?.enabled) {
+            return false
+        }
+        const setting = (value: unknown, fallback: number): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback
+        const attempt = this.reconnectAttempts++
+        const maxAttempts = Math.floor(setting(settings.maxAttempts, 0))
+        if (maxAttempts > 0 && attempt >= maxAttempts) {
+            this.reconnectAttempts = 0
+            this.notifications.error(
+                this.translate.instant(_('Giving up after {count} failed attempts to reconnect'), { count: attempt }),
+            )
+            this.offerReconnection()
+            return true
+        }
+        const delay = Math.min(
+            setting(settings.maxDelay, 60),
+            setting(settings.initialDelay, 2) * Math.pow(Math.max(1, setting(settings.multiplier, 2)), attempt),
+        )
+        if (attempt > 0) {
+            this.write(this.translate.instant(_('Reconnecting in {seconds} seconds (attempt {count})'), { seconds: delay, count: attempt + 1 }) + '\r\n')
+        }
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null
+            this.reconnectingAsScheduled = true
+            this.reconnect()
+        }, delay * 1000)
+        return true
+    }
+
+    private cancelScheduledReconnect (): void {
+        if (this.reconnectTimer !== null) {
+            clearTimeout(this.reconnectTimer)
+            this.reconnectTimer = null
+        }
+        this.reconnectingAsScheduled = false
+    }
 }

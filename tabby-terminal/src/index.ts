@@ -20,10 +20,12 @@ import { TerminalToolbarComponent } from './components/terminalToolbar.component
 import { ColorSchemeSelectorComponent } from './components/colorSchemeSelector.component'
 import { InputProcessingSettingsComponent } from './components/inputProcessingSettings.component'
 import { ColorSchemeSettingsForModeComponent } from './components/colorSchemeSettingsForMode.component'
+import { TerminalTabFooterComponent } from './components/terminalTabFooter.component'
 
 import { TerminalDecorator } from './api/decorator'
 import { TerminalContextMenuItemProvider } from './api/contextMenuProvider'
 import { TerminalColorSchemeProvider } from './api/colorSchemeProvider'
+import { TerminalTabFooterContent, TerminalTabFooterProvider } from './api/footerProvider'
 import { TerminalSettingsTabProvider, AppearanceSettingsTabProvider, ColorSchemeSettingsTabProvider } from './settings'
 import { DebugDecorator } from './features/debug'
 import { ZModemDecorator } from './features/zmodem'
@@ -78,6 +80,7 @@ import { DefaultColorSchemes } from './colorSchemes'
         TerminalToolbarComponent,
         InputProcessingSettingsComponent,
         ColorSchemeSettingsForModeComponent,
+        TerminalTabFooterComponent,
     ],
     exports: [
         ColorPickerComponent,
@@ -87,11 +90,12 @@ import { DefaultColorSchemes } from './colorSchemes'
         LoginScriptsSettingsComponent,
         TerminalToolbarComponent,
         InputProcessingSettingsComponent,
+        TerminalTabFooterComponent,
     ],
 })
 export default class TerminalModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class
 
-export { TerminalDecorator, TerminalContextMenuItemProvider, TerminalColorSchemeProvider }
+export { TerminalDecorator, TerminalContextMenuItemProvider, TerminalColorSchemeProvider, TerminalTabFooterProvider, TerminalTabFooterContent }
 export { Frontend, XTermFrontend, XTermWebGLFrontend }
 export { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 export { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'

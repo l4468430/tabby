@@ -29,6 +29,7 @@ export class ProfilesService {
         isTemplate: false,
         terminalColorScheme: null,
         behaviorOnSessionEnd: 'auto',
+        extensions: null,
     }
 
     constructor (

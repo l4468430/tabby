@@ -1,0 +1,46 @@
+import { Component, Injectable, OnInit, Type } from '@angular/core'
+import { ConfigService } from 'tabby-core'
+import { ProfileSettingsSectionComponent, ProfileSettingsSectionProvider } from 'tabby-settings'
+
+import {
+    DEFAULT_PROFILE_SETTINGS,
+    getProfileSettings,
+    getSessionToolsConfig,
+    SessionToolsProfileSettings,
+    setProfileSettings,
+} from './api'
+
+/** The "Session log" section of the profile editing dialog */
+@Component({
+    templateUrl: './profileSettingsSection.component.pug',
+})
+export class SessionToolsProfileSectionComponent implements OnInit, ProfileSettingsSectionComponent {
+    profile: ProfileSettingsSectionComponent['profile']
+    settings: SessionToolsProfileSettings = { ...DEFAULT_PROFILE_SETTINGS }
+    globalDirectory: string
+    globalPattern: string
+
+    constructor (config: ConfigService) {
+        const log = getSessionToolsConfig(config).log
+        this.globalDirectory = log.directory
+        this.globalPattern = log.fileNamePattern
+    }
+
+    ngOnInit (): void {
+        this.settings = { ...DEFAULT_PROFILE_SETTINGS, ...(getProfileSettings(this.profile) ?? {}) }
+    }
+
+    commit (): void {
+        setProfileSettings(this.profile, this.settings)
+    }
+}
+
+/** @hidden */
+@Injectable()
+export class SessionToolsProfileSectionProvider extends ProfileSettingsSectionProvider {
+    weight = 10
+
+    getComponentType (): Type<ProfileSettingsSectionComponent> {
+        return SessionToolsProfileSectionComponent
+    }
+}

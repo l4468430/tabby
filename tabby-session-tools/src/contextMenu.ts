@@ -1,0 +1,58 @@
+import { Injectable } from '@angular/core'
+import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { BaseTabComponent, MenuItemOptions, TabContextMenuItemProvider, TranslateService } from 'tabby-core'
+import { BaseTerminalTabComponent } from 'tabby-terminal'
+
+import { SessionToolsService } from './sessionTools.service'
+
+/** @hidden */
+@Injectable()
+export class SessionToolsContextMenu extends TabContextMenuItemProvider {
+    weight = 5
+
+    constructor (
+        private tools: SessionToolsService,
+        private translate: TranslateService,
+    ) {
+        super()
+    }
+
+    async getItems (tab: BaseTabComponent, tabHeader?: boolean): Promise<MenuItemOptions[]> {
+        if (tabHeader) {
+            return []
+        }
+        if (!(tab instanceof BaseTerminalTabComponent)) {
+            return []
+        }
+        const items: MenuItemOptions[] = [
+            {
+                type: 'checkbox',
+                label: this.translate.instant(_('Record session log')),
+                checked: this.tools.isLogging(tab),
+                click: () => this.tools.toggleLogging(tab),
+            },
+            {
+                label: this.translate.instant(_('Open log folder')),
+                click: () => this.tools.openLogFolder(tab),
+            },
+            {
+                type: 'checkbox',
+                label: this.translate.instant(_('Compose bar')),
+                checked: this.tools.composeBarEnabled,
+                click: () => this.tools.toggleComposeBar(),
+            },
+        ]
+        const commands = this.tools.quickCommands()
+        if (commands.length) {
+            items.push({
+                label: this.translate.instant(_('Quick commands')),
+                submenu: commands.map(command => ({
+                    label: command.name,
+                    sublabel: command.command,
+                    click: () => this.tools.sendQuickCommand(command, tab),
+                })),
+            })
+        }
+        return items
+    }
+}

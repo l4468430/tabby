@@ -1,0 +1,44 @@
+.d-flex.align-items-center.gap-2.compose-bar
+    button.btn.btn-sm.compose-log-toggle(
+        (click)='toggleLogging()',
+        [class.recording]='logging',
+        [ngbTooltip]='logTooltip',
+        placement='top'
+    )
+        i.fas.fa-circle
+
+    .d-flex(ngbDropdown)
+        button.btn.btn-sm.btn-link(
+            ngbDropdownToggle,
+            [disabled]='historyEntries.length === 0',
+            [ngbTooltip]='"History (Up/Down)"|translate',
+            placement='top'
+        )
+            i.fas.fa-history
+        .dropdown-menu(ngbDropdownMenu)
+            a.dropdown-item.compose-history-entry(
+                *ngFor='let entry of historyEntries',
+                (click)='useEntry(entry)',
+                [title]='entry'
+            ) {{entry}}
+            a.dropdown-item.text-danger((click)='clearHistory()', translate) Clear history
+
+    input.form-control.form-control-sm.compose-input(
+        #input,
+        type='text',
+        autocomplete='off',
+        spellcheck='false',
+        [placeholder]='"Type a command and press Enter"|translate',
+        [(ngModel)]='text',
+        (keydown)='onKeydown($event)'
+    )
+
+    button.btn.btn-sm.btn-link.compose-send-scope(
+        (click)='toggleSendToAll()',
+        [class.active]='sendToAll',
+        [ngbTooltip]='sendScopeTooltip',
+        placement='top'
+    )
+        i.fas([class.fa-copy]='!sendToAll', [class.fa-clone]='sendToAll')
+
+    button.btn.btn-sm.btn-primary.compose-send((click)='send()', translate) Send
