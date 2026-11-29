@@ -26,6 +26,8 @@ export class SplitTabDropZoneComponent extends SelfPositioningComponent {
     @Output() tabDropped = new EventEmitter<BaseTabComponent>()
     @HostBinding('class.active') isActive = false
     @HostBinding('class.highlighted') isHighlighted = false
+    private draggedTab: BaseTabComponent|null = null
+    private inputsSet = false
 
     // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
@@ -34,8 +36,12 @@ export class SplitTabDropZoneComponent extends SelfPositioningComponent {
     ) {
         super(element)
         this.subscribeUntilDestroyed(app.tabDragActive$, tab => {
-            this.isActive = !!tab && this.canActivateFor(tab)
-            this.layout()
+            this.draggedTab = tab
+            // tabDragActive$ replays its current value right away, before the inputs are set;
+            // a zone mounted during a drag is activated once ngOnChanges has run instead
+            if (this.inputsSet) {
+                this.update()
+            }
         })
     }
 
@@ -50,6 +56,12 @@ export class SplitTabDropZoneComponent extends SelfPositioningComponent {
     }
 
     ngOnChanges () {
+        this.inputsSet = true
+        this.update()
+    }
+
+    private update (): void {
+        this.isActive = !!this.draggedTab && this.canActivateFor(this.draggedTab)
         this.layout()
     }
 
