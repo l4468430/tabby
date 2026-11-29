@@ -1,0 +1,129 @@
+import { Injectable } from '@angular/core'
+import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { SelectorService, StatusBarItem, StatusBarItemProvider, TranslateService } from 'tabby-core'
+import { XTermFrontend } from 'tabby-terminal'
+
+import { formatDuration } from './duration'
+import { ENCODINGS } from './middleware/encodingMiddleware'
+import { SessionToolsService } from './sessionTools.service'
+
+/** The status bar entries of the session tools: connection, log, encoding, broadcast, cursor, lock keys */
+@Injectable()
+export class SessionToolsStatusBar extends StatusBarItemProvider {
+    constructor (
+        private tools: SessionToolsService,
+        private translate: TranslateService,
+        private selector: SelectorService,
+    ) {
+        super()
+    }
+
+    provide (): StatusBarItem[] {
+        const t = (text: string, params?: Record<string, unknown>) => this.translate.instant(text, params)
+        const tab = () => this.tools.getFocusedTerminalTab()
+        const logging = () => {
+            const current = tab()
+            return !!current && this.tools.isLogging(current)
+        }
+        return [
+            {
+                id: 'connection',
+                weight: 0,
+                text: () => {
+                    const current = tab()
+                    if (!current) {
+                        return null
+                    }
+                    const connected = this.tools.connectedFor(current)
+                    return `${this.typeName(current.profile.type)} ${current.profile.name}${connected === null ? '' : ` · ${formatDuration(connected)}`}`
+                },
+                tooltip: () => t('The session you are working in, and for how long it has been connected'),
+            },
+            {
+                id: 'log',
+                weight: 1,
+                text: () => (tab() ? (logging() ? `● ${t('Log')}` : `○ ${t('Log')}`) : null),
+                'class': () => (logging() ? 'recording' : ''),
+                tooltip: () => {
+                    const current = tab()
+                    const file = current ? this.tools.getLogFilePath(current) : null
+                    return file ? t('Recording to {file} - click to stop', { file }) : t('Click to record this session')
+                },
+                click: () => {
+                    const current = tab()
+                    if (current) {
+                        this.tools.toggleLogging(current)
+                    }
+                },
+            },
+            {
+                id: 'encoding',
+                weight: 2,
+                text: () => (tab() ? this.tools.encodingFor(tab()!).toUpperCase() : null),
+                tooltip: () => t('Character encoding - click to change'),
+                click: () => { this.pickEncoding().catch(() => null) },
+            },
+            {
+                id: 'broadcast',
+                weight: 3,
+                text: () => {
+                    const count = this.tools.broadcastSessions().length
+                    return count ? `${t('Broadcast')} ${count}` : null
+                },
+                tooltip: () => t('{count} sessions receive what is typed in the broadcast mode - click to start it', { count: this.tools.broadcastSessions().length }),
+                click: () => {
+                    const current = tab()
+                    if (current) {
+                        this.tools.startBroadcastInput(current)
+                    }
+                },
+            },
+            {
+                id: 'cursor',
+                weight: 10,
+                text: () => {
+                    const buffer = (tab()?.frontend as XTermFrontend | undefined)?.xterm.buffer.active
+                    return buffer ? `${buffer.cursorY + 1},${buffer.cursorX + 1}` : null
+                },
+                tooltip: () => t('Cursor position: row, column'),
+            },
+            { id: 'caps', weight: 11, text: () => (this.tools.capsLock ? 'CAPS' : null), tooltip: () => t('Caps Lock is on') },
+            { id: 'num', weight: 12, text: () => (this.tools.numLock ? 'NUM' : null), tooltip: () => t('Num Lock is on') },
+        ]
+    }
+
+    private typeName (type: string): string {
+        switch (type) {
+            case 'ssh':
+                return 'SSH'
+            case 'telnet':
+                return 'Telnet'
+            case 'serial':
+                return this.translate.instant(_('Serial'))
+            case 'local':
+                return this.translate.instant(_('Local'))
+            default:
+                return type.toUpperCase()
+        }
+    }
+
+    private async pickEncoding (): Promise<void> {
+        const current = this.tools.getFocusedTerminalTab()
+        if (!current) {
+            return
+        }
+        const active = this.tools.encodingFor(current)
+        const encoding = await this.selector.show<string>(
+            this.translate.instant(_('Character encoding')),
+            ENCODINGS.map((info, index) => ({
+                name: this.translate.instant(info.label),
+                description: info.id === active ? '✓' : info.id,
+                result: info.id,
+                weight: index,
+            })),
+        ).catch(() => null)
+        if (encoding) {
+            await this.tools.setEncodingFor(current, encoding)
+        }
+    }
+}

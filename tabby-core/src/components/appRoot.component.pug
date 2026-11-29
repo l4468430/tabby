@@ -117,4 +117,6 @@ title-bar(
                 [tab]='tab',
             )
 
+status-bar(*ngIf='ready && config.store.appearance.showStatusBar')
+
 ng-template(ngbModalContainer)

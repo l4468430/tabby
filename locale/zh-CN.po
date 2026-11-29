@@ -3417,3 +3417,48 @@ msgstr "上移"
 msgid "The scripts run in order once the session is connected. Each waits for its \"Expect\" text, which may be split by the stream, then sends its line; a delay gives slow devices time. Leave \"Expect\" empty to send right after connecting. An optional script is skipped when a later one matches first."
 msgstr "连接建立后按顺序执行这些脚本。每个脚本先等待它的“期待”文字出现（这段文字被数据流拆成几块也能识别），然后发送它的内容；延时可以给慢速设备留出时间。“期待”留空表示连接后立即发送。标记为可选的脚本，在后面的脚本先匹配到时会被跳过。"
 
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "{count} sessions receive what is typed in the broadcast mode - click to start it"
+msgstr "广播模式下有 {count} 个会话会收到输入的内容，点击开始广播"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug
+msgid "A line at the bottom of the window with the connection, the log, the encoding, the cursor position and more, as the plugins provide them. Entries can be clicked."
+msgstr "窗口底部的一行，显示连接、日志、编码、光标位置等信息，由插件提供。条目可以点击。"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Broadcast"
+msgstr "广播"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Caps Lock is on"
+msgstr "大写锁定已开启"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Character encoding - click to change"
+msgstr "字符编码，点击可切换"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Click to record this session"
+msgstr "点击开始记录这个会话"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Cursor position: row, column"
+msgstr "光标位置：行，列"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Log"
+msgstr "日志"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Num Lock is on"
+msgstr "数字锁定已开启"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug
+msgid "Status bar"
+msgstr "状态栏"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "The session you are working in, and for how long it has been connected"
+msgstr "你正在使用的会话，以及它已连接的时长"
+

@@ -17,6 +17,7 @@ import { PromptModalComponent } from './components/promptModal.component'
 import { SafeModeModalComponent } from './components/safeModeModal.component'
 import { StartPageComponent } from './components/startPage.component'
 import { TabHeaderComponent } from './components/tabHeader.component'
+import { StatusBarComponent } from './components/statusBar.component'
 import { TitleBarComponent } from './components/titleBar.component'
 import { ToggleComponent } from './components/toggle.component'
 import { WindowControlsComponent } from './components/windowControls.component'
@@ -133,6 +134,7 @@ const PROVIDERS = [
         ProfileIconComponent,
         ProfileTreeComponent,
         TabbyFormatedDatePipe,
+        StatusBarComponent,
     ],
     exports: [
         AppRootComponent,
@@ -148,6 +150,7 @@ const PROVIDERS = [
         CdkAutoDropGroup,
         ProfileIconComponent,
         TabbyFormatedDatePipe,
+        StatusBarComponent,
     ],
 })
 export default class AppModule { // eslint-disable-line @typescript-eslint/no-extraneous-class

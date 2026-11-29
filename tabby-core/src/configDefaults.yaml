@@ -9,6 +9,7 @@ appearance:
   dockAlwaysOnTop: true
   flexTabs: false
   tabsLocation: top
+  showStatusBar: true
   tabsInFullscreen: false
   cycleTabs: true
   theme: Follow the color scheme

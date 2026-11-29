@@ -270,6 +270,15 @@ h3.mt-4(translate) Docking
         (ngModelChange)='saveConfiguration(); ',
     )
 
+.form-line.mt-4
+    .header
+        .title(translate) Status bar
+        .description(translate) A line at the bottom of the window with the connection, the log, the encoding, the cursor position and more, as the plugins provide them. Entries can be clicked.
+    toggle(
+        [(ngModel)]='config.store.appearance.showStatusBar',
+        (ngModelChange)='saveConfiguration()',
+    )
+
 h3.mt-4(translate) Tabs
 
 .form-line

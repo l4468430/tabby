@@ -53,6 +53,8 @@ interface TabState {
     middleware: SessionToolsMiddleware | null
     /** Converts between the session's encoding and UTF-8; null while there is no session */
     encoding: EncodingMiddleware | null
+    /** When the current session connected, for the status bar */
+    openedAt: number | null
     inputSubscription: Subscription | null
     /** Set when logging was started or stopped by hand; overrides the automatic rule on reconnect */
     manualOverride: 'on' | 'off' | null
@@ -69,6 +71,9 @@ export interface ComposeBarHandle {
 export class SessionToolsService {
     private states = new Map<BaseTerminalTabComponent<any>, TabState>()
     private composeBars = new Map<BaseTerminalTabComponent<any>, ComposeBarHandle>()
+    /** Whether the Caps Lock and Num Lock keys are on, as the last key event reported them */
+    capsLock = false
+    numLock = false
     private loggingChanged = new Subject<BaseTerminalTabComponent<any>>()
     private broadcastTabs = new Set<BaseTerminalTabComponent<any>>()
     private broadcastChanged = new Subject<void>()
@@ -101,6 +106,25 @@ export class SessionToolsService {
         hotkeys.hotkey$.subscribe(hotkey => this.onHotkey(hotkey))
         // highlighting rules and the timestamp format can change while sessions are open
         this.config.changed$.subscribe(() => this.reconfigureProcessors())
+        // for the status bar: the lock keys, as the keyboard reports them
+        document.addEventListener('keydown', this.trackLockKeys)
+        document.addEventListener('keyup', this.trackLockKeys)
+    }
+
+    private readonly trackLockKeys = (event: KeyboardEvent): void => {
+        this.capsLock = event.getModifierState('CapsLock')
+        this.numLock = event.getModifierState('NumLock')
+    }
+
+    /** How long the tab's session has been connected, in milliseconds; null while it is not connected */
+    connectedFor (tab: BaseTerminalTabComponent<any>): number | null {
+        const state = this.stateFor(tab)
+        if (!tab.session?.open) {
+            state.openedAt = null
+            return null
+        }
+        state.openedAt ??= Date.now()
+        return Date.now() - state.openedAt
     }
 
     /** The plugin's config section */
@@ -548,7 +572,7 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, encoding: null, inputSubscription: null, manualOverride: null, errorReported: false }
+            state = { middleware: null, encoding: null, openedAt: null, inputSubscription: null, manualOverride: null, errorReported: false }
             this.states.set(tab, state)
         }
         return state
