@@ -125,6 +125,12 @@ export function compileHighlightRule (rule: HighlightRule): CompiledRule|null {
         return null
     }
     const sgr = `\x1b[${params.join(';')}m`
+    if (rule.wholeWord) {
+        // a keyword must stand alone: letters, digits, underscores and CJK characters next to it rule a match out
+        const source = rule.isRegex ? rule.pattern : rule.pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const pattern = tryRegExp(`(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])`, rule.caseSensitive ? 'gu' : 'giu')
+        return pattern ? { sgr, find: text => findAll(pattern, text) } : null
+    }
     if (!rule.isRegex) {
         return { sgr, find: text => findLiteral(rule.pattern, text, rule.caseSensitive) }
     }
@@ -133,6 +139,21 @@ export function compileHighlightRule (rule: HighlightRule): CompiledRule|null {
         return null
     }
     return { sgr, find: text => findAll(pattern, text) }
+}
+
+/** Groups rules by their group for the settings, in order of first appearance */
+export function groupHighlightRules<T extends { group?: string }> (rules: T[]): { group: string; rules: T[] }[] {
+    const groups: { group: string; rules: T[] }[] = []
+    for (const rule of rules) {
+        const group = rule.group?.trim() ?? ''
+        let found = groups.find(item => item.group === group)
+        if (!found) {
+            found = { group, rules: [] }
+            groups.push(found)
+        }
+        found.rules.push(rule)
+    }
+    return groups
 }
 
 /** Compiles the enabled rules, ignoring the ones that cannot be applied */

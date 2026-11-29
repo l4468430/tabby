@@ -6,6 +6,7 @@ import {
     DEFAULT_PROFILE_SETTINGS,
     getProfileSettings,
     getSessionToolsConfig,
+    type QuickCommand,
     SessionToolsProfileSettings,
     setProfileSettings,
 } from './api'
@@ -28,12 +29,28 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
         this.globalPattern = log.fileNamePattern
     }
 
+    /** This profile's own quick commands */
+    ownCommands: QuickCommand[] = []
+
     ngOnInit (): void {
         this.settings = { ...DEFAULT_PROFILE_SETTINGS, ...(getProfileSettings(this.profile) ?? {}) }
+        this.ownCommands = this.settings.quickCommands.map(command => ({ ...command }))
+        this.settings.quickCommands = this.ownCommands
     }
 
     commit (): void {
+        this.settings.quickCommands = this.ownCommands.filter(command => command.name.trim() && command.command)
         setProfileSettings(this.profile, this.settings)
+    }
+
+    addCommand (): void {
+        this.ownCommands = [...this.ownCommands, { name: '', command: '', addNewLine: true }]
+        this.settings.quickCommands = this.ownCommands
+    }
+
+    removeCommand (command: QuickCommand): void {
+        this.ownCommands = this.ownCommands.filter(x => x !== command)
+        this.commit()
     }
 }
 

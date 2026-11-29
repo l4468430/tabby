@@ -2,7 +2,7 @@
 import { Component, HostBinding } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { AppService, ConfigService, NotificationsService, PlatformService, TranslateService } from 'tabby-core'
+import { AppService, ConfigService, NotificationsService, PlatformService, PromptModalComponent, TranslateService } from 'tabby-core'
 import { SettingsTabComponent } from 'tabby-settings'
 
 import { getSessionToolsConfig, type HighlightRule, type QuickCommand, type SessionToolsConfig } from '../api'
@@ -11,6 +11,7 @@ import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
 import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
 import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
+import { downloadJson, uploadJson } from './jsonTransfer'
 
 const RED = '#ff5252'
 
@@ -124,9 +125,115 @@ export class SessionToolsSettingsTabComponent {
         this.commitRules()
     }
 
-    toggleFlag (rule: HighlightRule, flag: 'caseSensitive' | 'bold'): void {
+    toggleFlag (rule: HighlightRule, flag: 'caseSensitive' | 'bold' | 'wholeWord'): void {
         rule[flag] = !rule[flag]
         this.commitRules()
+    }
+
+    /** Asks for the group a rule belongs to; blank puts it with the ungrouped ones */
+    async setRuleGroup (rule: HighlightRule): Promise<void> {
+        const modal = this.ngbModal.open(PromptModalComponent)
+        modal.componentInstance.prompt = this.translate.instant(_('Group of this rule'))
+        modal.componentInstance.value = rule.group ?? ''
+        const result: { value?: unknown } | null = await modal.result.catch(() => null)
+        if (result === null) {
+            return
+        }
+        const group = String(result.value ?? '').trim()
+        if (group) {
+            rule.group = group
+        } else {
+            Reflect.deleteProperty(rule, 'group')
+        }
+        this.commitRules()
+    }
+
+    /** Saves the rules as a JSON file */
+    async exportRules (): Promise<void> {
+        if (await downloadJson(this.platform, 'tabby-highlight-rules.json', this.rules)) {
+            this.notifications.notice(this.translate.instant(_('Rules exported')))
+        }
+    }
+
+    /** Replaces the rules with those from a JSON file, after asking */
+    async importRules (): Promise<void> {
+        const data = await this.readImported('tabby-highlight-rules.json', this.translate.instant(_('Highlight rules')))
+        if (!data) {
+            return
+        }
+        const rules: HighlightRule[] = []
+        for (const item of Array.isArray(data) ? data : []) {
+            if (item && typeof item === 'object' && typeof item.pattern === 'string' && item.pattern) {
+                rules.push({
+                    enabled: item.enabled !== false,
+                    pattern: item.pattern,
+                    isRegex: !!item.isRegex,
+                    caseSensitive: !!item.caseSensitive,
+                    wholeWord: !!item.wholeWord || undefined,
+                    group: typeof item.group === 'string' && item.group ? item.group : undefined,
+                    foreground: typeof item.foreground === 'string' ? item.foreground : null,
+                    background: typeof item.background === 'string' ? item.background : null,
+                    bold: !!item.bold,
+                })
+            }
+        }
+        if (!rules.length) {
+            this.notifications.error(this.translate.instant(_('The file has no rules')))
+            return
+        }
+        this.rules = rules
+        this.cfg.highlight.enabled = true
+        this.commitRules()
+        this.notifications.notice(this.translate.instant(_('Imported {count} rules'), { count: rules.length }))
+    }
+
+    /** Saves the quick commands as a JSON file */
+    async exportQuickCommands (): Promise<void> {
+        if (await downloadJson(this.platform, 'tabby-quick-commands.json', this.quickCommands)) {
+            this.notifications.notice(this.translate.instant(_('Quick commands exported')))
+        }
+    }
+
+    /** Replaces the quick commands with those from a JSON file, after asking */
+    async importQuickCommands (): Promise<void> {
+        const data = await this.readImported('tabby-quick-commands.json', this.translate.instant(_('Quick commands')))
+        if (!data) {
+            return
+        }
+        const commands: QuickCommand[] = []
+        for (const item of Array.isArray(data) ? data : []) {
+            if (item && typeof item === 'object' && typeof item.command === 'string' && item.command) {
+                commands.push({
+                    name: typeof item.name === 'string' && item.name ? item.name : item.command,
+                    command: item.command,
+                    addNewLine: item.addNewLine !== false,
+                    group: typeof item.group === 'string' && item.group ? item.group : undefined,
+                })
+            }
+        }
+        if (!commands.length) {
+            this.notifications.error(this.translate.instant(_('The file has no commands')))
+            return
+        }
+        this.quickCommands = commands
+        this.commitQuickCommands()
+        this.notifications.notice(this.translate.instant(_('Imported {count} commands'), { count: commands.length }))
+    }
+
+    /** Reads a JSON file and makes sure the user wants the current list replaced */
+    private async readImported (fileName: string, what: string): Promise<unknown|null> {
+        const data = await uploadJson(this.platform).catch(error => {
+            this.notifications.error(this.translate.instant(_('Cannot read {file}'), { file: fileName }), String(error))
+            return null
+        })
+        const answer = await this.platform.showMessageBox({
+            type: 'warning',
+            message: this.translate.instant(_('Replace the current {what} with the contents of the file?'), { what }),
+            buttons: [this.translate.instant('Replace'), this.translate.instant('Cancel')],
+            defaultId: 0,
+            cancelId: 1,
+        })
+        return answer.response === 0 ? data : null
     }
 
     toggleBackground (rule: HighlightRule): void {

@@ -58,6 +58,10 @@ export interface HighlightRule {
     pattern: string
     isRegex: boolean
     caseSensitive: boolean
+    /** Match only whole words, not words that contain the keyword */
+    wholeWord?: boolean
+    /** Groups rules in the settings; rules without one sit at the top */
+    group?: string
     /** CSS color, e.g. `#ff5252` or `red`; null keeps the original color */
     foreground: string | null
     background: string | null
@@ -74,6 +78,8 @@ export interface QuickCommand {
     command: string
     /** Send a carriage return after the command */
     addNewLine: boolean
+    /** Groups commands in the menus; commands without one sit at the top */
+    group?: string
 }
 
 export interface AutoReconnectConfig {
@@ -116,6 +122,8 @@ export interface SessionToolsProfileSettings {
     logRotation: 'default' | LogRotation
     /** The character encoding of the session's text, as iconv-lite names it; blank means UTF-8 */
     encoding: string
+    /** Quick commands of this profile, offered next to the global ones */
+    quickCommands: QuickCommand[]
     composeBar: TriState
     highlight: TriState
     terminalTimestamp: TriState
@@ -131,6 +139,7 @@ export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     logInput: 'default',
     logRotation: 'default',
     encoding: '',
+    quickCommands: [],
     composeBar: 'default',
     highlight: 'default',
     terminalTimestamp: 'default',
@@ -142,7 +151,14 @@ export function isDefaultProfileSettings (settings: SessionToolsProfileSettings)
     const values = settings as unknown as Record<string, unknown>
     return Object.entries(DEFAULT_PROFILE_SETTINGS).every(([key, value]) => {
         const actual = values[key]
-        return typeof value === 'string' && !value ? !String(actual ?? '').trim() : actual === value
+        if (typeof value === 'string' && !value) {
+            return !String(actual ?? '').trim()
+        }
+        if (Array.isArray(value)) {
+            // a stored object may lack the key altogether
+            return !Array.isArray(actual) || actual.length === 0
+        }
+        return actual === value
     })
 }
 
@@ -199,6 +215,12 @@ export function getProfileSettings (profile: Pick<Profile, 'extensions'>): Sessi
     return profile.extensions?.[SESSION_TOOLS_EXTENSION_ID] ?? null
 }
 
+/** The quick commands offered for a profile: the global ones, then the profile's own */
+export function quickCommandsFor (tools: SessionToolsConfig, profile: Pick<Profile, 'type' | 'extensions'>): QuickCommand[] {
+    const own = getProfileSettings(profile)?.quickCommands ?? []
+    return [...tools.quickCommands, ...own].filter(command => command.name.trim() && command.command)
+}
+
 /** A per-profile switch applied on top of the global setting */
 export function applyTriState (value: unknown, global: boolean): boolean {
     return value === 'on' ? true : (value === 'off' ? false : global)
@@ -225,6 +247,8 @@ export interface EffectiveSettings {
     log: EffectiveLogSettings
     /** Character encoding of the session's text, e.g. `gb18030`; `utf-8` means no conversion */
     encoding: string
+    /** The quick commands offered: the global ones, then the profile's own */
+    quickCommands: QuickCommand[]
     composeBar: boolean
     highlight: boolean
     terminalTimestamp: boolean
@@ -250,6 +274,7 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
             maxBytes: tools.log.rotation === 'size' || overrides?.logRotation === 'size' ? Math.max(1, tools.log.maxSizeMB) * 1024 * 1024 : 0,
         },
         encoding: encoding ? encoding : DEFAULT_ENCODING,
+        quickCommands: quickCommandsFor(tools, profile),
         composeBar: applyTriState(overrides?.composeBar, tools.compose.enabled),
         highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),
         terminalTimestamp: applyTriState(overrides?.terminalTimestamp, tools.timestamp.inTerminal),

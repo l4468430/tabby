@@ -274,6 +274,19 @@ div.mt-4
                                 span(translate) Bold
                             a.dropdown-item(
                                 href='#',
+                                (click)="toggleFlag(rule, 'wholeWord')",
+                                [class.active]='rule.wholeWord'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.wholeWord')
+                                span(translate) Whole word
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setRuleGroup(rule)'
+                            )
+                                i.fas.fa-fw.fa-folder
+                                span {{ rule.group ? ('Group: ' + rule.group) : ('Group…'|translate) }}
+                            a.dropdown-item(
+                                href='#',
                                 (click)='toggleBackground(rule)',
                                 [class.active]='rule.background'
                             )
@@ -284,9 +297,16 @@ div.mt-4
                     [ngbTooltip]='"Delete"|translate'
                 )
                     i.fas.fa-fw.fa-trash-alt
-            button.btn.btn-secondary.btn-sm.align-self-start((click)='addRule()')
-                i.fas.fa-plus
-                span(translate) New rule
+            .d-flex.gap-2.flex-wrap
+                button.btn.btn-secondary.btn-sm((click)='addRule()')
+                    i.fas.fa-plus
+                    span(translate) New rule
+                button.btn.btn-outline-secondary.btn-sm(*ngIf='rules.length', (click)='exportRules()')
+                    i.fas.fa-upload
+                    span(translate) Export
+                button.btn.btn-outline-secondary.btn-sm((click)='importRules()')
+                    i.fas.fa-download
+                    span(translate) Import
 
 div.mt-4
     h3(translate) Quick commands
@@ -294,7 +314,7 @@ div.mt-4
     .form-line.flex-wrap
         .header.w-100
             .title(translate) Commands
-            .description(translate) Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in.
+            .description(translate) Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in. A placeholder such as &#36;&#123;name&#125; asks for its value when the command runs and remembers what you entered; a default value written after a colon inside the braces is offered to start with. A profile can have its own commands in its settings.
         .d-flex.flex-column.gap-2.w-100
             .input-group(*ngFor='let command of quickCommands')
                 input.form-control(
@@ -308,6 +328,13 @@ div.mt-4
                     placeholder='Command',
                     [(ngModel)]='command.command',
                     (ngModelChange)='commitQuickCommands()'
+                )
+                input.form-control.compose-group(
+                    type='text',
+                    placeholder='Group',
+                    [(ngModel)]='command.group',
+                    (ngModelChange)='commitQuickCommands()',
+                    [ngbTooltip]='"Groups commands in the menus; leave empty for none"|translate'
                 )
                 .input-group-text.p-0.border-0
                     .hover-reveal(ngbDropdown)
@@ -333,9 +360,16 @@ div.mt-4
                     [ngbTooltip]='"Delete"|translate'
                 )
                     i.fas.fa-fw.fa-trash-alt
-            button.btn.btn-secondary.btn-sm.align-self-start((click)='addQuickCommand()')
-                i.fas.fa-plus
-                span(translate) New command
+            .d-flex.gap-2.flex-wrap
+                button.btn.btn-secondary.btn-sm((click)='addQuickCommand()')
+                    i.fas.fa-plus
+                    span(translate) New command
+                button.btn.btn-outline-secondary.btn-sm(*ngIf='quickCommands.length', (click)='exportQuickCommands()')
+                    i.fas.fa-upload
+                    span(translate) Export
+                button.btn.btn-outline-secondary.btn-sm((click)='importQuickCommands()')
+                    i.fas.fa-download
+                    span(translate) Import
 
 div.mt-4
     h3(translate) Auto reconnect

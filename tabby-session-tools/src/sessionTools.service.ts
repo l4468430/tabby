@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core'
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import * as path from 'path'
 import { Observable, Subject, Subscription } from 'rxjs'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
@@ -7,6 +8,7 @@ import {
     BaseTabComponent,
     ConfigService,
     HotkeysService,
+    PromptModalComponent,
     LogService,
     Logger,
     NotificationsService,
@@ -34,6 +36,7 @@ import {
 import { EncodingMiddleware, normalizeEncoding } from './middleware/encodingMiddleware'
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
 import { composeDelays, composePayloads, ComposeSendScope } from './compose/composeSend'
+import { fillPlaceholders, findPlaceholders } from './quick/placeholders'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
 import { formatTimestamp } from './logging/timestamp'
@@ -42,6 +45,8 @@ import type { LineProcessorOptions } from './processing/lineProcessor'
 
 /** Key of the localStorage entry that keeps the broadcast sessions' profile ids across restarts */
 const BROADCAST_PROFILES_KEY = 'sessionTools.broadcastProfiles'
+/** Key of the localStorage entry that keeps what was entered for quick command placeholders */
+const QUICK_INPUTS_KEY = 'sessionTools.quickCommandInputs'
 
 /** What this plugin keeps for one terminal tab */
 interface TabState {
@@ -88,6 +93,7 @@ export class SessionToolsService {
         private platform: PlatformService,
         private selector: SelectorService,
         private multifocus: MultifocusService,
+        private ngbModal: NgbModal,
         log: LogService,
     ) {
         this.logger = log.create('session-tools')
@@ -232,31 +238,110 @@ export class SessionToolsService {
         return this.tools.quickCommands.filter(command => command.name.trim() && command.command)
     }
 
-    /** Sends a quick command to a terminal pane, or to the one the user is working in */
-    sendQuickCommand (command: QuickCommand, target: BaseTerminalTabComponent<any>|null = this.getFocusedTerminalTab()): void {
+    /** The quick commands offered for a tab's profile: the global ones and its own, ready to send */
+    quickCommandsFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): QuickCommand[] {
+        return this.settingsFor(tab).quickCommands
+    }
+
+    /** The name a quick command is listed under: its group sets it apart from like-named ones */
+    quickCommandLabel (command: QuickCommand): string {
+        return command.group?.trim() ? `${command.group.trim()} › ${command.name}` : command.name
+    }
+
+    /**
+     * Sends a quick command to a terminal pane, or to the one the user is working in.
+     * `${name}` placeholders in the command are asked for first; what was entered is remembered.
+     */
+    async sendQuickCommand (command: QuickCommand, target: BaseTerminalTabComponent<any>|null = this.getFocusedTerminalTab()): Promise<void> {
         if (!target) {
             this.notifications.notice(this.translate.instant(_('Open a terminal before running a quick command')))
             return
         }
-        target.sendInput(command.command + (command.addNewLine ? '\r' : ''))
+        let text = command.command
+        const placeholders = findPlaceholders(text)
+        if (placeholders.length) {
+            const values = this.rememberedInputs()
+            for (const placeholder of placeholders) {
+                if (values.has(placeholder.name)) {
+                    continue
+                }
+                const value = await this.askForPlaceholder(placeholder)
+                if (value === null) {
+                    // cancelled: nothing is sent
+                    return
+                }
+                values.set(placeholder.name, value)
+            }
+            this.rememberInputs(placeholders, values)
+            text = fillPlaceholders(text, Object.fromEntries(values))
+        }
+        if (!target.session?.open) {
+            this.notifications.notice(this.translate.instant(_('Open a terminal before running a quick command')))
+            return
+        }
+        target.sendInput(text + (command.addNewLine ? '\r' : ''))
     }
 
     /** Lets the user pick a quick command from a list */
     async showQuickCommands (): Promise<void> {
-        const commands = this.quickCommands()
+        // pick the pane now: the list takes the focus while it is open
+        const target = this.getFocusedTerminalTab()
+        const commands = target ? this.quickCommandsFor(target) : this.quickCommands()
         if (!commands.length) {
             this.notifications.notice(this.translate.instant(_('No quick commands configured yet')))
             return
         }
-        // pick the pane now: the list takes the focus while it is open
-        const target = this.getFocusedTerminalTab()
         const command = await this.selector.show<QuickCommand>(
             this.translate.instant(_('Quick commands')),
-            commands.map(item => ({ name: item.name, description: item.command, result: item })),
+            commands.map((item, index) => ({ name: this.quickCommandLabel(item), description: item.command, result: item, weight: index })),
         ).catch(() => null)
         if (command) {
-            this.sendQuickCommand(command, target)
+            await this.sendQuickCommand(command, target)
         }
+    }
+
+    /** Asks for a placeholder's value with a dialog; null when the dialog is dismissed */
+    private async askForPlaceholder (placeholder: { name: string; fallback: string | null }): Promise<string | null> {
+        const remembered = this.rememberedInputs().get(placeholder.name)
+        const modal = this.ngbModal.open(PromptModalComponent)
+        modal.componentInstance.prompt = this.translate.instant(_('Value for {name}'), { name: placeholder.name })
+        modal.componentInstance.value = remembered ?? placeholder.fallback ?? ''
+        modal.componentInstance.password = false
+        modal.componentInstance.remember = false
+        modal.componentInstance.showRememberCheckbox = false
+        const result: { value?: unknown } | null = await modal.result.catch(() => null)
+        return result ? String(result.value ?? '') : null
+    }
+
+    /** What was entered for placeholders so far, by name */
+    private rememberedInputs (): Map<string, string> {
+        const stored = new Map<string, string>()
+        try {
+            const parsed = JSON.parse(window.localStorage.getItem(QUICK_INPUTS_KEY) ?? '{}')
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                for (const [name, value] of Object.entries(parsed)) {
+                    if (typeof value === 'string') {
+                        stored.set(name, value)
+                    }
+                }
+            }
+        } catch {
+            // unreadable: start over
+        }
+        return stored
+    }
+
+    private rememberInputs (placeholders: { name: string }[], values: Map<string, string>): void {
+        const stored = this.rememberedInputs()
+        for (const placeholder of placeholders) {
+            const value = values.get(placeholder.name)
+            if (value) {
+                stored.set(placeholder.name, value)
+            } else {
+                stored.delete(placeholder.name)
+            }
+        }
+        window.localStorage.setItem(QUICK_INPUTS_KEY, JSON.stringify(Object.fromEntries(stored)))
     }
 
     isLogging (tab: BaseTerminalTabComponent<any>): boolean {
@@ -635,7 +720,7 @@ export class SessionToolsService {
                 break
             }
             case 'session-tools.quick-commands':
-                this.showQuickCommands()
+                this.showQuickCommands().catch(() => null)
                 break
             case 'session-tools.focus-broadcast-tabs': {
                 const tab = this.getFocusedTerminalTab()

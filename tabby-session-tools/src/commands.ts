@@ -30,11 +30,12 @@ export class QuickCommandsProvider extends CommandProvider {
     }
 
     async provide (context: CommandContext): Promise<Command[]> {
-        return this.tools.quickCommands().map(command => ({
+        const pane = terminalPaneIn(context.tab)
+        return (pane ? this.tools.quickCommandsFor(pane) : this.tools.quickCommands()).map(command => ({
             id: `session-tools:quick-command:${command.name}`,
-            label: command.name,
+            label: this.tools.quickCommandLabel(command),
             sublabel: command.command,
-            run: async () => this.tools.sendQuickCommand(command, terminalPaneIn(context.tab)),
+            run: async () => this.tools.sendQuickCommand(command, pane),
         }))
     }
 }
@@ -58,7 +59,7 @@ export class QuickCommandsToolbarButton extends ToolbarButtonProvider {
             submenu: async () => {
                 const commands = this.tools.quickCommands()
                 if (commands.length) {
-                    return commands.map(command => ({ title: command.name, click: () => this.tools.sendQuickCommand(command) }))
+                    return commands.map(command => ({ title: this.tools.quickCommandLabel(command), click: () => this.tools.sendQuickCommand(command).catch(() => null) }))
                 }
                 // the toolbar is only built at startup, so the button cannot appear with the first command
                 return [{ title: this.translate.instant(_('Set up quick commands…')), click: () => this.openSettings() }]

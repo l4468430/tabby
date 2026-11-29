@@ -4,7 +4,9 @@ import { BaseTabComponent, MenuItemOptions, TabContextMenuItemProvider, Translat
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { ENCODINGS } from './middleware/encodingMiddleware'
+import { groupQuickCommands } from './quick/placeholders'
 import { SessionToolsService } from './sessionTools.service'
+import type { QuickCommand } from './api'
 
 /** @hidden */
 @Injectable()
@@ -72,17 +74,32 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 click: () => this.tools.setEncodingFor(tab, info.id).catch(() => null),
             })),
         })
-        const commands = this.tools.quickCommands()
+        const commands = this.tools.quickCommandsFor(tab)
         if (commands.length) {
             items.push({
                 label: this.translate.instant(_('Quick commands')),
-                submenu: commands.map(command => ({
-                    label: command.name,
-                    sublabel: command.command,
-                    click: () => this.tools.sendQuickCommand(command, tab),
-                })),
+                submenu: this.quickCommandMenu(commands, tab),
             })
         }
         return items
+    }
+
+    /** Commands without a group first, then one submenu per group */
+    private quickCommandMenu (commands: QuickCommand[], tab: BaseTerminalTabComponent<any>): MenuItemOptions[] {
+        const entry = (command: QuickCommand): MenuItemOptions => ({
+            label: command.name,
+            sublabel: command.command,
+            click: () => this.tools.sendQuickCommand(command, tab).catch(() => null),
+        })
+        const separator = { type: 'separator' as const }
+        const items: MenuItemOptions[] = []
+        for (const bucket of groupQuickCommands(commands)) {
+            if (bucket.group) {
+                items.push(separator, { label: bucket.group, submenu: bucket.commands.map(entry) })
+            } else {
+                items.push(...bucket.commands.map(entry))
+            }
+        }
+        return items[0]?.type === 'separator' ? items.slice(1) : items
     }
 }

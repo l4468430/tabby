@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { SessionToolsConfig, SessionToolsProfileSettings } from '../src/api'
+import type { QuickCommand } from '../src/api'
 import {
     applyTriState,
     DEFAULT_PROFILE_SETTINGS,
     getProfileSettings,
     isDefaultProfileSettings,
+    quickCommandsFor,
     resolveLogSettings,
     resolveSettings,
     SESSION_TOOLS_EXTENSION_ID,
@@ -91,6 +93,7 @@ test('every switch follows the global setting unless the profile says otherwise'
     assert.deepEqual(resolveSettings(tools, { type: 'ssh', extensions: null }), {
         log: resolveLogSettings(tools, { type: 'ssh', extensions: null }),
         encoding: 'utf-8',
+        quickCommands: [],
         composeBar: true,
         highlight: false,
         terminalTimestamp: false,
@@ -190,4 +193,19 @@ test('log rotation comes from the global setting unless the profile says otherwi
     assert.equal(resolveLogSettings(tools, overrides({ logRotation: 'default' })).rotation, 'daily')
     const bySize = { ...tools, log: { ...tools.log, rotation: 'size' as const } }
     assert.equal(resolveLogSettings(bySize, { type: 'ssh', extensions: null }).maxBytes, 10 * 1024 * 1024)
+})
+
+test('a profile keeps its own quick commands next to the global ones, and an empty list counts as default', () => {
+    const global: QuickCommand = { name: 'ls', command: 'ls -la', addNewLine: true }
+    const own: QuickCommand = { name: 'logs', command: 'cd /var/log', addNewLine: true, group: 'Server' }
+    const toolsWith = { ...tools, quickCommands: [global] }
+    assert.deepEqual(quickCommandsFor(toolsWith, { type: 'ssh', extensions: null }), [global])
+    const profile = overrides({ quickCommands: [own, { name: 'unfinished', command: '', addNewLine: true }] })
+    assert.deepEqual(quickCommandsFor(toolsWith, profile), [global, own])
+    assert.equal(isDefaultProfileSettings({ ...DEFAULT_PROFILE_SETTINGS, quickCommands: [] }), true)
+    assert.equal(isDefaultProfileSettings({ ...DEFAULT_PROFILE_SETTINGS, quickCommands: [own] }), false)
+    const partial = { ...DEFAULT_PROFILE_SETTINGS } as Record<string, unknown>
+    Reflect.deleteProperty(partial, 'quickCommands')
+    assert.equal(isDefaultProfileSettings(partial as SessionToolsProfileSettings), true)
+    assert.equal(resolveSettings(toolsWith, profile).quickCommands.length, 2)
 })
