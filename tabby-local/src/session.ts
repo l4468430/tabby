@@ -148,9 +148,19 @@ export class Session extends BaseSession {
 
         this.open = true
 
+        // the login scripts, as every other session type has them; the ones without expected text go out once the shell has spoken
+        if (options.scripts.length) {
+            this.setLoginScriptsOptions({ scripts: options.scripts })
+        }
+        let shellHasSpoken = false
+
         this.pty.subscribe('data', (array: Uint8Array) => {
             this.pty!.ackData(array.length)
             const data = Buffer.from(array)
+            if (!shellHasSpoken) {
+                shellHasSpoken = true
+                setTimeout(() => this.loginScriptProcessor?.executeUnconditionalScripts(), 100)
+            }
             this.emitOutput(data)
             if (this.hostApp.platform === Platform.Windows) {
                 this.guessWindowsCWD(data.toString())

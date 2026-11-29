@@ -31,6 +31,11 @@ ul.nav-tabs(ngbNav, #nav='ngbNav')
                 )
 
     li(ngbNavItem)
+        a(ngbNavLink, translate) Login scripts
+        ng-template(ngbNavContent)
+            login-scripts-settings([options]='profile.options', #loginScriptsSettings)
+
+    li(ngbNavItem)
         a(ngbNavLink, translate) Colors
         ng-template(ngbNavContent)
             color-scheme-selector([(model)]='profile.terminalColorScheme')

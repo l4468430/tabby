@@ -1,4 +1,5 @@
 div
+    p.text-muted.small(translate) The scripts run in order once the session is connected. Each waits for its "Expect" text, which may be split by the stream, then sends its line; a delay gives slow devices time. Leave "Expect" empty to send right after connecting. An optional script is skipped when a later one matches first.
     //TODO ([sortablejs]='scripts')
     .input-group.flex-grow-1(*ngFor='let script of scripts')
         input.form-control(
@@ -11,6 +12,19 @@ div
             placeholder='Send',
             [(ngModel)]='script.send'
         )
+        input.form-control.scripts-delay(
+            type='number',
+            min='0',
+            placeholder='ms',
+            title='Delay',
+            [ngbTooltip]='"Delay in milliseconds before sending"|translate',
+            [(ngModel)]='script.delayMs'
+        )
+        .btn-group
+            button.btn.btn-link.btn-sm.scripts-move((click)='moveScript(script, -1)', [disabled]='scripts.indexOf(script) === 0', [ngbTooltip]='"Move up"|translate')
+                i.fas.fa-fw.fa-arrow-up
+            button.btn.btn-link.btn-sm.scripts-move((click)='moveScript(script, 1)', [disabled]='scripts.indexOf(script) === scripts.length - 1', [ngbTooltip]='"Move down"|translate')
+                i.fas.fa-fw.fa-arrow-down
         .input-group-text.p-0.border-0
             .hover-reveal(ngbDropdown)
                 button.btn.btn-link.btn-sm(ngbDropdownToggle)

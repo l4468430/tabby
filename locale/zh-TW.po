@@ -3315,3 +3315,97 @@ msgstr "勾選了這一項的連線階段都會收到鍵盤輸入和撰寫列送
 msgid "When the compose bar holds several lines, every line is sent on its own with a pause after it, which slow devices need. Otherwise the whole text goes out at once."
 msgstr "撰寫列裡有多行時，每一行單獨傳送，並在行後停頓一下，慢速裝置需要這樣。關閉時整段文字一次送出。"
 
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Cannot read {file}"
+msgstr "無法讀取 {file}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Group of this rule"
+msgstr "這條規則的群組"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Group…"
+msgstr "群組…"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Groups commands in the menus; leave empty for none"
+msgstr "在選單裡依群組歸類；留空表示不分組"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Highlight rules"
+msgstr "醒目提示規則"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Import"
+msgstr "匯入"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Imported {count} commands"
+msgstr "已匯入 {count} 條命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Imported {count} rules"
+msgstr "已匯入 {count} 條規則"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Offered next to the global ones in the menus."
+msgstr "在選單裡和全域命令一起列出。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Quick commands exported"
+msgstr "快速命令已匯出"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Quick commands of this profile"
+msgstr "這個設定檔的快速命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Replace the current {what} with the contents of the file?"
+msgstr "用檔案內容取代目前的「{what}」？"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Rules exported"
+msgstr "規則已匯出"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in. A placeholder such as ${name} asks for its value when the command runs and remembers what you entered; a default value written after a colon inside the braces is offered to start with. A profile can have its own commands in its settings."
+msgstr "經常傳送的文字。它們出現在命令面板、工具列選單和終端機的右鍵選單裡，並傳送到你正在使用的終端機。像 ${name} 這樣的佔位符會在執行時詢問取值，並記住你輸入的內容；在花括號裡用冒號寫上預設值，就會把它作為初始值。每個設定檔也可以在自己的設定裡單獨定義命令。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "The file has no commands"
+msgstr "檔案裡沒有命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "The file has no rules"
+msgstr "檔案裡沒有規則"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Value for {name}"
+msgstr "請輸入 {name}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Whole word"
+msgstr "整詞比對"
+
+
+#: tabby-terminal/src/components/loginScriptsSettings.component.pug
+msgid "Delay"
+msgstr "延遲"
+
+#: tabby-terminal/src/components/loginScriptsSettings.component.pug
+msgid "Delay in milliseconds before sending"
+msgstr "傳送前的延遲（毫秒）"
+
+#: tabby-terminal/src/components/loginScriptsSettings.component.pug
+msgid "Move down"
+msgstr "下移"
+
+#: tabby-terminal/src/components/loginScriptsSettings.component.pug
+msgid "Move up"
+msgstr "上移"
+
+#: tabby-terminal/src/components/loginScriptsSettings.component.pug
+msgid "The scripts run in order once the session is connected. Each waits for its \"Expect\" text, which may be split by the stream, then sends its line; a delay gives slow devices time. Leave \"Expect\" empty to send right after connecting. An optional script is skipped when a later one matches first."
+msgstr "連線建立後依序執行這些腳本。每個腳本先等待它的「期待」文字出現（這段文字被資料流拆成幾塊也能識別），然後傳送它的內容；延遲可以給慢速裝置留出時間。「期待」留空表示連線後立即傳送。標記為可選的腳本，在後面的腳本先符合時會被略過。"
+

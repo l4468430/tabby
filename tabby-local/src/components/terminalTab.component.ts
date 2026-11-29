@@ -61,7 +61,8 @@ export class TerminalTabComponent extends BaseTerminalTabComponent<LocalProfile>
         if (this.profile.options.runAsAdministrator && this.uac?.isAvailable) {
             this.profile = {
                 ...this.profile,
-                options: this.uac.patchSessionOptionsForUAC(this.profile.options),
+                // the patched options are the same shape, only not spelled out as deeply
+                options: this.uac.patchSessionOptionsForUAC(this.profile.options) as typeof this.profile.options,
             }
         }
 

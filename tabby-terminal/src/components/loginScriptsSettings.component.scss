@@ -1,0 +1,12 @@
+
+.scripts-delay {
+    max-width: 5rem;
+}
+
+.scripts-move {
+    opacity: 0.6;
+
+    &:hover:not(:disabled) {
+        opacity: 1;
+    }
+}

@@ -1,4 +1,4 @@
-import { BaseTerminalProfile } from 'tabby-terminal'
+import { BaseTerminalProfile, type LoginScript } from 'tabby-terminal'
 
 export type ShellType = 'unix' | 'powershell' | 'cmd'
 
@@ -46,6 +46,8 @@ export interface SessionOptions {
     restoreFromPTYID: string | null
     command: string
     args: string[]
+    /** Lines to send when the shell starts, as other session types have them; blank "expect" sends right away */
+    scripts: LoginScript[]
     /** See {@link Shell.homeDirArgs} */
     homeDirArgs: string[]
     cwd: string | null
