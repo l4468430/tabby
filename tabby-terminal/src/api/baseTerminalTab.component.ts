@@ -888,6 +888,24 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     /**
+     * Shows a desktop notification about this terminal, unless desktop notifications are off
+     * or the user is already looking at it. Clicking it brings the tab to the front.
+     */
+    protected showDesktopNotification (title: string, body: string): void {
+        if (!this.config.store.terminal.desktopNotifications || this.hasFocus && document.hasFocus()) {
+            return
+        }
+        this.displayActivity()
+        const shown = new Notification(title, { body })
+        shown.addEventListener('click', () => {
+            this.hostWindow.bringToFront()
+            const parent = this.app.getParentTab(this)
+            this.app.selectTab(parent ?? this)
+            parent?.focus(this)
+        })
+    }
+
+    /**
      * Shows a desktop notification requested by the program running in the terminal,
      * unless the user is already looking at this terminal.
      */

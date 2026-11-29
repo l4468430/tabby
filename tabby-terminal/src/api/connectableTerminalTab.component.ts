@@ -144,6 +144,9 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     }
 
     async reconnect (): Promise<void> {
+        // a scheduled retry that now succeeds means the connection is back after failures
+        const recovering = this.reconnectingAsScheduled
+        const failedAttempts = this.reconnectAttempts
         if (this.reconnectingAsScheduled) {
             this.reconnectingAsScheduled = false
         } else {
@@ -161,6 +164,17 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         }
         this.clearServiceMessagesOnConnect()
         this.session?.releaseInitialDataBuffer()
+        if (recovering && this.session?.open) {
+            this.notifyReconnected(failedAttempts)
+        }
+    }
+
+    /** Says so on the desktop when a connection came back on its own after failed attempts */
+    protected notifyReconnected (failedAttempts: number): void {
+        this.showDesktopNotification(
+            this.translate.instant(_('Reconnected')),
+            this.translate.instant(_('{name} is back after {count} failed attempts'), { name: this.profile.name, count: failedAttempts }),
+        )
     }
 
     private clearServiceMessagesOnConnect (): void {
@@ -174,7 +188,7 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
      * unreachable, the port was busy, ...), the next attempt is scheduled for profiles that are
      * set to reconnect, as configured in "Session tools > Auto reconnect".
      */
-    private retryIfSessionFailed (): void {
+    protected retryIfSessionFailed (): void {
         if (this.session?.open) {
             return
         }
@@ -188,7 +202,7 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
      * Whether this session reconnects by itself: Tabby's own "when a session ends" setting,
      * or Session tools' per-profile "auto reconnect" switch.
      */
-    private wantsReconnect (): boolean {
+    protected wantsReconnect (): boolean {
         return this.profile.behaviorOnSessionEnd === 'reconnect' || this.profile.extensions?.['session-tools']?.autoReconnect === 'on'
     }
 
@@ -196,7 +210,7 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
      * Whether retries are wanted for this profile: it may turn them on or off on its own
      * (Session tools settings in `profile.extensions`), otherwise the global setting applies.
      */
-    private autoReconnectEnabled (): boolean {
+    protected autoReconnectEnabled (): boolean {
         const override = this.profile.extensions?.['session-tools']?.autoReconnect
         if (override === 'on') {
             return true
