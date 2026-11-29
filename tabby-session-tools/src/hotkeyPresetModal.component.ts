@@ -1,12 +1,14 @@
 import { Component, OnInit } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap'
-import { ConfigService, HotkeysService } from 'tabby-core'
+import { ConfigService, HotkeysService, TranslateService } from 'tabby-core'
 
 import { applyPreset, hotkeyName, planPreset, PresetPlan, sequences, Strokes } from './hotkeyPreset'
 
 /** One line of the table the dialog shows */
 interface ShownRow {
+    /** What the keys do, as text to translate */
     name: string
+    /** The keys Xshell uses: single keys, or a range like `Alt-1 … Alt-9` */
     xshellKeys: string[]
     before: string
     after: string
@@ -26,6 +28,7 @@ export class HotkeyPresetModalComponent implements OnInit {
     constructor (
         public config: ConfigService,
         private hotkeys: HotkeysService,
+        private translate: TranslateService,
         private modal: NgbActiveModal,
     ) { }
 
@@ -33,12 +36,13 @@ export class HotkeyPresetModalComponent implements OnInit {
         const plan: PresetPlan = planPreset(this.config)
         this.rows = plan.rows.map(row => ({
             name: row.action,
-            xshellKeys: row.unchanged ? row.xshell.split(' … ') : row.xshell.split('-'),
+            xshellKeys: row.xshell.includes(' … ') ? [row.xshell] : row.xshell.split('-'),
             before: this.describe(row.before),
             after: this.describe(row.after),
             changed: !row.unchanged && this.describe(row.before) !== this.describe(row.after),
         }))
-        this.displacedNames = plan.displaced.map(item => hotkeyName(this.hotkeys, item.id))
+        // Tabby names its own shortcuts in English and translates them on display
+        this.displacedNames = plan.displaced.map(item => this.translate.instant(hotkeyName(this.hotkeys, item.id)))
     }
 
     /** "Ctrl-Shift-R", "Ctrl-A / Ctrl-B" or "Ctrl-K Ctrl-X" for a sequence */

@@ -1,3 +1,4 @@
+import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import type { ConfigService, HotkeyDescription, HotkeysService } from 'tabby-core'
 
 /** A hotkey's strokes: one stroke, or alternatives (each a stroke or a sequence of strokes) */
@@ -53,24 +54,24 @@ const KEYS = {
 
 /** The keys Xshell 8 uses by default (per NetSarang's list), mapped onto Tabby */
 export const XSHELL_PRESET: PresetRow[] = [
-    { id: 'tab-1', action: 'Select session tab 1-9', xshell: 'Alt-1 … Alt-9', unchanged: true },
-    { id: 'paste', action: 'Paste', xshell: 'Shift-Insert', unchanged: true },
-    { id: 'next-tab', action: 'Next session tab', xshell: 'Ctrl-Tab', unchanged: true },
-    { id: 'previous-tab', action: 'Previous session tab', xshell: 'Ctrl-Shift-Tab', unchanged: true },
-    { id: 'new-tab', action: 'New session', xshell: 'Alt-N', strokes: KEYS.altN, keepDefault: true },
-    { id: 'profile-selector', action: 'Open session', xshell: 'Alt-O', strokes: KEYS.altO, keepDefault: true },
-    { id: 'disconnect-tab', action: 'Disconnect', xshell: 'Alt-C', strokes: KEYS.altC },
-    { id: 'close-tab', action: 'Close tab', xshell: 'Ctrl-Shift-F4', strokes: KEYS.closeTab, keepDefault: true },
-    { id: 'next-tab', action: 'Next session tab', xshell: 'Alt-Right', strokes: KEYS.altRight, keepDefault: true },
-    { id: 'previous-tab', action: 'Previous session tab', xshell: 'Alt-Left', strokes: KEYS.altLeft, keepDefault: true },
-    { id: 'reconnect-tab', action: 'Reconnect', xshell: 'Ctrl-Shift-R', strokes: KEYS.reconnect },
-    { id: 'duplicate-tab', action: 'Duplicate session', xshell: 'Alt-Shift-T', strokes: KEYS.duplicate },
-    { id: 'new-window', action: 'New window', xshell: 'Ctrl-Alt-N', strokes: KEYS.newWindow, keepDefault: true },
-    { id: 'copy', action: 'Copy', xshell: 'Ctrl-Insert', strokes: KEYS.copy, keepDefault: true },
-    { id: 'clear', action: 'Clear screen', xshell: 'Ctrl-Shift-L', strokes: KEYS.clear },
-    { id: 'toggle-fullscreen', action: 'Full screen', xshell: 'Alt-Enter', strokes: KEYS.fullScreen, keepDefault: true },
-    { id: 'open-sftp', action: 'New file transfer', xshell: 'Ctrl-Alt-F', strokes: KEYS.sftp },
-    { id: 'session-tools.focus-compose-bar', action: 'Move to the compose bar', xshell: 'Alt-I', strokes: KEYS.composeBar },
+    { id: 'tab-1', action: _('Select session tab 1-9'), xshell: 'Alt-1 … Alt-9', unchanged: true },
+    { id: 'paste', action: _('Paste'), xshell: 'Shift-Insert', unchanged: true },
+    { id: 'next-tab', action: _('Next session tab'), xshell: 'Ctrl-Tab', unchanged: true },
+    { id: 'previous-tab', action: _('Previous session tab'), xshell: 'Ctrl-Shift-Tab', unchanged: true },
+    { id: 'new-tab', action: _('New session'), xshell: 'Alt-N', strokes: KEYS.altN, keepDefault: true },
+    { id: 'profile-selector', action: _('Open session'), xshell: 'Alt-O', strokes: KEYS.altO, keepDefault: true },
+    { id: 'disconnect-tab', action: _('Disconnect'), xshell: 'Alt-C', strokes: KEYS.altC },
+    { id: 'close-tab', action: _('Close tab'), xshell: 'Ctrl-Shift-F4', strokes: KEYS.closeTab, keepDefault: true },
+    { id: 'next-tab', action: _('Next session tab'), xshell: 'Alt-Right', strokes: KEYS.altRight, keepDefault: true },
+    { id: 'previous-tab', action: _('Previous session tab'), xshell: 'Alt-Left', strokes: KEYS.altLeft, keepDefault: true },
+    { id: 'reconnect-tab', action: _('Reconnect'), xshell: 'Ctrl-Shift-R', strokes: KEYS.reconnect },
+    { id: 'duplicate-tab', action: _('Duplicate session'), xshell: 'Alt-Shift-T', strokes: KEYS.duplicate },
+    { id: 'new-window', action: _('New window'), xshell: 'Ctrl-Alt-N', strokes: KEYS.newWindow, keepDefault: true },
+    { id: 'copy', action: _('Copy'), xshell: 'Ctrl-Insert', strokes: KEYS.copy, keepDefault: true },
+    { id: 'clear', action: _('Clear screen'), xshell: 'Ctrl-Shift-L', strokes: KEYS.clear },
+    { id: 'toggle-fullscreen', action: _('Full screen'), xshell: 'Alt-Enter', strokes: KEYS.fullScreen, keepDefault: true },
+    { id: 'open-sftp', action: _('New file transfer'), xshell: 'Ctrl-Alt-F', strokes: KEYS.sftp },
+    { id: 'session-tools.focus-compose-bar', action: _('Move to the compose bar'), xshell: 'Alt-I', strokes: KEYS.composeBar },
 ]
 
 const isStrokes = (value: Strokes | HotkeyTree | undefined): value is Strokes => typeof value === 'string' || Array.isArray(value)

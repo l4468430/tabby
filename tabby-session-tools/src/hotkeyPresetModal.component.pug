@@ -13,7 +13,7 @@
                     th(translate) Tabby after
             tbody
                 tr(*ngFor='let row of rows', [class.table-success]='row.changed')
-                    td {{row.name}}
+                    td {{row.name | translate}}
                     td
                         span.me-2(*ngFor='let keys of row.xshellKeys')
                             kbd {{keys}}
