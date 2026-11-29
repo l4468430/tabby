@@ -79,6 +79,40 @@ export function buildLogFilePath (directory: string, pattern: string, ctx: LogFi
     return path.join(resolveLogDirectory(directory), ...parts, fileName)
 }
 
+/** The same file with a suffix added before the extension: `name.log` → `name_1.log` */
+export function suffixedLogFilePath (filePath: string, suffix: string): string {
+    const extension = path.extname(filePath)
+    return path.join(path.dirname(filePath), `${path.basename(filePath, extension)}_${suffix}${extension}`)
+}
+
+/**
+ * Path of the file a roll of the log moves on to.
+ *
+ * By day, the pattern is expanded again for the new date; when that gives the same file, because the
+ * pattern has no date in it, the date is added to the name instead. By size, the number of the roll is
+ * added to the first file's name, so `name.log` is followed by `name_1.log`, `name_2.log` and so on.
+ */
+export function rotatedLogFilePath (
+    type: 'daily' | 'size',
+    roll: number,
+    now: Date,
+    first: string,
+    buildForDate: (date: Date) => string,
+): string {
+    if (type === 'size') {
+        return suffixedLogFilePath(first, String(roll))
+    }
+    const next = buildForDate(now)
+    return next !== first ? next : suffixedLogFilePath(first, formatTimestamp('YYYYMMDD', now))
+}
+
+/** Whether a file name pattern changes with the time of day, so that every connection gets its own file */
+export function patternVariesByTime (pattern: string, directory: string, ctx: LogFileNameContext): boolean {
+    const now = buildLogFilePath(directory, pattern, ctx)
+    const aMinuteLater = buildLogFilePath(directory, pattern, { ...ctx, date: new Date(ctx.date.getTime() + 60_000) })
+    return aMinuteLater !== now
+}
+
 /** Derives the file name context from a terminal profile */
 export function logFileNameContextFromProfile (profile: { name: string, type: string, options?: any }, date: Date = new Date()): LogFileNameContext {
     const options: Record<string, unknown> = profile.options ?? {}

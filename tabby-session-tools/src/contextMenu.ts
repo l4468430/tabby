@@ -36,6 +36,10 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 click: () => this.tools.openLogFolder(tab),
             },
             {
+                label: this.translate.instant(_('View the current log')),
+                click: () => this.tools.viewLog(tab),
+            },
+            {
                 label: this.translate.instant(_('Open the current log')),
                 click: () => this.tools.openCurrentLog(tab),
             },

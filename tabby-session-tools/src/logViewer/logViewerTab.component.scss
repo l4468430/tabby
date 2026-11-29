@@ -1,0 +1,44 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    // tab bodies are flex rows: claim the whole width like a terminal pane does
+    flex: auto;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    position: relative;
+    background: var(--theme-bg, #000);
+    color: var(--theme-fg, #ccc);
+
+    .log-viewer-toolbar {
+        height: 32px;
+        border-bottom: 1px solid #ffffff1c;
+        color: var(--theme-fg, #ccc);
+
+        .log-viewer-file {
+            max-width: 30%;
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        button {
+            color: inherit;
+            padding: 0 6px;
+            line-height: 1;
+
+            &:hover, &.active {
+                color: var(--theme-primary, #0ff);
+            }
+        }
+    }
+
+    .log-viewer-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        position: relative;
+        overflow: hidden;
+        transition: opacity ease-out 0.25s;
+        margin: calc(max(0px, 30px * var(--spaciness) - 15px));
+    }
+}

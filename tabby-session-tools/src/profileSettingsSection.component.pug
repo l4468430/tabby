@@ -32,6 +32,15 @@ mixin text(field, label, placeholder)
         option(value='append', translate) Append to it
         option(value='overwrite', translate) Overwrite it
 
+.form-line.flex-wrap.py-1(*ngIf='settings.log !== "off"')
+    label.w-100.mb-1(translate) Split the log into several files
+    select.form-control([(ngModel)]='settings.logRotation', (ngModelChange)='commit()')
+        option(value='default', translate) Follow the default
+        option(value='none', translate) One file for the whole session
+        option(value='session', translate) One file per connection
+        option(value='daily', translate) One file per day
+        option(value='size', translate) By size
+
 +tri('logLineTimestamp', 'Timestamp every line')(*ngIf='settings.log !== "off"')
 +tri('logInput', 'Record keyboard input')(*ngIf='settings.log !== "off"')
 

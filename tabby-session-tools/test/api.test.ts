@@ -22,6 +22,8 @@ const tools: SessionToolsConfig = {
         onExistingFile: 'append',
         lineTimestamp: true,
         logInput: false,
+        rotation: 'daily',
+        maxSizeMB: 10,
     },
     timestamp: { format: 'YYYY', inTerminal: false },
     compose: { enabled: true, historySize: 10, persistHistory: true, historyScope: 'global' },
@@ -173,4 +175,16 @@ test('when the defaults already contain settings of this plugin, each field is w
     setProfileSettings(profile, { ...DEFAULT_PROFILE_SETTINGS })
     assert.deepEqual(slotReal, DEFAULT_PROFILE_SETTINGS)
     assert.deepEqual(Object.keys(real), [SESSION_TOOLS_EXTENSION_ID])
+})
+
+test('log rotation comes from the global setting unless the profile says otherwise', () => {
+    const global = resolveLogSettings(tools, { type: 'ssh', extensions: null })
+    assert.equal(global.rotation, 'daily')
+    assert.equal(global.maxBytes, 0)
+    assert.equal(resolveLogSettings(tools, overrides({ logRotation: 'size' })).rotation, 'size')
+    assert.equal(resolveLogSettings(tools, overrides({ logRotation: 'size' })).maxBytes, 10 * 1024 * 1024)
+    assert.equal(resolveLogSettings(tools, overrides({ logRotation: 'none' })).rotation, 'none')
+    assert.equal(resolveLogSettings(tools, overrides({ logRotation: 'default' })).rotation, 'daily')
+    const bySize = { ...tools, log: { ...tools.log, rotation: 'size' as const } }
+    assert.equal(resolveLogSettings(bySize, { type: 'ssh', extensions: null }).maxBytes, 10 * 1024 * 1024)
 })

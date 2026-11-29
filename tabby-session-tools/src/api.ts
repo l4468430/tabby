@@ -3,6 +3,9 @@ import type { ConfigService, Profile } from 'tabby-core'
 /** Key under which this plugin stores its per-profile settings in `profile.extensions` */
 export const SESSION_TOOLS_EXTENSION_ID = 'session-tools'
 
+/** How a session's log is split into several files */
+export type LogRotation = 'none' | 'session' | 'daily' | 'size'
+
 export interface SessionLogConfig {
     /** Global switch; when off, no session is logged */
     enabled: boolean
@@ -18,6 +21,10 @@ export interface SessionLogConfig {
     lineTimestamp: boolean
     /** Also record what is typed into the terminal. Warning: this includes passwords */
     logInput: boolean
+    /** How the log is split into several files */
+    rotation: LogRotation
+    /** Size at which a file is closed and the next one started, in megabytes (rotation `size`) */
+    maxSizeMB: number
 }
 
 export interface TimestampConfig {
@@ -98,6 +105,7 @@ export interface SessionToolsProfileSettings {
     logOnExistingFile: 'default' | 'append' | 'overwrite'
     logLineTimestamp: TriState
     logInput: TriState
+    logRotation: 'default' | LogRotation
     composeBar: TriState
     highlight: TriState
     terminalTimestamp: TriState
@@ -111,6 +119,7 @@ export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     logOnExistingFile: 'default',
     logLineTimestamp: 'default',
     logInput: 'default',
+    logRotation: 'default',
     composeBar: 'default',
     highlight: 'default',
     terminalTimestamp: 'default',
@@ -193,6 +202,9 @@ export interface EffectiveLogSettings {
     onExistingFile: 'append' | 'overwrite'
     lineTimestamp: boolean
     logInput: boolean
+    rotation: LogRotation
+    /** Size at which the log is rotated, in bytes (0 when not rotating by size) */
+    maxBytes: number
 }
 
 export interface EffectiveSettings {
@@ -217,6 +229,8 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
             onExistingFile: fileMode === 'append' || fileMode === 'overwrite' ? fileMode : tools.log.onExistingFile,
             lineTimestamp: applyTriState(overrides?.logLineTimestamp, tools.log.lineTimestamp),
             logInput: applyTriState(overrides?.logInput, tools.log.logInput),
+            rotation: overrides?.logRotation && overrides.logRotation !== 'default' ? overrides.logRotation : tools.log.rotation,
+            maxBytes: tools.log.rotation === 'size' || overrides?.logRotation === 'size' ? Math.max(1, tools.log.maxSizeMB) * 1024 * 1024 : 0,
         },
         composeBar: applyTriState(overrides?.composeBar, tools.compose.enabled),
         highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),

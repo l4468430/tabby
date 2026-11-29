@@ -6,7 +6,7 @@ import { ToastrModule } from 'ngx-toastr'
 
 import TabbyCorePlugin, { CommandProvider, ConfigProvider, HotkeyProvider, TabContextMenuItemProvider, ToolbarButtonProvider } from 'tabby-core'
 import { ProfileSettingsSectionProvider, SettingsTabProvider } from 'tabby-settings'
-import { TerminalDecorator, TerminalTabFooterProvider } from 'tabby-terminal'
+import TabbyTerminalModule, { TerminalDecorator, TerminalTabFooterProvider } from 'tabby-terminal'
 
 import { SessionToolsConfigProvider } from './config'
 import { SessionToolsSettingsTabProvider } from './settings'
@@ -19,6 +19,9 @@ import { ComposeBarComponent } from './compose/composeBar.component'
 import { ComposeBarFooterProvider } from './compose/composeBarFooterProvider'
 import { QuickCommandsProvider, QuickCommandsToolbarButton } from './commands'
 import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
+import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
+import { LOG_VIEWER_SOURCE } from './logViewer/logViewerSource'
+import { SessionToolsService } from './sessionTools.service'
 
 @NgModule({
     imports: [
@@ -27,6 +30,7 @@ import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
         NgbModule,
         ToastrModule,
         TabbyCorePlugin,
+        TabbyTerminalModule,
     ],
     providers: [
         { provide: ConfigProvider, useClass: SessionToolsConfigProvider, multi: true },
@@ -38,12 +42,14 @@ import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
         { provide: TerminalTabFooterProvider, useClass: ComposeBarFooterProvider, multi: true },
         { provide: CommandProvider, useClass: QuickCommandsProvider, multi: true },
         { provide: ToolbarButtonProvider, useClass: QuickCommandsToolbarButton, multi: true },
+        { provide: LOG_VIEWER_SOURCE, useExisting: SessionToolsService },
     ],
     declarations: [
         SessionToolsSettingsTabComponent,
         SessionToolsProfileSectionComponent,
         ComposeBarComponent,
         HotkeyPresetModalComponent,
+        LogViewerTabComponent,
     ],
 })
 export default class SessionToolsModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class

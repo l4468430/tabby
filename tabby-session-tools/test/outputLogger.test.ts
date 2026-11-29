@@ -25,7 +25,7 @@ test('writes one line per line of output, stripping escape sequences', (t) => {
     logger.writeOutput(Buffer.from('\x1b[32mhello\x1b[0m world\r\nnext'))
     logger.close()
     assert.equal(logger.active, false)
-    assert.equal(read(file), '[t] hello world\n[t] next\n[t] ----- Session ended -----\n')
+    assert.equal(read(file), '[t] ----- Session started -----\n[t] hello world\n[t] next\n[t] ----- Session ended -----\n')
 })
 
 test('a lone carriage return ends a line and backspace erases', (t) => {
@@ -34,7 +34,7 @@ test('a lone carriage return ends a line and backspace erases', (t) => {
     logger.open()
     logger.writeOutput(Buffer.from('10%\r20%\r\ndone\b\bne\n'))
     logger.close()
-    assert.equal(read(file), '10%\n20%\ndone\n----- Session ended -----\n')
+    assert.equal(read(file), '----- Session started -----\n10%\n20%\ndone\n----- Session ended -----\n')
 })
 
 test('splits output across chunks without breaking lines or characters', (t) => {
@@ -46,7 +46,7 @@ test('splits output across chunks without breaking lines or characters', (t) => 
     logger.writeOutput(bytes.subarray(1, 6))
     logger.writeOutput(bytes.subarray(6))
     logger.close()
-    assert.equal(read(file), '中文 ok\n----- Session ended -----\n')
+    assert.equal(read(file), '----- Session started -----\n中文 ok\n----- Session ended -----\n')
 })
 
 test('marks keyboard input and skips an empty input line', (t) => {
@@ -58,7 +58,7 @@ test('marks keyboard input and skips an empty input line', (t) => {
     logger.writeInput(Buffer.from('\r'))
     logger.writeInput(Buffer.from('\x1b[A'))
     logger.close()
-    assert.equal(read(file), '[INPUT] ls -la\n----- Session ended -----\n')
+    assert.equal(read(file), '----- Session started -----\n[INPUT] ls -la\n----- Session ended -----\n')
 })
 
 test('keeps sessions apart when appending to an existing file', (t) => {
@@ -71,14 +71,14 @@ test('keeps sessions apart when appending to an existing file', (t) => {
     assert.equal(read(file), 'old\n----- Session started (ssh: lab) -----\nnew\n----- Session ended -----\n')
 })
 
-test('overwrites an existing file and writes no session marker', (t) => {
+test('overwrites an existing file, which then starts with the session marker', (t) => {
     const file = path.join(tempDir(t), 'f.log')
     writeFileSync(file, 'old\n')
     const logger = new OutputLogger({ filePath: file, onExistingFile: 'overwrite', eol: '\n' })
     logger.open()
     logger.writeOutput(Buffer.from('new\n'))
     logger.close()
-    assert.equal(read(file), 'new\n----- Session ended -----\n')
+    assert.equal(read(file), '----- Session started -----\nnew\n----- Session ended -----\n')
 })
 
 test('cuts lines that never end', (t) => {
@@ -87,7 +87,7 @@ test('cuts lines that never end', (t) => {
     logger.open()
     logger.writeOutput(Buffer.from('abcdefghij'))
     logger.close()
-    assert.equal(read(file), 'abcdef\nghij\n----- Session ended -----\n')
+    assert.equal(read(file), '----- Session started -----\nabcdef\nghij\n----- Session ended -----\n')
 })
 
 test('creates missing directories level by level', (t) => {
@@ -98,7 +98,7 @@ test('creates missing directories level by level', (t) => {
     logger.open()
     logger.writeOutput(Buffer.from('ok\n'))
     logger.close()
-    assert.equal(read(path.join(dir, 'x.log')), 'ok\n----- Session ended -----\n')
+    assert.equal(read(path.join(dir, 'x.log')), '----- Session started -----\nok\n----- Session ended -----\n')
 })
 
 test('reports a file that cannot be opened, once, and stays inactive', () => {
@@ -122,4 +122,96 @@ test('closing twice is harmless', (t) => {
     logger.open()
     logger.close()
     logger.close()
+})
+
+test('rolls by size: the next file gets a number, and both files say where they continue', (t) => {
+    const first = path.join(tempDir(t), 'server.log')
+    const rolled: string[][] = []
+    let clock = new Date('2026-11-29T10:00:00')
+    const logger = new OutputLogger({
+        filePath: first,
+        onExistingFile: 'append',
+        eol: '\n',
+        rotation: { type: 'size', maxBytes: 36 },
+        now: () => clock,
+        nextFilePath: (current, roll) => roll === 1 ? path.join(path.dirname(current), 'server_1.log') : current,
+        onRolled: (previous, next) => rolled.push([previous, next]),
+    })
+    logger.open()
+    for (const line of ['one', 'two', 'three', 'four', 'five']) {
+        logger.writeOutput(Buffer.from(`${line}\n`))
+    }
+    logger.close()
+    // the start note and the first two lines fill the 36 bytes; the third line starts the next file
+    assert.equal(logger.rollCount, 1)
+    assert.equal(logger.filePath, path.join(path.dirname(first), 'server_1.log'))
+    assert.deepEqual(rolled, [[first, path.join(path.dirname(first), 'server_1.log')]])
+    assert.equal(read(first), '----- Session started -----\none\ntwo\n----- Continued in server_1.log -----\n')
+    assert.equal(read(logger.filePath), '----- Continued from server.log -----\nthree\nfour\nfive\n----- Session ended -----\n')
+})
+
+test('keeps writing to the same file when there is nowhere to roll to', (t) => {
+    const file = path.join(tempDir(t), 'same.log')
+    const logger = new OutputLogger({
+        filePath: file,
+        onExistingFile: 'append',
+        eol: '\n',
+        rotation: { type: 'size', maxBytes: 1 },
+        nextFilePath: current => current,
+    })
+    logger.open()
+    logger.writeOutput(Buffer.from('a\nb\nc\n'))
+    logger.close()
+    assert.equal(logger.rollCount, 0)
+    assert.equal(read(file), '----- Session started -----\na\nb\nc\n----- Session ended -----\n')
+})
+
+test('rolls at a new day and counts an existing file towards the size', (t) => {
+    const dir = tempDir(t)
+    const first = path.join(dir, 'session.log')
+    const second = path.join(dir, 'session_20261130.log')
+    let clock = new Date('2026-11-29T23:59:59')
+    const logger = new OutputLogger({
+        filePath: first,
+        onExistingFile: 'append',
+        eol: '\n',
+        rotation: { type: 'daily' },
+        now: () => clock,
+        nextFilePath: (_current, roll, now) => roll === 1 && now.getDate() === 30 ? second : _current,
+    })
+    logger.open()
+    logger.writeOutput(Buffer.from('late\n'))
+    assert.equal(logger.filePath, first)
+    clock = new Date('2026-11-30T00:00:01')
+    logger.writeOutput(Buffer.from('early\n'))
+    logger.writeOutput(Buffer.from('later\n'))
+    logger.close()
+    assert.equal(logger.rollCount, 1)
+    assert.equal(read(first), '----- Session started -----\nlate\n----- Continued in session_20261130.log -----\n')
+    assert.equal(read(second), '----- Continued from session.log -----\nearly\nlater\n----- Session ended -----\n')
+
+    // what is already in a file counts towards the limit: once the notes and the next line
+    // reach it, the following line goes to a new file
+    writeFileSync(path.join(dir, 'full.log'), 'x'.repeat(30))
+    const bySize = new OutputLogger({
+        filePath: path.join(dir, 'full.log'),
+        onExistingFile: 'append',
+        eol: '\n',
+        rotation: { type: 'size', maxBytes: 50 },
+        nextFilePath: current => current.replace('.log', '_1.log'),
+    })
+    bySize.open()
+    bySize.writeOutput(Buffer.from('next\n'))
+    bySize.close()
+    assert.equal(bySize.rollCount, 1)
+    assert.equal(read(path.join(dir, 'full.log')), 'x'.repeat(30) + '----- Session started -----\n----- Continued in full_1.log -----\n')
+    assert.equal(read(path.join(dir, 'full_1.log')), '----- Continued from full.log -----\nnext\n----- Session ended -----\n')
+})
+
+test('a session that prints nothing leaves a file with just its start and end', (t) => {
+    const file = path.join(tempDir(t), 'quiet.log')
+    const logger = new OutputLogger({ filePath: file, onExistingFile: 'append', eol: '\n', sessionDescription: 'serial: console' })
+    logger.open()
+    logger.close()
+    assert.equal(read(file), '----- Session started (serial: console) -----\n----- Session ended -----\n')
 })

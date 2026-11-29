@@ -12,6 +12,8 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 onExistingFile: 'append',
                 lineTimestamp: true,
                 logInput: false,
+                rotation: 'none',
+                maxSizeMB: 10,
             },
             timestamp: {
                 format: 'YYYY-MM-DD HH:mm:ss',

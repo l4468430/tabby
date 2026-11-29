@@ -6,8 +6,11 @@ import { test } from 'node:test'
 import {
     buildLogFilePath,
     logFileNameContextFromProfile,
+    patternVariesByTime,
     resolveLogDirectory,
+    rotatedLogFilePath,
     sanitizeFileNamePart,
+    suffixedLogFilePath,
 } from '../src/logging/logFileName'
 
 const date = new Date(2026, 10, 29, 9, 5, 7)
@@ -64,4 +67,28 @@ test('derives the context from SSH, serial and local profiles', () => {
     assert.equal(local.type, 'local')
     assert.equal(local.host, os.hostname())
     assert.equal(local.port, '')
+})
+
+test('adds a suffix before the extension, and names the next file of a rotated log', () => {
+    assert.equal(suffixedLogFilePath('/tmp/logs/server.log', '1'), '/tmp/logs/server_1.log')
+    assert.equal(suffixedLogFilePath('/tmp/logs/2026-11-29', 'x'), '/tmp/logs/2026-11-29_x')
+
+    const directory = '/tmp/logs'
+    const byDay = (now: Date) => rotatedLogFilePath('daily', 1, now, '/tmp/logs/server.log', () => '/tmp/logs/server.log')
+    assert.equal(byDay(new Date(2026, 10, 30)), '/tmp/logs/server_20261130.log')
+    // a pattern with a date in it moves on to the file of the new day by itself
+    const build = (now: Date) => buildLogFilePath(directory, '{name}_{date}.log', { ...context, date: now })
+    const first = build(date)
+    assert.equal(rotatedLogFilePath('daily', 1, new Date(2026, 10, 30), first, build), first.replace('20261129', '20261130'))
+
+    const size = (roll: number) => rotatedLogFilePath('size', roll, date, '/tmp/logs/server.log', () => '/tmp/logs/server.log')
+    assert.equal(size(1), '/tmp/logs/server_1.log')
+    assert.equal(size(12), '/tmp/logs/server_12.log')
+})
+
+test('tells whether a file name pattern changes with the time of day', () => {
+    assert.equal(patternVariesByTime('{name}_{date}_{time}.log', '~/logs', context), true)
+    assert.equal(patternVariesByTime('{name}_{date}.log', '~/logs', context), false)
+    assert.equal(patternVariesByTime('{name}.log', '~/logs', context), false)
+    assert.equal(patternVariesByTime('%n-%Y%m%d-%H%M%S.log', '~/logs', context), true)
 })

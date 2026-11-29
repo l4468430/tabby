@@ -3075,3 +3075,72 @@ msgstr "檢視目前的連線階段記錄"
 msgid "Xshell shortcut scheme"
 msgstr "Xshell 快速鍵方案"
 
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "By size"
+msgstr "按大小"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.ts
+msgid "Cannot show the log"
+msgstr "無法顯示記錄"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Checked between lines, so a file can get a little larger than this."
+msgstr "在兩行之間檢查，所以檔案可能比這個值略大。"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.pug
+msgid "Jump to the end"
+msgstr "跳到結尾"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.pug
+msgid "Load the whole file"
+msgstr "從頭載入"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Maximum file size"
+msgstr "單一檔案上限"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "MB"
+msgstr "MB"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.pug
+msgid "Not recording"
+msgstr "未在記錄"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "One file for the whole session"
+msgstr "整個連線階段一個檔案"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "One file per connection"
+msgstr "每次連線一個檔案"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "One file per day"
+msgstr "每天一個檔案"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.pug
+msgid "Open with the default program"
+msgstr "用預設程式開啟"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Per connection gives every connection its own file, even when the file name has no time in it. Per day starts a new file at midnight. By size starts a new file once one has grown past the limit. The files refer to each other, so a reader can follow."
+msgstr "按連線：每次連線單獨一個檔案，即使檔名裡沒有時間。按天：每天零點換一個新檔案。按大小：檔案超過上限後換新檔案。前後檔案裡會互相註明續接的位置，方便對照閱讀。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Split the log into several files"
+msgstr "日誌切分"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.ts
+msgid "The first {kilobytes} KB are not shown. Load the whole file to see them."
+msgstr "開頭的 {kilobytes} KB 沒有顯示，點「從頭載入」可以看完整內容。"
+
+#: tabby-session-tools/src/logViewer/logViewerTab.component.ts
+msgid "This log file does not exist"
+msgstr "這個記錄檔案不存在"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "View the current log"
+msgstr "檢視目前的記錄"
+

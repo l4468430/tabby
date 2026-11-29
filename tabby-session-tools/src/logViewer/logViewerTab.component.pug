@@ -1,0 +1,35 @@
+.log-viewer.d-flex.flex-column.h-100((keydown)='onKeydown($event)')
+    .log-viewer-toolbar.d-flex.align-items-center.gap-2.px-2.flex-shrink-0
+        span.log-viewer-file.text-truncate([ngbTooltip]='shownFile') {{ shownFileName ?? ('Not recording'|translate) }}
+        button.btn.btn-sm.btn-link(
+            [class.active]='showSearchPanel',
+            (click)='toggleSearch()',
+            [ngbTooltip]='"Search"|translate',
+            [attr.aria-label]='"Search"|translate'
+        )
+            i.fas.fa-search
+        button.btn.btn-sm.btn-link(
+            (click)='scrollToEnd()',
+            [ngbTooltip]='"Jump to the end"|translate',
+            [attr.aria-label]='"Jump to the end"|translate'
+        )
+            i.fas.fa-arrow-down
+        button.btn.btn-sm.btn-link(
+            (click)='loadWholeFile()',
+            [ngbTooltip]='"Load the whole file"|translate',
+            [attr.aria-label]='"Load the whole file"|translate'
+        )
+            i.fas.fa-sync-alt
+        button.btn.btn-sm.btn-link(
+            *ngIf='shownFile',
+            (click)='openExternally()',
+            [ngbTooltip]='"Open with the default program"|translate',
+            [attr.aria-label]='"Open with the default program"|translate'
+        )
+            i.fas.fa-external-link-alt
+    search-panel(
+        *ngIf='showSearchPanel && frontend',
+        [frontend]='frontend',
+        (close)='closeSearch()'
+    )
+    .log-viewer-content.flex-grow-1(#content, [style.opacity]='ready ? 1 : 0')

@@ -2,6 +2,7 @@ import { closeSync, mkdirSync, openSync, statSync, writeSync } from 'fs'
 import * as os from 'os'
 import * as path from 'path'
 import { AnsiStripper } from './ansiStripper'
+import { formatTimestamp } from './timestamp'
 
 /**
  * Creates a directory and its missing parents, one level at a time.
@@ -41,6 +42,11 @@ export function ensureDirectory (directory: string): void {
     }
 }
 
+/** The day of a date as `YYYY-MM-DD`, for telling days apart */
+function dayOf (date: Date): string {
+    return formatTimestamp('YYYY-MM-DD', date)
+}
+
 export interface OutputLoggerOptions {
     filePath: string
     onExistingFile: 'append' | 'overwrite'
@@ -51,8 +57,25 @@ export interface OutputLoggerOptions {
     eol?: string
     /** Lines longer than this are written out as they are */
     maxLineLength?: number
+    /** Splits the log into several files; checked between lines, so a line is never cut in two */
+    rotation?: OutputLoggerRotation
+    /**
+     * Path of the file a roll moves on to; gets the current path, the number of the roll (1 for the
+     * first) and the current time. Leaving it out, or returning the current path, turns rotation off.
+     */
+    nextFilePath?: (current: string, roll: number, now: Date) => string
+    /** Called after the log moved on to the next file */
+    onRolled?: (previous: string, next: string) => void
+    /** The current time; only tests need to replace it */
+    now?: () => Date
     /** Called once when writing fails; the logger closes itself afterwards */
     onError?: (error: Error) => void
+}
+
+export interface OutputLoggerRotation {
+    type: 'daily' | 'size'
+    /** For `size`: a new file starts once this many bytes have been written */
+    maxBytes?: number
 }
 
 /** Turns a character stream into finished lines: `\n` and lone `\r` end a line, backspace erases */
@@ -116,10 +139,25 @@ export class OutputLogger {
     private wroteSinceOpen = false
     private readonly eol: string
     private readonly maxLineLength: number
+    private rotation: OutputLoggerRotation | undefined
+    private readonly nextFilePath: ((current: string, roll: number, now: Date) => string) | undefined
+    private readonly now: () => Date
+    private currentPath: string
+    private rolls = 0
+    /** Bytes in the current file, counting what was there before it was opened for appending */
+    private bytesWritten = 0
+    /** The day the current file belongs to, as `YYYY-MM-DD` */
+    private currentDay = ''
+    /** The file was just rotated and no line has been written to the new one yet */
+    private justRolled = false
 
     constructor (public readonly options: OutputLoggerOptions) {
         this.eol = options.eol ?? os.EOL
         this.maxLineLength = options.maxLineLength ?? 16 * 1024
+        this.rotation = options.rotation
+        this.nextFilePath = options.nextFilePath
+        this.now = options.now ?? (() => new Date())
+        this.currentPath = options.filePath
         this.outputLines = new LineAssembler(this.maxLineLength, line => this.writeLine(line))
         this.inputLines = new LineAssembler(this.maxLineLength, line => {
             if (line) {
@@ -128,8 +166,14 @@ export class OutputLogger {
         })
     }
 
+    /** The file being written to right now; changes when the log is rotated */
     get filePath (): string {
-        return this.options.filePath
+        return this.currentPath
+    }
+
+    /** How many times the log moved on to a new file */
+    get rollCount (): number {
+        return this.rolls
     }
 
     /** Whether the log file is open */
@@ -149,18 +193,18 @@ export class OutputLogger {
         }
         try {
             ensureDirectory(path.dirname(this.options.filePath))
-            let existed = false
+            let existingSize = 0
             try {
-                existed = statSync(this.options.filePath).size > 0
+                existingSize = statSync(this.options.filePath).size
             } catch {
-                existed = false
+                existingSize = 0
             }
             this.fd = openSync(this.options.filePath, this.options.onExistingFile === 'overwrite' ? 'w' : 'a')
-            if (existed && this.options.onExistingFile === 'append') {
-                // keep sessions appended to the same file apart
-                const description = this.options.sessionDescription ? ` (${this.options.sessionDescription})` : ''
-                this.writeLine(`----- Session started${description} -----`)
-            }
+            this.bytesWritten = this.options.onExistingFile === 'overwrite' ? 0 : existingSize
+            this.currentDay = dayOf(this.now())
+            // every file says which session it belongs to, and sessions appended to one file stay apart
+            const description = this.options.sessionDescription ? ` (${this.options.sessionDescription})` : ''
+            this.writeLine(`----- Session started${description} -----`)
         } catch (error) {
             this.fail(error as Error)
         }
@@ -191,6 +235,8 @@ export class OutputLogger {
         this.inputLines.push(this.inputStripper.flush())
         this.outputLines.flush()
         if (this.wroteSinceOpen) {
+            // the closing note stays in the file the session ended in
+            this.rotation = undefined
             this.writeLine('----- Session ended -----')
         }
         const fd = this.fd
@@ -206,18 +252,83 @@ export class OutputLogger {
         if (this.fd === null) {
             return
         }
+        if (this.shouldRoll()) {
+            // writeText looks at the file handle again, so a failed roll loses this line only
+            this.roll()
+        }
         const prefix = this.options.linePrefix?.() ?? ''
-        const text = `${prefix ? prefix + ' ' : ''}${line}${this.eol}`
+        this.writeText(`${prefix ? prefix + ' ' : ''}${line}${this.eol}`)
+        this.justRolled = false
+    }
+
+    /** Writes without looking at the rotation rules, e.g. the notes that accompany a roll */
+    private writeText (text: string): void {
+        if (this.fd === null) {
+            return
+        }
         try {
             const buffer = Buffer.from(text, 'utf8')
             let offset = 0
             while (offset < buffer.length) {
                 offset += writeSync(this.fd, buffer, offset, buffer.length - offset)
             }
+            this.bytesWritten += buffer.length
             this.wroteSinceOpen = true
         } catch (error) {
             this.fail(error as Error)
         }
+    }
+
+    private shouldRoll (): boolean {
+        if (!this.rotation || !this.nextFilePath || this.justRolled) {
+            return false
+        }
+        if (this.rotation.type === 'daily') {
+            return dayOf(this.now()) !== this.currentDay
+        }
+        return this.bytesWritten >= (this.rotation.maxBytes ?? 0)
+    }
+
+    /** Closes the current file and continues in the next one, with a note in both saying where */
+    private roll (): void {
+        const next = this.nextFilePath!(this.currentPath, this.rolls + 1, this.now())
+        if (!next || next === this.currentPath) {
+            // nowhere to roll to: stay in this file instead of failing
+            this.rotation = undefined
+            return
+        }
+        const previous = this.currentPath
+        this.writeText(`----- Continued in ${path.basename(next)} -----${this.eol}`)
+
+        const fd = this.fd
+        this.fd = null
+        try {
+            if (fd !== null) {
+                closeSync(fd)
+            }
+        } catch {
+            // already closed
+        }
+        try {
+            let existingSize = 0
+            try {
+                existingSize = statSync(next).size
+            } catch {
+                existingSize = 0
+            }
+            this.fd = openSync(next, 'a')
+            this.bytesWritten = existingSize
+        } catch (error) {
+            this.fail(error as Error)
+            return
+        }
+        this.currentPath = next
+        this.currentDay = dayOf(this.now())
+        this.rolls++
+        // the notes alone can exceed a small limit: the next line goes into the new file first
+        this.justRolled = true
+        this.writeText(`----- Continued from ${path.basename(previous)} -----${this.eol}`)
+        this.options.onRolled?.(previous, next)
     }
 
     private fail (error: Error): void {
@@ -233,3 +344,4 @@ export class OutputLogger {
         this.options.onError?.(error)
     }
 }
+

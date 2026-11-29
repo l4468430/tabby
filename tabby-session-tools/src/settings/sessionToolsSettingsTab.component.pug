@@ -59,6 +59,32 @@ div
 
     .form-line(*ngIf='cfg.log.enabled')
         .header
+            .title(translate) Split the log into several files
+            .description(translate) Per connection gives every connection its own file, even when the file name has no time in it. Per day starts a new file at midnight. By size starts a new file once one has grown past the limit. The files refer to each other, so a reader can follow.
+        select.form-control(
+            [(ngModel)]='cfg.log.rotation',
+            (ngModelChange)='save()'
+        )
+            option(value='none', translate) One file for the whole session
+            option(value='session', translate) One file per connection
+            option(value='daily', translate) One file per day
+            option(value='size', translate) By size
+
+    .form-line(*ngIf='cfg.log.enabled && cfg.log.rotation === "size"')
+        .header
+            .title(translate) Maximum file size
+            .description(translate) Checked between lines, so a file can get a little larger than this.
+        .input-group
+            input.form-control(
+                type='number',
+                min='1',
+                [(ngModel)]='cfg.log.maxSizeMB',
+                (ngModelChange)='save()'
+            )
+            span.input-group-text(translate) MB
+
+    .form-line(*ngIf='cfg.log.enabled')
+        .header
             .title(translate) Timestamp every line
             .description(
                 translate='Format: {format}',

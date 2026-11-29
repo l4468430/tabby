@@ -31,7 +31,8 @@ import {
     type SessionToolsProfileSettings,
 } from './api'
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
-import { buildLogFilePath, logFileNameContextFromProfile, resolveLogDirectory } from './logging/logFileName'
+import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
+import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
 import { formatTimestamp } from './logging/timestamp'
 import { compileHighlightRules, highlightLine } from './processing/highlight'
 import type { LineProcessorOptions } from './processing/lineProcessor'
@@ -109,6 +110,14 @@ export class SessionToolsService {
     }
 
     detachFromTab (tab: BaseTerminalTabComponent<any>): void {
+        // a viewer that followed the tab keeps showing the last file there was
+        for (const viewer of this.allViewers()) {
+            if (viewer.source === tab) {
+                const last = viewer.shownFile ?? viewer.displayedFile
+                viewer.source = null
+                viewer.filePath = last
+            }
+        }
         const state = this.states.get(tab)
         if (state) {
             this.disconnectSession(state)
@@ -277,7 +286,7 @@ export class SessionToolsService {
         this.platform.openPath(this.getLogDirectory(tab))
     }
 
-    /** Opens the file the tab's session is being recorded to */
+    /** Opens the file the tab's session is being recorded to in its default program */
     openCurrentLog (tab: BaseTerminalTabComponent<any>): void {
         const file = this.getLogFilePath(tab)
         if (!file) {
@@ -285,6 +294,39 @@ export class SessionToolsService {
             return
         }
         this.platform.openPath(file)
+    }
+
+    /** Shows the tab's session log in a viewer tab, following what is appended to it */
+    viewLog (tab: BaseTerminalTabComponent<any>): void {
+        if (!this.getLogFilePath(tab)) {
+            this.notifications.notice(this.translate.instant(_('This session is not being recorded')))
+            return
+        }
+        const existing = this.findViewer(viewer => viewer.source === tab)
+        if (existing) {
+            this.app.selectTab(existing)
+            return
+        }
+        this.app.openNewTabRaw({ type: LogViewerTabComponent, inputs: { source: tab } })
+    }
+
+    /** Shows a log file in a viewer tab */
+    viewLogFile (filePath: string): void {
+        const existing = this.findViewer(viewer => viewer.filePath === filePath)
+        if (existing) {
+            this.app.selectTab(existing)
+            return
+        }
+        this.app.openNewTabRaw({ type: LogViewerTabComponent, inputs: { filePath } })
+    }
+
+    private findViewer (predicate: (viewer: LogViewerTabComponent) => boolean): LogViewerTabComponent|null {
+        return this.allViewers().find(predicate) ?? null
+    }
+
+    private allViewers (): LogViewerTabComponent[] {
+        const all = this.app.tabs.flatMap(tab => (tab instanceof SplitTabComponent ? tab.getAllTabs() : [tab]))
+        return all.filter((tab): tab is LogViewerTabComponent => tab instanceof LogViewerTabComponent)
     }
 
     /** The terminal pane the user is working in, if any */
@@ -368,11 +410,26 @@ export class SessionToolsService {
         }
         const settings = this.logSettingsFor(tab)
         const tools = this.tools
+        const context = logFileNameContextFromProfile(tab.profile)
+        const buildForDate = (date: Date) => buildLogFilePath(settings.directory, settings.fileNamePattern, { ...context, date })
+        let filePath = buildForDate(context.date)
+        if (settings.rotation === 'session' && !patternVariesByTime(settings.fileNamePattern, settings.directory, context)) {
+            // the name does not change by itself: tell connections apart by their start time
+            filePath = suffixedLogFilePath(filePath, formatTimestamp('HHmmss', context.date))
+        }
+        const rotation = settings.rotation === 'daily' || settings.rotation === 'size' ? settings.rotation : null
         const logger = middleware.startLogging({
-            filePath: buildLogFilePath(settings.directory, settings.fileNamePattern, logFileNameContextFromProfile(tab.profile)),
+            filePath,
             onExistingFile: settings.onExistingFile,
             linePrefix: settings.lineTimestamp ? () => `[${formatTimestamp(tools.timestamp.format)}]` : undefined,
             sessionDescription: `${tab.profile.type}: ${tab.profile.name}`,
+            rotation: rotation === 'daily' ? { type: 'daily' } : (rotation === 'size' ? { type: 'size', maxBytes: settings.maxBytes } : undefined),
+            nextFilePath: rotation ? (_current, roll, now) => rotatedLogFilePath(rotation, roll, now, filePath, buildForDate) : undefined,
+            onRolled: (previous, next) => {
+                this.logger.info(`Log of ${tab.profile.name} continued from ${previous} in ${next}`)
+                // the file being written changed: viewers and menus follow along
+                this.loggingChanged.next(tab)
+            },
             onError: error => this.reportLoggingError(tab, state, error),
         })
         if (!logger.active) {
@@ -425,7 +482,7 @@ export class SessionToolsService {
             case 'session-tools.view-current-log': {
                 const tab = this.getFocusedTerminalTab()
                 if (tab) {
-                    this.openCurrentLog(tab)
+                    this.viewLog(tab)
                 }
                 break
             }
