@@ -2846,7 +2846,7 @@ msgstr "只发送到当前窗格，点击改为发送到全部标签页"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Separate for each profile"
-msgstr "每个配置单独保存"
+msgstr "每个配置文件单独保存"
 
 #: tabby-session-tools/src/profileSettingsSection.component.pug
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
@@ -2871,7 +2871,7 @@ msgstr "设置快捷命令…"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Share one history between all sessions, or keep a separate one for each profile"
-msgstr "所有会话共用一份历史，或每个配置单独保存"
+msgstr "所有会话共用一份历史，或每个配置文件单独保存"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Shared by all sessions"
@@ -2961,11 +2961,11 @@ msgstr "操作"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "Apply"
-msgstr "套用"
+msgstr "应用"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Binds the keys Xshell uses by default, for example Alt-N for a new session, Alt-O to open one, Alt-C to disconnect, Ctrl-Shift-R to reconnect and Ctrl-Insert to copy. You get the list of every change to confirm first, and you can undo the scheme afterwards."
-msgstr "把 Xshell 的默认键位搬过来，例如 Alt-N 新建会话、Alt-O 打开会话、Alt-C 断开、Ctrl-Shift-R 重新连接、Ctrl-Insert 复制。套用前会列出每一处改动让你确认，之后可以撤销。"
+msgstr "把 Xshell 的默认键位搬过来，例如 Alt-N 新建会话、Alt-O 打开会话、Alt-C 断开、Ctrl-Shift-R 重新连接、Ctrl-Insert 复制。应用前会列出每一处改动让你确认，之后可以撤销。"
 
 #: tabby-session-tools/src/hotkeyPreset.ts
 msgid "Clear screen"
@@ -3045,15 +3045,15 @@ msgstr "查看方案…"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "Tabby after"
-msgstr "Tabby 套用后"
+msgstr "Tabby 应用后"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "Tabby before"
-msgstr "Tabby 现在"
+msgstr "Tabby 当前"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "These are the keys Xshell uses by default. Applying the scheme binds them in Tabby. Every other shortcut stays as it is, and you can undo the scheme afterwards."
-msgstr "这些是 Xshell 的默认键位。套用后它们在 Tabby 里同样有效，其他快捷键保持不变，之后可以撤销。"
+msgstr "这些是 Xshell 的默认键位。应用后它们在 Tabby 里同样有效，其他快捷键保持不变，之后可以撤销。"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "These Tabby shortcuts give up their keys, because the scheme uses them for something else:"
@@ -3073,7 +3073,7 @@ msgstr "开关终端时间戳"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Undo the last scheme"
-msgstr "撤销上次套用的方案"
+msgstr "撤销上次应用的方案"
 
 #: tabby-session-tools/src/hotkeys.ts
 msgid "View the current session log"

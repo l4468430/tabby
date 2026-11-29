@@ -2782,19 +2782,19 @@ msgstr "記錄鍵盤輸入"
 #: tabby-session-tools/src/compose/composeBar.component.ts
 #: tabby-session-tools/src/contextMenu.ts
 msgid "Record session log"
-msgstr "記錄連線階段記錄"
+msgstr "記錄此連線階段"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Record session logs"
-msgstr "記錄連線階段記錄"
+msgstr "記錄連線階段"
 
 #: tabby-session-tools/src/sessionTools.service.ts
 msgid "Recording session log"
-msgstr "開始記錄連線階段記錄"
+msgstr "開始記錄連線階段"
 
 #: tabby-session-tools/src/compose/composeBar.component.ts
 msgid "Recording to {file} - click to stop"
-msgstr "正在記錄到 {file}，點擊停止"
+msgstr "正在記錄到 {file}，點選停止"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Result"
@@ -2830,11 +2830,11 @@ msgstr "只傳送文字，不 Enter"
 
 #: tabby-session-tools/src/compose/composeBar.component.ts
 msgid "Sending to all tabs - click to send to this pane only"
-msgstr "傳送到所有分頁，點擊改為只傳送到目前窗格"
+msgstr "傳送到所有分頁，點選改為只傳送到目前窗格"
 
 #: tabby-session-tools/src/compose/composeBar.component.ts
 msgid "Sending to this pane - click to send to all tabs"
-msgstr "只傳送到目前窗格，點擊改為傳送到所有分頁"
+msgstr "只傳送到目前窗格，點選改為傳送到所有分頁"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Separate for each profile"
@@ -2907,7 +2907,7 @@ msgstr "時間戳記"
 
 #: tabby-session-tools/src/hotkeys.ts
 msgid "Toggle session log recording"
-msgstr "開始或停止記錄連線階段記錄"
+msgstr "開始或停止記錄連線階段"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Tokens: {tokens}. The Xshell-style %Y-%m-%d %H:%M:%S is accepted too."
@@ -3041,7 +3041,7 @@ msgstr "Tabby 套用後"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "Tabby before"
-msgstr "Tabby 現在"
+msgstr "Tabby 目前"
 
 #: tabby-session-tools/src/hotkeyPresetModal.component.pug
 msgid "These are the keys Xshell uses by default. Applying the scheme binds them in Tabby. Every other shortcut stays as it is, and you can undo the scheme afterwards."
@@ -3130,7 +3130,7 @@ msgstr "按連線：每次連線單獨一個檔案，即使檔名裡沒有時間
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Split the log into several files"
-msgstr "記錄切分"
+msgstr "記錄分割"
 
 #: tabby-session-tools/src/logViewer/logViewerTab.component.ts
 msgid "The first {kilobytes} KB are not shown. Load the whole file to see them."
@@ -3138,7 +3138,7 @@ msgstr "開頭的 {kilobytes} KB 沒有顯示，點「從頭載入」可以看�
 
 #: tabby-session-tools/src/logViewer/logViewerTab.component.ts
 msgid "This log file does not exist"
-msgstr "這個記錄檔案不存在"
+msgstr "這個記錄檔不存在"
 
 #: tabby-session-tools/src/contextMenu.ts
 msgid "View the current log"
@@ -3257,7 +3257,7 @@ msgstr "廣播連線階段"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Milliseconds to wait after each line"
-msgstr "每行之后等待的毫秒數"
+msgstr "每行之後等待的毫秒數"
 
 #: tabby-session-tools/src/sessionTools.service.ts
 msgid "No broadcast sessions yet. Add sessions from their right-click menu."
@@ -3407,7 +3407,7 @@ msgstr "上移"
 
 #: tabby-terminal/src/components/loginScriptsSettings.component.pug
 msgid "The scripts run in order once the session is connected. Each waits for its \"Expect\" text, which may be split by the stream, then sends its line; a delay gives slow devices time. Leave \"Expect\" empty to send right after connecting. An optional script is skipped when a later one matches first."
-msgstr "連線建立後依序執行這些腳本。每個腳本先等待它的「期待」文字出現（這段文字被資料流拆成幾塊也能識別），然後傳送它的內容；延遲可以給慢速裝置留出時間。「期待」留空表示連線後立即傳送。標記為可選的腳本，在後面的腳本先符合時會被略過。"
+msgstr "連線建立後依序執行這些腳本。每個腳本先等待它的「期待」文字出現（這段文字被資料流拆成幾塊也能辨識），然後傳送它的內容；延遲可以給慢速裝置留出時間。「期待」留空表示連線後立即傳送。標記為可選的腳本，在後面的腳本先符合時會被略過。"
 
 
 #: tabby-session-tools/src/statusBar.ts
@@ -3457,7 +3457,7 @@ msgstr "你正在使用的連線階段，以及它已連線的時間"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Clear command history"
-msgstr "清空命令歷史"
+msgstr "清除命令歷史"
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Command history"
