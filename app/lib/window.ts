@@ -103,7 +103,11 @@ export class Window {
             bwOptions.visualEffectState = 'active'
         }
 
-        if (process.platform === 'darwin' || isWindows11) {
+        // glasstron talks to the X server; in a Wayland session its calls fail with "Bad window", so there the
+        // blur is dropped and a plain window is used, which is what macOS and Windows 11 get anyway
+        const waylandSession = process.platform === 'linux' &&
+            ((process.env.XDG_SESSION_TYPE ?? '').toLowerCase() === 'wayland' || !!process.env.WAYLAND_DISPLAY)
+        if (process.platform === 'darwin' || isWindows11 || waylandSession) {
             this.window = new BrowserWindow(bwOptions) as GlasstronWindow
         } else {
             this.window = new glasstron.BrowserWindow(bwOptions) as GlasstronWindow
