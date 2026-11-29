@@ -14,10 +14,22 @@ import {
     SelectorService,
     SplitTabComponent,
     TranslateService,
+    type Profile,
 } from 'tabby-core'
 import { BaseSession, BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 
-import { getSessionToolsConfig, resolveLogSettings, type EffectiveLogSettings, type QuickCommand, type SessionToolsConfig } from './api'
+import {
+    DEFAULT_PROFILE_SETTINGS,
+    getSessionToolsConfig,
+    getProfileSettings,
+    resolveSettings,
+    setProfileSettings,
+    type EffectiveLogSettings,
+    type EffectiveSettings,
+    type QuickCommand,
+    type SessionToolsConfig,
+    type SessionToolsProfileSettings,
+} from './api'
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
 import { buildLogFilePath, logFileNameContextFromProfile, resolveLogDirectory } from './logging/logFileName'
 import { formatTimestamp } from './logging/timestamp'
@@ -73,9 +85,14 @@ export class SessionToolsService {
         return getSessionToolsConfig(this.config)
     }
 
+    /** What the settings amount to for a tab's profile: global settings with per-profile overrides applied */
+    settingsFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): EffectiveSettings {
+        return resolveSettings(this.tools, tab.profile)
+    }
+
     /** What the log settings of a profile amount to, global defaults and per-profile overrides merged */
     logSettingsFor (tab: BaseTerminalTabComponent<any>): EffectiveLogSettings {
-        return resolveLogSettings(this.tools, tab.profile)
+        return this.settingsFor(tab).log
     }
 
     /** Hooks the tab's session. Called synchronously, before the session's buffered output is released */
@@ -107,6 +124,37 @@ export class SessionToolsService {
     unregisterComposeBar (tab: BaseTerminalTabComponent<any>, bar: ComposeBarHandle): void {
         if (this.composeBars.get(tab) === bar) {
             this.composeBars.delete(tab)
+        }
+    }
+
+    /** Whether the compose bar shows under this tab: the global setting unless the profile overrides it */
+    composeBarEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        return this.settingsFor(tab).composeBar
+    }
+
+    /** Whether a profile decides about the compose bar itself, instead of following the global setting */
+    composeBarOverriddenFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        const override = getProfileSettings(tab.profile)?.composeBar
+        return override === 'on' || override === 'off'
+    }
+
+    /**
+     * Shows or hides the compose bar for one tab by overriding the setting on its profile.
+     * The override is saved when the profile is one the user keeps.
+     */
+    async setComposeBarFor (tab: BaseTerminalTabComponent<any>, enabled: boolean): Promise<void> {
+        await this.overrideFor(tab, 'composeBar', enabled !== this.tools.compose.enabled ? (enabled ? 'on' : 'off') : 'default')
+    }
+
+    /** Changes one per-profile setting of this plugin and saves the profile when it is a saved one */
+    private async overrideFor (tab: BaseTerminalTabComponent<any>, key: keyof SessionToolsProfileSettings, value: string): Promise<void> {
+        const profile = tab.profile
+        const settings: SessionToolsProfileSettings = { ...DEFAULT_PROFILE_SETTINGS, ...(getProfileSettings(profile) ?? {}) }
+        setProfileSettings(profile, { ...settings, [key]: value })
+        const stored = this.config.store.profiles.find((x: Profile) => x.id === profile.id)
+        if (stored) {
+            stored.extensions = JSON.parse(JSON.stringify(profile.extensions ?? null))
+            await this.config.save()
         }
     }
 
@@ -262,8 +310,9 @@ export class SessionToolsService {
     /** Per-line processing of a session's output: on-screen timestamps and keyword highlighting, as configured */
     private processorOptions (tab: BaseTerminalTabComponent<any>): LineProcessorOptions|null {
         const tools = this.tools
-        const rules = tools.highlight.enabled ? compileHighlightRules(tools.highlight.rules) : []
-        const stampLines = tools.timestamp.inTerminal
+        const settings = this.settingsFor(tab)
+        const rules = settings.highlight ? compileHighlightRules(tools.highlight.rules) : []
+        const stampLines = settings.terminalTimestamp
         if (!rules.length && !stampLines) {
             return null
         }
@@ -325,9 +374,16 @@ export class SessionToolsService {
                 }
                 break
             }
-            case 'session-tools.toggle-compose-bar':
-                this.toggleComposeBar()
+            case 'session-tools.toggle-compose-bar': {
+                // like the context menu: decide for the focused tab's profile
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    this.setComposeBarFor(tab, !this.composeBarEnabledFor(tab)).catch(() => null)
+                } else {
+                    this.toggleComposeBar()
+                }
                 break
+            }
             case 'session-tools.focus-compose-bar': {
                 const tab = this.getFocusedTerminalTab()
                 if (tab) {

@@ -40,8 +40,9 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
         this.history = historyService.historyFor({ id: '' })
     }
 
+    /** Hidden when the compose bar is off globally, unless this tab's profile decides otherwise */
     @HostBinding('class.d-none') get hidden (): boolean {
-        return !this.cfg.compose.enabled
+        return !this.tools.composeBarEnabledFor(this.tab)
     }
 
     ngOnInit (): void {

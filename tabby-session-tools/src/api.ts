@@ -82,36 +82,91 @@ export interface SessionToolsConfig {
     autoReconnect: AutoReconnectConfig
 }
 
-/** Per-profile overrides, stored in `profile.extensions[SESSION_TOOLS_EXTENSION_ID]` */
+/** A per-profile switch: `default` means "use the global setting" */
+export type TriState = 'default' | 'on' | 'off'
+
+/**
+ * Per-profile overrides, stored in `profile.extensions[SESSION_TOOLS_EXTENSION_ID]`.
+ * Every field defaults to "use the global setting".
+ */
 export interface SessionToolsProfileSettings {
-    /** Whether logging starts automatically for this profile */
-    log: 'default' | 'on' | 'off'
+    log: TriState
     /** Overrides the global log directory when not empty */
     logDirectory: string
     /** Overrides the global log file name pattern when not empty */
     logFileNamePattern: string
+    logOnExistingFile: 'default' | 'append' | 'overwrite'
+    logLineTimestamp: TriState
+    logInput: TriState
+    composeBar: TriState
+    highlight: TriState
+    terminalTimestamp: TriState
+    autoReconnect: TriState
 }
 
 export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     log: 'default',
     logDirectory: '',
     logFileNamePattern: '',
+    logOnExistingFile: 'default',
+    logLineTimestamp: 'default',
+    logInput: 'default',
+    composeBar: 'default',
+    highlight: 'default',
+    terminalTimestamp: 'default',
+    autoReconnect: 'default',
 }
 
 /** Whether per-profile settings carry nothing but defaults, so they need not be stored */
 export function isDefaultProfileSettings (settings: SessionToolsProfileSettings): boolean {
-    return settings.log === 'default' && !settings.logDirectory.trim() && !settings.logFileNamePattern.trim()
+    const values = settings as unknown as Record<string, unknown>
+    return Object.entries(DEFAULT_PROFILE_SETTINGS).every(([key, value]) => {
+        const actual = values[key]
+        return typeof value === 'string' && !value ? !String(actual ?? '').trim() : actual === value
+    })
 }
 
-/** Stores or removes a profile's settings of this plugin */
+/** The little bit of a Tabby ConfigProxy that writing a setting needs (duck-typed, so tests need no Angular) */
+interface SettingsProxy {
+    __setValue: (key: string, value: any) => void
+    [key: string]: any
+}
+
+const isProxy = (value: any): value is SettingsProxy => !!value && typeof value.__setValue === 'function'
+
+/**
+ * Stores or removes a profile's settings of this plugin.
+ *
+ * A profile is a ConfigProxy. Usually `extensions` is a plain value that can be replaced.
+ * When provider or group defaults define extensions too, it is a proxy itself, and the
+ * settings have to be written through it instead; an all-default object is meaningful then,
+ * as it says "do not use the group default".
+ */
 export function setProfileSettings (profile: Pick<Profile, 'extensions'>, settings: SessionToolsProfileSettings|null): void {
-    const others = Object.fromEntries(
-        Object.entries(profile.extensions ?? {}).filter(([key]) => key !== SESSION_TOOLS_EXTENSION_ID),
-    ) as Record<string, any>
-    if (settings && !isDefaultProfileSettings(settings)) {
-        others[SESSION_TOOLS_EXTENSION_ID] = { ...settings }
+    const keep = !!settings && !isDefaultProfileSettings(settings)
+    const next = (settings ?? DEFAULT_PROFILE_SETTINGS) as unknown as Record<string, unknown>
+    const bag: any = profile.extensions
+
+    if (!isProxy(bag)) {
+        // a plain value: replace it as a whole, keeping other plugins' entries
+        const others = Object.fromEntries(
+            Object.entries(bag ?? {}).filter(([key]) => key !== SESSION_TOOLS_EXTENSION_ID),
+        )
+        if (keep) {
+            others[SESSION_TOOLS_EXTENSION_ID] = { ...settings }
+        }
+        profile.extensions = Object.keys(others).length ? others : null
+        return
     }
-    profile.extensions = Object.keys(others).length ? others : null
+
+    const slot = bag[SESSION_TOOLS_EXTENSION_ID]
+    if (!isProxy(slot)) {
+        bag.__setValue(SESSION_TOOLS_EXTENSION_ID, keep ? { ...settings } : undefined)
+        return
+    }
+    for (const key of Object.keys(DEFAULT_PROFILE_SETTINGS)) {
+        slot.__setValue(key, next[key])
+    }
 }
 
 /** Returns this plugin's config section, typed */
@@ -122,6 +177,11 @@ export function getSessionToolsConfig (config: ConfigService): SessionToolsConfi
 /** Returns this plugin's settings for a profile, or null when the profile has none */
 export function getProfileSettings (profile: Pick<Profile, 'extensions'>): SessionToolsProfileSettings|null {
     return profile.extensions?.[SESSION_TOOLS_EXTENSION_ID] ?? null
+}
+
+/** A per-profile switch applied on top of the global setting */
+export function applyTriState (value: unknown, global: boolean): boolean {
+    return value === 'on' ? true : (value === 'off' ? false : global)
 }
 
 /** Global settings and per-profile overrides merged into what actually applies to a session */
@@ -135,17 +195,36 @@ export interface EffectiveLogSettings {
     logInput: boolean
 }
 
-export function resolveLogSettings (tools: SessionToolsConfig, profile: Pick<Profile, 'type' | 'extensions'>): EffectiveLogSettings {
+export interface EffectiveSettings {
+    log: EffectiveLogSettings
+    composeBar: boolean
+    highlight: boolean
+    terminalTimestamp: boolean
+    autoReconnect: boolean
+}
+
+export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profile, 'type' | 'extensions'>): EffectiveSettings {
     const overrides = getProfileSettings(profile)
     const autoStartByType = tools.log.autoStartTypes.includes(profile.type)
     /** A per-profile value, unless it is blank */
     const orGlobal = (value: string|undefined, global: string): string => value?.trim() ? value.trim() : global
+    const fileMode = overrides?.logOnExistingFile
     return {
-        autoStart: tools.log.enabled && (overrides?.log === 'on' || (overrides?.log ?? 'default') === 'default' && autoStartByType),
-        directory: orGlobal(overrides?.logDirectory, tools.log.directory),
-        fileNamePattern: orGlobal(overrides?.logFileNamePattern, tools.log.fileNamePattern),
-        onExistingFile: tools.log.onExistingFile,
-        lineTimestamp: tools.log.lineTimestamp,
-        logInput: tools.log.logInput,
+        log: {
+            autoStart: tools.log.enabled && (overrides?.log === 'on' || (overrides?.log ?? 'default') === 'default' && autoStartByType),
+            directory: orGlobal(overrides?.logDirectory, tools.log.directory),
+            fileNamePattern: orGlobal(overrides?.logFileNamePattern, tools.log.fileNamePattern),
+            onExistingFile: fileMode === 'append' || fileMode === 'overwrite' ? fileMode : tools.log.onExistingFile,
+            lineTimestamp: applyTriState(overrides?.logLineTimestamp, tools.log.lineTimestamp),
+            logInput: applyTriState(overrides?.logInput, tools.log.logInput),
+        },
+        composeBar: applyTriState(overrides?.composeBar, tools.compose.enabled),
+        highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),
+        terminalTimestamp: applyTriState(overrides?.terminalTimestamp, tools.timestamp.inTerminal),
+        autoReconnect: applyTriState(overrides?.autoReconnect, tools.autoReconnect.enabled),
     }
+}
+
+export function resolveLogSettings (tools: SessionToolsConfig, profile: Pick<Profile, 'type' | 'extensions'>): EffectiveLogSettings {
+    return resolveSettings(tools, profile).log
 }

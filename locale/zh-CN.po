@@ -2937,3 +2937,20 @@ msgstr "变量：{vars}"
 msgid "When the log file already exists"
 msgstr "日志文件已存在时"
 
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Follow the default"
+msgstr "跟随默认设置"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "On"
+msgstr "开启"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Set for this session only"
+msgstr "仅此会话单独设置"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "What applies to this session alone. \"Follow the default\" leaves it to the global settings."
+msgstr "仅对这个会话生效的设置。选“跟随默认设置”则使用全局设置。"
+

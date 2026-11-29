@@ -38,8 +38,11 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
             {
                 type: 'checkbox',
                 label: this.translate.instant(_('Compose bar')),
-                checked: this.tools.composeBarEnabled,
-                click: () => this.tools.toggleComposeBar(),
+                sublabel: this.tools.composeBarOverriddenFor(tab) ? this.translate.instant(_('Set for this session only')) : undefined,
+                checked: this.tools.composeBarEnabledFor(tab),
+                click: () => {
+                    this.tools.setComposeBarFor(tab, !this.tools.composeBarEnabledFor(tab)).catch(() => null)
+                },
             },
         ]
         const commands = this.tools.quickCommands()

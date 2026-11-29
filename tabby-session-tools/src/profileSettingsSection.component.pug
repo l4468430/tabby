@@ -1,30 +1,41 @@
+mixin tri(field, label)
+    .form-line.flex-wrap.py-1&attributes(attributes)
+        label.w-100.mb-1(translate)= label
+        select.form-control([(ngModel)]='settings.' + field, (ngModelChange)='commit()')
+            option(value='default', translate) Follow the default
+            option(value='on', translate) On
+            option(value='off', translate) Off
+
+mixin text(field, label, placeholder)
+    .form-line.flex-wrap.py-1&attributes(attributes)
+        label.w-100.mb-1(translate)= label
+        input.form-control(
+            type='text',
+            [placeholder]='placeholder',
+            [(ngModel)]='settings.' + field,
+            (ngModelChange)='commit()'
+        )
+
 .form-line
     .header
-        .title(translate) Session log
-        .description(translate) Save what this session prints into a file
-    select.form-control([(ngModel)]='settings.log', (ngModelChange)='commit()')
-        option(value='default', translate) Use the global setting
-        option(value='on', translate) Always record
-        option(value='off', translate) Never record
+        .title(translate) Session tools
+        .description(translate) What applies to this session alone. "Follow the default" leaves it to the global settings.
 
-.form-line(*ngIf='settings.log !== "off"')
-    .header
-        .title(translate) Log file name
-        .description(translate) Optional. Overrides the global file name rule
-    input.form-control(
-        type='text',
-        [placeholder]='globalPattern',
-        [(ngModel)]='settings.logFileNamePattern',
-        (ngModelChange)='commit()'
-    )
++tri('log', 'Session log')
++text('logFileNamePattern', 'Log file name', 'globalPattern')(*ngIf='settings.log !== "off"')
++text('logDirectory', 'Log directory', 'globalDirectory')(*ngIf='settings.log !== "off"')
 
-.form-line(*ngIf='settings.log !== "off"')
-    .header
-        .title(translate) Log directory
-        .description(translate) Optional. Overrides the global log directory
-    input.form-control(
-        type='text',
-        [placeholder]='globalDirectory',
-        [(ngModel)]='settings.logDirectory',
-        (ngModelChange)='commit()'
-    )
+.form-line.flex-wrap.py-1(*ngIf='settings.log !== "off"')
+    label.w-100.mb-1(translate) When the log file already exists
+    select.form-control([(ngModel)]='settings.logOnExistingFile', (ngModelChange)='commit()')
+        option(value='default', translate) Follow the default
+        option(value='append', translate) Append to it
+        option(value='overwrite', translate) Overwrite it
+
++tri('logLineTimestamp', 'Timestamp every line')(*ngIf='settings.log !== "off"')
++tri('logInput', 'Record keyboard input')(*ngIf='settings.log !== "off"')
+
++tri('composeBar', 'Compose bar')
++tri('highlight', 'Keyword highlighting')
++tri('terminalTimestamp', 'Show a timestamp on every line in the terminal')
++tri('autoReconnect', 'Auto reconnect')

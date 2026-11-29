@@ -10,7 +10,7 @@ import {
     setProfileSettings,
 } from './api'
 
-/** The "Session log" section of the profile editing dialog */
+/** The "Session tools" section of the profile editing dialog */
 @Component({
     templateUrl: './profileSettingsSection.component.pug',
 })
@@ -39,6 +39,8 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
 @Injectable()
 export class SessionToolsProfileSectionProvider extends ProfileSettingsSectionProvider {
     weight = 10
+    // also shown when provider or group defaults are edited, so they can be set per session type and per group
+    shownInDefaultsMode = true
 
     getComponentType (): Type<ProfileSettingsSectionComponent> {
         return SessionToolsProfileSectionComponent

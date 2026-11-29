@@ -94,7 +94,7 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
 
         if (this.frontend) {
             this.frontend.resetTerminalModes()
-            if (this.profile.behaviorOnSessionEnd === 'reconnect' && !this.isDisconnectedByHand) {
+            if (this.wantsReconnect() && !this.isDisconnectedByHand) {
                 if (!this.scheduleReconnect()) {
                     this.reconnect()
                 }
@@ -178,10 +178,33 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         if (this.session?.open) {
             return
         }
-        if (this.isDisconnectedByHand || this.profile.behaviorOnSessionEnd !== 'reconnect') {
+        if (this.isDisconnectedByHand || !this.wantsReconnect()) {
             return
         }
         this.scheduleReconnect()
+    }
+
+    /**
+     * Whether this session reconnects by itself: Tabby's own "when a session ends" setting,
+     * or Session tools' per-profile "auto reconnect" switch.
+     */
+    private wantsReconnect (): boolean {
+        return this.profile.behaviorOnSessionEnd === 'reconnect' || this.profile.extensions?.['session-tools']?.autoReconnect === 'on'
+    }
+
+    /**
+     * Whether retries are wanted for this profile: it may turn them on or off on its own
+     * (Session tools settings in `profile.extensions`), otherwise the global setting applies.
+     */
+    private autoReconnectEnabled (): boolean {
+        const override = this.profile.extensions?.['session-tools']?.autoReconnect
+        if (override === 'on') {
+            return true
+        }
+        if (override === 'off') {
+            return false
+        }
+        return !!this.config.store.sessionTools?.autoReconnect?.enabled
     }
 
     /**
@@ -193,7 +216,7 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
             return true
         }
         const settings = this.config.store.sessionTools?.autoReconnect
-        if (!settings?.enabled) {
+        if (!settings || !this.autoReconnectEnabled()) {
             return false
         }
         const setting = (value: unknown, fallback: number): number => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback

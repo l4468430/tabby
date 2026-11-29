@@ -2929,3 +2929,20 @@ msgstr "變數：{vars}"
 msgid "When the log file already exists"
 msgstr "記錄檔已存在時"
 
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Follow the default"
+msgstr "依循預設設定"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "On"
+msgstr "開啟"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Set for this session only"
+msgstr "僅此連線階段單獨設定"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "What applies to this session alone. \"Follow the default\" leaves it to the global settings."
+msgstr "僅對此連線階段生效的設定。選「依循預設設定」則使用全域設定。"
+
