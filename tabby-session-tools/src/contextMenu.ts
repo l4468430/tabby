@@ -3,6 +3,7 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { BaseTabComponent, MenuItemOptions, TabContextMenuItemProvider, TranslateService } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
+import { ENCODINGS } from './middleware/encodingMiddleware'
 import { SessionToolsService } from './sessionTools.service'
 
 /** @hidden */
@@ -53,6 +54,17 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 },
             },
         ]
+        const currentEncoding = this.tools.encodingFor(tab)
+        items.push({
+            label: this.translate.instant(_('Encoding')),
+            sublabel: this.translate.instant(ENCODINGS.find(info => info.id === currentEncoding)?.label ?? currentEncoding),
+            submenu: ENCODINGS.map(info => ({
+                type: 'radio',
+                label: this.translate.instant(info.label),
+                checked: info.id === currentEncoding,
+                click: () => this.tools.setEncodingFor(tab, info.id).catch(() => null),
+            })),
+        })
         const commands = this.tools.quickCommands()
         if (commands.length) {
             items.push({

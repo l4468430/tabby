@@ -9,6 +9,7 @@ import {
     SessionToolsProfileSettings,
     setProfileSettings,
 } from './api'
+import { ENCODINGS } from './middleware/encodingMiddleware'
 
 /** The "Session tools" section of the profile editing dialog */
 @Component({
@@ -19,6 +20,7 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
     settings: SessionToolsProfileSettings = { ...DEFAULT_PROFILE_SETTINGS }
     globalDirectory: string
     globalPattern: string
+    encodings = ENCODINGS
 
     constructor (config: ConfigService) {
         const log = getSessionToolsConfig(config).log

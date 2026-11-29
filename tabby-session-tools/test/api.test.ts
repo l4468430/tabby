@@ -90,6 +90,7 @@ test('settings of other plugins sharing the extensions field are left alone', ()
 test('every switch follows the global setting unless the profile says otherwise', () => {
     assert.deepEqual(resolveSettings(tools, { type: 'ssh', extensions: null }), {
         log: resolveLogSettings(tools, { type: 'ssh', extensions: null }),
+        encoding: 'utf-8',
         composeBar: true,
         highlight: false,
         terminalTimestamp: false,
@@ -103,8 +104,10 @@ test('every switch follows the global setting unless the profile says otherwise'
         logLineTimestamp: 'off',
         logInput: 'on',
         logOnExistingFile: 'overwrite',
+        encoding: 'gb18030',
     })
     const settings = resolveSettings(tools, profile)
+    assert.equal(settings.encoding, 'gb18030')
     assert.equal(settings.composeBar, false)
     assert.equal(settings.highlight, true)
     assert.equal(settings.terminalTimestamp, true)

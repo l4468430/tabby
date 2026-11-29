@@ -31,8 +31,24 @@ export class SessionMiddlewareStack extends SessionMiddleware {
         this.push(new SessionMiddleware())
     }
 
+    /** The middlewares in the order session output passes through them */
+    get middlewares (): readonly SessionMiddleware[] {
+        return this.stack
+    }
+
     push (middleware: SessionMiddleware): void {
         this.stack.push(middleware)
+        this.relink()
+    }
+
+    /** Puts a middleware in front of an existing one, or at the end when it is not in the stack */
+    insertBefore (existing: SessionMiddleware, middleware: SessionMiddleware): void {
+        const index = this.stack.indexOf(existing)
+        if (index === -1) {
+            this.stack.push(middleware)
+        } else {
+            this.stack.splice(index, 0, middleware)
+        }
         this.relink()
     }
 

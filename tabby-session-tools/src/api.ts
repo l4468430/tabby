@@ -106,6 +106,8 @@ export interface SessionToolsProfileSettings {
     logLineTimestamp: TriState
     logInput: TriState
     logRotation: 'default' | LogRotation
+    /** The character encoding of the session's text, as iconv-lite names it; blank means UTF-8 */
+    encoding: string
     composeBar: TriState
     highlight: TriState
     terminalTimestamp: TriState
@@ -120,6 +122,7 @@ export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     logLineTimestamp: 'default',
     logInput: 'default',
     logRotation: 'default',
+    encoding: '',
     composeBar: 'default',
     highlight: 'default',
     terminalTimestamp: 'default',
@@ -207,8 +210,13 @@ export interface EffectiveLogSettings {
     maxBytes: number
 }
 
+/** The character encoding a session's text is in, as iconv-lite names it */
+export const DEFAULT_ENCODING = 'utf-8'
+
 export interface EffectiveSettings {
     log: EffectiveLogSettings
+    /** Character encoding of the session's text, e.g. `gb18030`; `utf-8` means no conversion */
+    encoding: string
     composeBar: boolean
     highlight: boolean
     terminalTimestamp: boolean
@@ -221,6 +229,7 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
     /** A per-profile value, unless it is blank */
     const orGlobal = (value: string|undefined, global: string): string => value?.trim() ? value.trim() : global
     const fileMode = overrides?.logOnExistingFile
+    const encoding = (overrides?.encoding ?? '').trim()
     return {
         log: {
             autoStart: tools.log.enabled && (overrides?.log === 'on' || (overrides?.log ?? 'default') === 'default' && autoStartByType),
@@ -232,6 +241,7 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
             rotation: overrides?.logRotation && overrides.logRotation !== 'default' ? overrides.logRotation : tools.log.rotation,
             maxBytes: tools.log.rotation === 'size' || overrides?.logRotation === 'size' ? Math.max(1, tools.log.maxSizeMB) * 1024 * 1024 : 0,
         },
+        encoding: encoding ? encoding : DEFAULT_ENCODING,
         composeBar: applyTriState(overrides?.composeBar, tools.compose.enabled),
         highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),
         terminalTimestamp: applyTriState(overrides?.terminalTimestamp, tools.timestamp.inTerminal),

@@ -44,6 +44,11 @@ mixin text(field, label, placeholder)
 +tri('logLineTimestamp', 'Timestamp every line')(*ngIf='settings.log !== "off"')
 +tri('logInput', 'Record keyboard input')(*ngIf='settings.log !== "off"')
 
+.form-line.flex-wrap.py-1
+    label.w-100.mb-1(translate) Character encoding
+    select.form-control([(ngModel)]='settings.encoding', (ngModelChange)='commit()')
+        option(*ngFor='let info of encodings', [value]='info.id') {{ info.label | translate }}
+
 +tri('composeBar', 'Compose bar')
 +tri('highlight', 'Keyword highlighting')
 +tri('terminalTimestamp', 'Show a timestamp on every line in the terminal')

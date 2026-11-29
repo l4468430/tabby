@@ -19,6 +19,24 @@ export class SubscriptionContainer {
 export const Platform = { Linux: 'Linux', macOS: 'macOS', Windows: 'Windows', Web: 'Web' }
 `
 
+// The middleware base class plugin middleware builds on, without the Angular app around it.
+const TABBY_TERMINAL_STUB = `
+class Subject {
+    constructor () { this.handlers = [] }
+    subscribe (fn) { this.handlers.push(fn); return { unsubscribe () { } } }
+    next (value) { for (const fn of this.handlers) fn(value) }
+    complete () { }
+}
+export class SessionMiddleware {
+    constructor () { this.outputToSession = new Subject(); this.outputToTerminal = new Subject() }
+    get outputToSession$ () { return this.outputToSession }
+    get outputToTerminal$ () { return this.outputToTerminal }
+    feedFromSession (data) { this.outputToTerminal.next(data) }
+    feedFromTerminal (data) { this.outputToSession.next(data) }
+    close () { this.outputToSession.complete(); this.outputToTerminal.complete() }
+}
+`
+
 // Records what the renderer sends to the main process; tests read and reset `sent`.
 const ELECTRON_STUB = `
 export const ipcRenderer = {
@@ -43,6 +61,9 @@ export function resolve (specifier, context, nextResolve) {
     if (specifier === 'electron') {
         return { url: 'tabby-test-stub:electron', shortCircuit: true }
     }
+    if (specifier === 'tabby-terminal') {
+        return { url: 'tabby-test-stub:tabby-terminal', shortCircuit: true }
+    }
     if (/^\.\.?\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier) && context.parentURL?.endsWith('.ts')) {
         for (const candidate of [`${specifier}.ts`, `${specifier}/index.ts`]) {
             const url = new URL(candidate, context.parentURL).href
@@ -60,6 +81,9 @@ export function load (url, context, nextLoad) {
     }
     if (url === 'tabby-test-stub:electron') {
         return { format: 'module', source: ELECTRON_STUB, shortCircuit: true }
+    }
+    if (url === 'tabby-test-stub:tabby-terminal') {
+        return { format: 'module', source: TABBY_TERMINAL_STUB, shortCircuit: true }
     }
     if (url.startsWith('file:') && url.endsWith('.ts') && !url.includes('/node_modules/')) {
         const fileName = fileURLToPath(url)

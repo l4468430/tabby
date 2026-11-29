@@ -3209,3 +3209,48 @@ msgstr "等待 {port} 出现…"
 msgid "Waiting for {port}…"
 msgstr "等待 {port}…"
 
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Character encoding"
+msgstr "字符编码"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Encoding"
+msgstr "编码"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Japanese (EUC-JP)"
+msgstr "日文（EUC-JP）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Japanese (Shift_JIS)"
+msgstr "日文（Shift_JIS）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Korean (EUC-KR)"
+msgstr "韩文（EUC-KR）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Russian (KOI8-R)"
+msgstr "俄文（KOI8-R）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Simplified Chinese (GB18030, GBK, GB2312)"
+msgstr "简体中文（GB18030、GBK、GB2312）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Traditional Chinese (Big5)"
+msgstr "繁体中文（Big5）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Unicode (UTF-8)"
+msgstr "Unicode (UTF-8)"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Western European (ISO-8859-1)"
+msgstr "西欧语言（ISO-8859-1）"
+
+#: tabby-session-tools/src/middleware/encodingMiddleware.ts
+msgid "Western European (Windows-1252)"
+msgstr "西欧语言（Windows-1252）"
+

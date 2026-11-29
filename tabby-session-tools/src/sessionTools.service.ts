@@ -16,9 +16,10 @@ import {
     TranslateService,
     type Profile,
 } from 'tabby-core'
-import { BaseSession, BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
+import { BaseSession, BaseTerminalTabComponent, UTF8SplitterMiddleware, XTermFrontend } from 'tabby-terminal'
 
 import {
+    DEFAULT_ENCODING,
     DEFAULT_PROFILE_SETTINGS,
     getSessionToolsConfig,
     getProfileSettings,
@@ -30,6 +31,7 @@ import {
     type SessionToolsConfig,
     type SessionToolsProfileSettings,
 } from './api'
+import { EncodingMiddleware, normalizeEncoding } from './middleware/encodingMiddleware'
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
@@ -40,6 +42,8 @@ import type { LineProcessorOptions } from './processing/lineProcessor'
 /** What this plugin keeps for one terminal tab */
 interface TabState {
     middleware: SessionToolsMiddleware | null
+    /** Converts between the session's encoding and UTF-8; null while there is no session */
+    encoding: EncodingMiddleware | null
     inputSubscription: Subscription | null
     /** Set when logging was started or stopped by hand; overrides the automatic rule on reconnect */
     manualOverride: 'on' | 'off' | null
@@ -158,6 +162,17 @@ export class SessionToolsService {
 
     composeBarEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
         return this.switchValue(tab, 'composeBar')
+    }
+
+    /** The encoding a tab's session is recorded to use right now */
+    encodingFor (tab: BaseTerminalTabComponent<any>): string {
+        return this.states.get(tab)?.encoding?.currentEncoding ?? this.settingsFor(tab).encoding
+    }
+
+    /** Switches the encoding of a running session and keeps it on the profile, like the other per-session settings */
+    async setEncodingFor (tab: BaseTerminalTabComponent<any>, encoding: string): Promise<void> {
+        this.states.get(tab)?.encoding?.setEncoding(encoding)
+        await this.overrideFor(tab, 'encoding', normalizeEncoding(encoding) === DEFAULT_ENCODING ? '' : normalizeEncoding(encoding))
     }
 
     /** Whether a profile decides about the compose bar itself, instead of following the global setting */
@@ -341,7 +356,7 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, inputSubscription: null, manualOverride: null, errorReported: false }
+            state = { middleware: null, encoding: null, inputSubscription: null, manualOverride: null, errorReported: false }
             this.states.set(tab, state)
         }
         return state
@@ -357,6 +372,11 @@ export class SessionToolsService {
         const middleware = new SessionToolsMiddleware()
         state.middleware = middleware
         session.middleware.push(middleware)
+        // in front of the UTF-8 splitter, so that it only sees whole UTF-8 sequences; without one, in front of our own middleware
+        const encoding = new EncodingMiddleware(this.settingsFor(tab).encoding)
+        state.encoding = encoding
+        const splitter = session.middleware.middlewares.find(item => item instanceof UTF8SplitterMiddleware)
+        session.middleware.insertBefore(splitter ?? middleware, encoding)
         middleware.configureProcessor(this.processorOptions(tab))
         state.inputSubscription = session.middleware.outputToSession$.subscribe(data => {
             // read on every keystroke so the setting applies without reconnecting
@@ -376,6 +396,8 @@ export class SessionToolsService {
         // also closes the log file, in case the session was not destroyed
         state.middleware?.close()
         state.middleware = null
+        state.encoding?.close()
+        state.encoding = null
     }
 
     /** Per-line processing of a session's output: on-screen timestamps and keyword highlighting, as configured */
@@ -400,6 +422,7 @@ export class SessionToolsService {
     private reconfigureProcessors (): void {
         for (const [tab, state] of this.states) {
             state.middleware?.configureProcessor(this.processorOptions(tab))
+            state.encoding?.setEncoding(this.settingsFor(tab).encoding)
         }
     }
 
