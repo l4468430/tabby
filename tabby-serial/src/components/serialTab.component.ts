@@ -2,11 +2,11 @@
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
 import { Component, Injector } from '@angular/core'
+import { accessSync, constants } from 'fs'
 import { Platform, SelectorService } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
 import { SerialOpenError } from '../serialErrors'
-import { SerialService } from '../services/serial.service'
 
 /** How often to look for a missing serial device while waiting for it */
 const DEVICE_POLL_INTERVAL = 2000
@@ -24,7 +24,6 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     /** The device was missing when the port was opened; it is looked for until it is back */
     waitingForDevice = false
     private devicePollTimer: ReturnType<typeof setInterval>|null = null
-    private serialService: SerialService
 
     // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
@@ -32,7 +31,6 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         private selector: SelectorService,
     ) {
         super(injector)
-        this.serialService = injector.get(SerialService)
         this.enableToolbar = true
         this.subscribeUntilDestroyed(this.destroyed$, () => this.stopWaitingForDevice())
     }
@@ -107,8 +105,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         this.waitingForDevice = true
         this.write(colors.black.bgWhite(' Serial ') + ' ' + this.translate.instant(_('Waiting for {port} to appear…'), { port: this.profile.options.port }) + '\r\n')
         this.devicePollTimer = setInterval(async () => {
-            const ports = await this.serialService.listPorts()
-            if (!ports.some(port => port.name === this.profile.options.port)) {
+            if (!this.deviceIsBack()) {
                 return
             }
             this.stopWaitingForDevice()
@@ -118,6 +115,20 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
                 this.showDesktopNotification(this.translate.instant(_('Reconnected')), this.translate.instant(_('{port} is back'), { port: this.profile.options.port }))
             }
         }, DEVICE_POLL_INTERVAL)
+    }
+
+    /**
+     * Whether the port can be opened now. The path is checked directly rather than against the list of
+     * serial ports, which only knows the standard /dev/ttyUSB*, /dev/ttyACM* names and so would never
+     * see a device that is reached through another name, such as /dev/serial/by-id/...
+     */
+    private deviceIsBack (): boolean {
+        try {
+            accessSync(this.profile.options.port, constants.R_OK | constants.W_OK)
+            return true
+        } catch {
+            return false
+        }
     }
 
     stopWaitingForDevice (): void {
