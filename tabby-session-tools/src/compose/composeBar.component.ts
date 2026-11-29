@@ -1,16 +1,19 @@
 import { Component, ElementRef, HostBinding, Input, OnDestroy, OnInit, ViewChild } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-import { AppService, ConfigService, SplitTabComponent, TranslateService } from 'tabby-core'
+import { TranslateService } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
-import { getSessionToolsConfig, SessionToolsConfig } from '../api'
 import { ComposeHistory } from './composeHistory'
 import { ComposeHistoryService } from './composeHistory.service'
 import { SessionToolsService } from '../sessionTools.service'
+import { ComposeSendScope } from './composeSend'
+
+/** How tall the compose box may grow, in text rows */
+const MAX_ROWS = 8
 
 /**
- * The compose bar under a terminal pane: type a line, send it to the session with Enter,
- * browse what was sent before with Up and Down.
+ * The compose bar under a terminal pane: type text, send it to the session with Enter (Shift+Enter
+ * for a new line), browse what was sent before with Up and Down, and choose where it goes.
  */
 @Component({
     selector: 'session-tools-compose-bar',
@@ -19,25 +22,25 @@ import { SessionToolsService } from '../sessionTools.service'
 })
 export class ComposeBarComponent implements OnInit, OnDestroy {
     @Input() tab: BaseTerminalTabComponent<any>
-    @ViewChild('input') input: ElementRef<HTMLInputElement>
+    @ViewChild('input') input: ElementRef<HTMLTextAreaElement>
 
-    cfg: SessionToolsConfig
     text = ''
-    sendToAll = false
     history: ComposeHistory
 
     private index = -1
     private draft = ''
 
     constructor (
-        config: ConfigService,
-        private app: AppService,
         private tools: SessionToolsService,
         private historyService: ComposeHistoryService,
         private translate: TranslateService,
     ) {
-        this.cfg = getSessionToolsConfig(config)
         this.history = historyService.historyFor({ id: '' })
+    }
+
+    /** Where this bar sends to; one setting for every compose bar, kept across restarts */
+    get scope (): ComposeSendScope {
+        return this.tools.sendScope
     }
 
     /** Hidden when the compose bar is off globally, unless this tab's profile decides otherwise */
@@ -78,18 +81,35 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
         return this.history.entries()
     }
 
+    /** How many sessions a compose bar with the broadcast scope sends to */
+    get broadcastCount (): number {
+        return this.tools.broadcastSessions().length
+    }
+
+    setScope (scope: ComposeSendScope): void {
+        this.tools.setSendScope(scope)
+    }
+
     toggleLogging (): void {
         this.tools.toggleLogging(this.tab)
     }
 
-    toggleSendToAll (): void {
-        this.sendToAll = !this.sendToAll
+    get sendScopeTooltip (): string {
+        switch (this.scope) {
+            case 'all':
+                return this.translate.instant(_('Sending to all tabs'))
+            case 'broadcast':
+                return this.translate.instant(this.broadcastCount === 1 ? _('Sending to 1 broadcast session') : _('Sending to {count} broadcast sessions'), { count: this.broadcastCount })
+            default:
+                return this.translate.instant(_('Sending to this pane'))
+        }
     }
 
-    get sendScopeTooltip (): string {
-        return this.sendToAll
-            ? this.translate.instant(_('Sending to all tabs - click to send to this pane only'))
-            : this.translate.instant(_('Sending to this pane - click to send to all tabs'))
+    /** Grows the box with its text, up to a maximum */
+    onInput (): void {
+        const input = this.input.nativeElement
+        input.style.height = 'auto'
+        input.style.height = `${Math.min(input.scrollHeight, MAX_ROWS * parseFloat(getComputedStyle(input).lineHeight))}px`
     }
 
     /** Puts an old entry into the input for editing */
@@ -109,17 +129,12 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
         if (!text.trim() || !this.tab.session?.open) {
             return
         }
-        const data = text + '\r'
-        const targets = this.sendToAll ? this.allTerminalTabs() : [this.tab]
-        for (const target of targets) {
-            if (target.session?.open) {
-                target.sendInput(data)
-            }
-        }
+        this.tools.sendComposed(text, this.tools.targetsFor(this.scope, this.tab))
         this.history.add(text)
         this.text = ''
         this.index = -1
         this.draft = ''
+        setTimeout(() => this.onInput())
     }
 
     onKeydown (event: KeyboardEvent): void {
@@ -128,12 +143,21 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
             return
         }
         const entries = this.history.entries()
+        // in a multi-line text the arrows move the caret, as in any text box
+        const singleLine = !this.text.includes('\n')
         switch (event.key) {
             case 'Enter':
+                // Enter sends; Shift+Enter starts a new line
+                if (event.shiftKey) {
+                    return
+                }
                 event.preventDefault()
                 this.send()
                 break
             case 'ArrowUp':
+                if (!singleLine) {
+                    return
+                }
                 event.preventDefault()
                 if (entries.length) {
                     if (this.index === -1) {
@@ -145,6 +169,9 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
                 }
                 break
             case 'ArrowDown':
+                if (!singleLine) {
+                    return
+                }
                 event.preventDefault()
                 if (this.index !== -1) {
                     this.index--
@@ -167,17 +194,7 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
         setTimeout(() => {
             const input = this.input.nativeElement
             input.setSelectionRange(input.value.length, input.value.length)
+            this.onInput()
         })
-    }
-
-    private allTerminalTabs (): BaseTerminalTabComponent<any>[] {
-        return (this.app.tabs.map(tab => {
-            if (tab instanceof BaseTerminalTabComponent) {
-                return [tab]
-            } else if (tab instanceof SplitTabComponent) {
-                return tab.getAllTabs().filter(x => x instanceof BaseTerminalTabComponent)
-            }
-            return []
-        }) as BaseTerminalTabComponent<any>[][]).flat()
     }
 }

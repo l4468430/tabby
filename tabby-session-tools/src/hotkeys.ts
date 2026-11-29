@@ -14,6 +14,7 @@ export class SessionToolsHotkeyProvider extends HotkeyProvider {
         { id: 'session-tools.toggle-timestamp', name: this.translate.instant(_('Toggle timestamps in the terminal')) },
         { id: 'session-tools.view-current-log', name: this.translate.instant(_('View the current session log')) },
         { id: 'session-tools.open-log-folder', name: this.translate.instant(_('Open the log folder')) },
+        { id: 'session-tools.focus-broadcast-tabs', name: this.translate.instant(_('Type in every broadcast session')) },
     ]
 
     constructor (private translate: TranslateService) {

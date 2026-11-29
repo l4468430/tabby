@@ -16,7 +16,7 @@ import {
     TranslateService,
     type Profile,
 } from 'tabby-core'
-import { BaseSession, BaseTerminalTabComponent, UTF8SplitterMiddleware, XTermFrontend } from 'tabby-terminal'
+import { BaseSession, BaseTerminalTabComponent, MultifocusService, UTF8SplitterMiddleware, XTermFrontend } from 'tabby-terminal'
 
 import {
     DEFAULT_ENCODING,
@@ -33,11 +33,15 @@ import {
 } from './api'
 import { EncodingMiddleware, normalizeEncoding } from './middleware/encodingMiddleware'
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
+import { composeDelays, composePayloads, ComposeSendScope } from './compose/composeSend'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
 import { formatTimestamp } from './logging/timestamp'
 import { compileHighlightRules, highlightLine } from './processing/highlight'
 import type { LineProcessorOptions } from './processing/lineProcessor'
+
+/** Key of the localStorage entry that keeps the broadcast sessions' profile ids across restarts */
+const BROADCAST_PROFILES_KEY = 'sessionTools.broadcastProfiles'
 
 /** What this plugin keeps for one terminal tab */
 interface TabState {
@@ -61,11 +65,18 @@ export class SessionToolsService {
     private states = new Map<BaseTerminalTabComponent<any>, TabState>()
     private composeBars = new Map<BaseTerminalTabComponent<any>, ComposeBarHandle>()
     private loggingChanged = new Subject<BaseTerminalTabComponent<any>>()
+    private broadcastTabs = new Set<BaseTerminalTabComponent<any>>()
+    private broadcastChanged = new Subject<void>()
     private logger: Logger
 
     /** Emits a tab whenever logging for it starts or stops */
     get loggingChanged$ (): Observable<BaseTerminalTabComponent<any>> {
         return this.loggingChanged.asObservable()
+    }
+
+    /** Emits whenever sessions are added to or removed from the broadcast set */
+    get broadcastChanged$ (): Observable<void> {
+        return this.broadcastChanged.asObservable()
     }
 
     constructor (
@@ -76,6 +87,7 @@ export class SessionToolsService {
         private translate: TranslateService,
         private platform: PlatformService,
         private selector: SelectorService,
+        private multifocus: MultifocusService,
         log: LogService,
     ) {
         this.logger = log.create('session-tools')
@@ -128,6 +140,7 @@ export class SessionToolsService {
             this.states.delete(tab)
         }
         this.composeBars.delete(tab)
+        this.broadcastTabs.delete(tab)
     }
 
     registerComposeBar (tab: BaseTerminalTabComponent<any>, bar: ComposeBarHandle): void {
@@ -248,6 +261,100 @@ export class SessionToolsService {
 
     isLogging (tab: BaseTerminalTabComponent<any>): boolean {
         return this.states.get(tab)?.middleware?.logging ?? false
+    }
+
+    /** Where the compose bar sends to; kept across restarts */
+    get sendScope (): ComposeSendScope {
+        return this.tools.compose.sendScope
+    }
+
+    setSendScope (scope: ComposeSendScope): void {
+        this.tools.compose.sendScope = scope
+        this.config.save()
+    }
+
+    /** The tabs a compose bar sends to for a scope: the pane itself, every tab, or the broadcast sessions */
+    targetsFor (scope: ComposeSendScope, tab: BaseTerminalTabComponent<any>): BaseTerminalTabComponent<any>[] {
+        if (scope === 'pane') {
+            return [tab]
+        }
+        if (scope === 'all') {
+            return this.allTerminalTabs()
+        }
+        const sessions = this.broadcastSessions()
+        return sessions.length ? sessions : [tab]
+    }
+
+    /** Sends a compose bar text to the given tabs, line by line with pauses when that is configured */
+    sendComposed (text: string, targets: BaseTerminalTabComponent<any>[]): void {
+        const settings = this.tools.compose
+        const payloads = composePayloads(text, settings.lineByLine)
+        const delays = composeDelays(payloads, settings.lineByLine, settings.lineDelayMs)
+        const deliver = (payload: string) => {
+            for (const target of targets) {
+                if (target.session?.open) {
+                    target.sendInput(payload)
+                }
+            }
+        }
+        payloads.forEach((payload, index) => {
+            if (delays[index] > 0) {
+                setTimeout(() => deliver(payload), delays[index])
+            } else {
+                deliver(payload)
+            }
+        })
+    }
+
+    /** Whether the tab belongs to the broadcast sessions, which follow by their profile */
+    isBroadcastTab (tab: BaseTerminalTabComponent<any>): boolean {
+        return this.broadcastTabs.has(tab) || this.broadcastProfileIds().includes(tab.profile.id)
+    }
+
+    /** Adds the tab's session to the broadcast sessions, or removes it */
+    toggleBroadcastTab (tab: BaseTerminalTabComponent<any>): void {
+        const ids = this.broadcastProfileIds().filter(id => id !== tab.profile.id)
+        if (this.isBroadcastTab(tab)) {
+            this.broadcastTabs.delete(tab)
+        } else {
+            this.broadcastTabs.add(tab)
+            ids.push(tab.profile.id)
+        }
+        this.saveBroadcastProfileIds(ids)
+        this.broadcastChanged.next()
+    }
+
+    /** The broadcast sessions that are open right now */
+    broadcastSessions (): BaseTerminalTabComponent<any>[] {
+        return this.allTerminalTabs().filter(tab => this.isBroadcastTab(tab))
+    }
+
+    /** Broadcasts what is typed in the tab to the broadcast sessions, like Tabby's own "focus all tabs" */
+    startBroadcastInput (tab: BaseTerminalTabComponent<any>): void {
+        const sessions = this.broadcastSessions()
+        if (!sessions.length) {
+            this.notifications.notice(this.translate.instant(_('No broadcast sessions yet. Add sessions from their right-click menu.')))
+            return
+        }
+        this.multifocus.focusTabs(tab, sessions)
+    }
+
+    private broadcastProfileIds (): string[] {
+        try {
+            const parsed = JSON.parse(window.localStorage.getItem(BROADCAST_PROFILES_KEY) ?? '[]')
+            return Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string') : []
+        } catch {
+            return []
+        }
+    }
+
+    private saveBroadcastProfileIds (ids: string[]): void {
+        window.localStorage.setItem(BROADCAST_PROFILES_KEY, JSON.stringify(ids))
+    }
+
+    private allTerminalTabs (): BaseTerminalTabComponent<any>[] {
+        return this.app.tabs.flatMap(tab => (tab instanceof SplitTabComponent ? tab.getAllTabs() : [tab]))
+            .filter((tab): tab is BaseTerminalTabComponent<any> => tab instanceof BaseTerminalTabComponent)
     }
 
     /** Path of the log file currently written for the tab, if any */
@@ -530,6 +637,13 @@ export class SessionToolsService {
             case 'session-tools.quick-commands':
                 this.showQuickCommands()
                 break
+            case 'session-tools.focus-broadcast-tabs': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    this.startBroadcastInput(tab)
+                }
+                break
+            }
         }
     }
 }

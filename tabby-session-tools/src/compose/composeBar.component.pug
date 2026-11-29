@@ -23,22 +23,30 @@
             ) {{entry}}
             a.dropdown-item.text-danger((click)='clearHistory()', translate) Clear history
 
-    input.form-control.form-control-sm.compose-input(
+    textarea.form-control.form-control-sm.compose-input(
         #input,
-        type='text',
+        rows='1',
         autocomplete='off',
         spellcheck='false',
-        [placeholder]='"Type a command and press Enter"|translate',
+        [placeholder]='"Type a command and press Enter; Shift+Enter for a new line"|translate',
         [(ngModel)]='text',
+        (input)='onInput()',
         (keydown)='onKeydown($event)'
     )
 
-    button.btn.btn-sm.btn-link.compose-send-scope(
-        (click)='toggleSendToAll()',
-        [class.active]='sendToAll',
-        [ngbTooltip]='sendScopeTooltip',
-        placement='top'
-    )
-        i.fas([class.fa-copy]='!sendToAll', [class.fa-clone]='sendToAll')
+    .d-flex(ngbDropdown)
+        button.btn.btn-sm.btn-link.compose-send-scope(
+            ngbDropdownToggle,
+            [class.active]='scope !== "pane"',
+            [ngbTooltip]='sendScopeTooltip',
+            placement='top'
+        )
+            i.fas([class.fa-copy]='scope === "pane"', [class.fa-broadcast-tower]='scope === "broadcast"', [class.fa-clone]='scope === "all"')
+        .dropdown-menu(ngbDropdownMenu)
+            button.dropdown-item((click)='setScope("pane")', [class.active]='scope === "pane"', translate) Send to this pane
+            button.dropdown-item((click)='setScope("broadcast")', [class.active]='scope === "broadcast"')
+                span(translate) Send to broadcast sessions
+                span.ms-1.badge.badge-secondary {{ broadcastCount }}
+            button.dropdown-item((click)='setScope("all")', [class.active]='scope === "all"', translate) Send to all tabs
 
     button.btn.btn-sm.btn-primary.compose-send((click)='send()', translate) Send

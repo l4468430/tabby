@@ -21,6 +21,9 @@ export class SessionToolsConfigProvider extends ConfigProvider {
             },
             compose: {
                 enabled: true,
+                sendScope: 'pane',
+                lineByLine: false,
+                lineDelayMs: 200,
                 historySize: 200,
                 persistHistory: true,
                 historyScope: 'global',
@@ -77,6 +80,7 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 'toggle-timestamp': [],
                 'view-current-log': [],
                 'open-log-folder': [],
+                'focus-broadcast-tabs': [],
             },
         },
     }

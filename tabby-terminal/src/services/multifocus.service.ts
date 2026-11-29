@@ -69,6 +69,16 @@ export class MultifocusService {
         this.currentTab = null
     }
 
+    /** Broadcasts what is typed in currentTab to the given tabs, with the broadcast warning shown */
+    focusTabs (currentTab: BaseTerminalTabComponent<any>, tabs: BaseTerminalTabComponent<any>[]): void {
+        if (!currentTab.frontend) {
+            return
+        }
+        this.start(currentTab, tabs)
+        this.warningElement.style.display = 'block'
+        document.querySelector('app-root')!['style'].border = '5px solid red'
+    }
+
     focusAllTabs (): void {
         let currentTab = this.app.activeTab
         if (currentTab && currentTab instanceof SplitTabComponent) {

@@ -26,7 +26,7 @@ const tools: SessionToolsConfig = {
         maxSizeMB: 10,
     },
     timestamp: { format: 'YYYY', inTerminal: false },
-    compose: { enabled: true, historySize: 10, persistHistory: true, historyScope: 'global' },
+    compose: { enabled: true, sendScope: 'pane', lineByLine: false, lineDelayMs: 200, historySize: 10, persistHistory: true, historyScope: 'global' },
     highlight: { enabled: false, rules: [] },
     quickCommands: [],
     autoReconnect: { enabled: false, initialDelay: 2, multiplier: 2, maxDelay: 60, maxAttempts: 0 },

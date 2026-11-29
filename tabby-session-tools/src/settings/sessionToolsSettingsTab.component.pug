@@ -137,9 +137,29 @@ div.mt-4
     .form-line
         .header
             .title(translate) Show the compose bar
-            .description(translate) An input box under every terminal pane. Enter sends the text to the session; the up and down arrow keys browse what you sent before.
+            .description(translate) An input box under every terminal pane. Enter sends the text to the session and Shift+Enter starts a new line; the up and down arrow keys browse what you sent before. The button next to it chooses where the text goes: this pane, the broadcast sessions or every tab.
         toggle(
             [(ngModel)]='cfg.compose.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.compose.enabled')
+        .header
+            .title(translate) Send multi-line text line by line
+            .description(translate) When the compose bar holds several lines, every line is sent on its own with a pause after it, which slow devices need. Otherwise the whole text goes out at once.
+        toggle(
+            [(ngModel)]='cfg.compose.lineByLine',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.compose.enabled && cfg.compose.lineByLine')
+        .header
+            .title(translate) Pause between lines
+            .description(translate) Milliseconds to wait after each line
+        input.form-control(
+            type='number',
+            min='0',
+            [(ngModel)]='cfg.compose.lineDelayMs',
             (ngModelChange)='save()'
         )
 

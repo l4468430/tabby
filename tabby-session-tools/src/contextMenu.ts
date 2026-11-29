@@ -54,6 +54,13 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 },
             },
         ]
+        items.push({
+            type: 'checkbox',
+            label: this.translate.instant(_('Broadcast session')),
+            sublabel: this.translate.instant(_('What is typed or composed goes to every session checked this way')),
+            checked: this.tools.isBroadcastTab(tab),
+            click: () => this.tools.toggleBroadcastTab(tab),
+        })
         const currentEncoding = this.tools.encodingFor(tab)
         items.push({
             label: this.translate.instant(_('Encoding')),

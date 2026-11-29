@@ -34,9 +34,17 @@ export interface TimestampConfig {
     inTerminal: boolean
 }
 
+export type ComposeSendScope = 'pane' | 'broadcast' | 'all'
+
 export interface ComposeBarConfig {
     /** Show the compose bar under every terminal pane */
     enabled: boolean
+    /** Where the compose bar sends to: this pane, the broadcast sessions, or every tab */
+    sendScope: ComposeSendScope
+    /** Send a multi-line text one line at a time instead of as a whole */
+    lineByLine: boolean
+    /** Milliseconds to wait between lines when sending line by line */
+    lineDelayMs: number
     /** How many entries to keep */
     historySize: number
     /** Keep the history across restarts */

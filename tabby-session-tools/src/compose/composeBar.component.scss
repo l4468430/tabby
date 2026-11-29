@@ -3,8 +3,8 @@
 }
 
 .compose-bar {
-    height: 30px;
-    padding: 0 6px;
+    min-height: 30px;
+    padding: 2px 6px;
     background: var(--theme-bg-more);
     border-top: 1px solid var(--theme-bg-more-2);
 
@@ -32,6 +32,10 @@
 .compose-input {
     flex: 1 1 auto;
     min-width: 60px;
+    resize: none;
+    overflow-y: auto;
+    // the same height as a one-line input, so that the bar does not jump
+    line-height: 1.4;
 }
 
 .compose-history-entry {

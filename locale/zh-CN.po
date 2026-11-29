@@ -3254,3 +3254,72 @@ msgstr "西欧语言（ISO-8859-1）"
 msgid "Western European (Windows-1252)"
 msgstr "西欧语言（Windows-1252）"
 
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "An input box under every terminal pane. Enter sends the text to the session and Shift+Enter starts a new line; the up and down arrow keys browse what you sent before. The button next to it chooses where the text goes: this pane, the broadcast sessions or every tab."
+msgstr "每个终端窗格下的输入框。回车把文字发到会话，Shift+回车换行；上下方向键翻阅之前发送的内容。旁边的按钮选择发到哪里：本窗格、广播会话或全部标签。"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Broadcast session"
+msgstr "广播会话"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Milliseconds to wait after each line"
+msgstr "每行之后等待的毫秒数"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "No broadcast sessions yet. Add sessions from their right-click menu."
+msgstr "还没有广播会话。在会话的右键菜单里添加。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Pause between lines"
+msgstr "行间停顿"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Send multi-line text line by line"
+msgstr "多行文本逐行发送"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Send to all tabs"
+msgstr "发送到全部标签"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Send to broadcast sessions"
+msgstr "发送到广播会话"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Send to this pane"
+msgstr "发送到本窗格"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Sending to {count} broadcast sessions"
+msgstr "正在发送到 {count} 个广播会话"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Sending to 1 broadcast session"
+msgstr "正在发送到 1 个广播会话"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Sending to all tabs"
+msgstr "正在发送到全部标签"
+
+#: tabby-session-tools/src/compose/composeBar.component.ts
+msgid "Sending to this pane"
+msgstr "正在发送到本窗格"
+
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Type a command and press Enter; Shift+Enter for a new line"
+msgstr "输入命令后回车发送，Shift+回车换行"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Type in every broadcast session"
+msgstr "在所有广播会话中输入"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "What is typed or composed goes to every session checked this way"
+msgstr "勾选了这一项的会话都会收到键盘输入和撰写栏发出的内容"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "When the compose bar holds several lines, every line is sent on its own with a pause after it, which slow devices need. Otherwise the whole text goes out at once."
+msgstr "撰写栏里有多行时，每一行单独发送，并在行后停顿一下，慢速设备需要这样。关闭时整段文字一次发出。"
+
