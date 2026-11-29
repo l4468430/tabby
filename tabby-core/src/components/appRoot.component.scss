@@ -232,3 +232,10 @@ hotkey-hint {
     text-align: center;
     font-weight: bold;
 }
+
+// tab tooltips: notes from plugins go on their own lines
+::ng-deep .tab-header-tooltip {
+    white-space: pre-line;
+    max-width: 480px;
+    text-align: left;
+}

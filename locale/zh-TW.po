@@ -3130,7 +3130,7 @@ msgstr "按連線：每次連線單獨一個檔案，即使檔名裡沒有時間
 
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Split the log into several files"
-msgstr "日誌切分"
+msgstr "記錄切分"
 
 #: tabby-session-tools/src/logViewer/logViewerTab.component.ts
 msgid "The first {kilobytes} KB are not shown. Load the whole file to see them."
@@ -3453,4 +3453,77 @@ msgstr "狀態列"
 #: tabby-session-tools/src/statusBar.ts
 msgid "The session you are working in, and for how long it has been connected"
 msgstr "你正在使用的連線階段，以及它已連線的時間"
+
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Clear command history"
+msgstr "清空命令歷史"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Command history"
+msgstr "命令歷史"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "command remembered"
+msgstr "條命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "commands remembered"
+msgstr "條命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Commands to keep"
+msgstr "保留的命令數"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Every line you finish with Enter is kept, with its time and session, and can be run again from the list the \"Command history\" hotkey opens. Lines recalled with the arrow keys are not seen."
+msgstr "以 Enter 結束的每一行都會被記下來，連同時間和連線階段，可以從「命令歷史」快速鍵開啟的清單裡重新執行。用方向鍵叫出的歷史命令不會被記錄。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Export all settings"
+msgstr "匯出全部設定"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Import settings"
+msgstr "匯入設定"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Imported {count} settings"
+msgstr "已匯入 {count} 項設定"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "No commands in the history yet"
+msgstr "命令歷史裡還沒有命令"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Notes"
+msgstr "備註"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Open a terminal before running a command from the history"
+msgstr "先開啟一個終端機，再從歷史裡執行命令"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Pick a command from the history to run again"
+msgstr "從命令歷史裡選一條重新執行"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Remember the commands typed into terminals"
+msgstr "記住在終端機裡輸入的命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "settings"
+msgstr "設定"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Settings exported"
+msgstr "設定已匯出"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Shown when the mouse rests on the session’s tab"
+msgstr "滑鼠停在連線階段分頁上時顯示"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "The file has no settings"
+msgstr "檔案裡沒有設定"
 

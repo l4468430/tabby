@@ -1,4 +1,12 @@
 div
+    .d-flex.justify-content-end.gap-2.mb-3
+        button.btn.btn-outline-secondary.btn-sm((click)='exportSettings()')
+            i.fas.fa-upload.me-1
+            span(translate) Export all settings
+        button.btn.btn-outline-secondary.btn-sm((click)='importSettings()')
+            i.fas.fa-download.me-1
+            span(translate) Import settings
+
     h3.mb-3(translate) Session log
 
     .form-line
@@ -427,6 +435,42 @@ div.mt-4
             [(ngModel)]='cfg.autoReconnect.maxAttempts',
             (ngModelChange)='save()'
         )
+
+div.mt-4
+    h3(translate) Command history
+
+    .form-line
+        .header
+            .title(translate) Remember the commands typed into terminals
+            .description(translate) Every line you finish with Enter is kept, with its time and session, and can be run again from the list the "Command history" hotkey opens. Lines recalled with the arrow keys are not seen.
+        toggle(
+            [(ngModel)]='cfg.commandHistory.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.commandHistory.enabled')
+        .header
+            .title(translate) Commands to keep
+        input.form-control(
+            type='number',
+            min='0',
+            [(ngModel)]='cfg.commandHistory.limit',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.commandHistory.enabled')
+        .header
+            .title(translate) Keep the history across restarts
+        toggle(
+            [(ngModel)]='cfg.commandHistory.persist',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.commandHistory.enabled')
+        .header
+            .title(translate) Clear command history
+            .description {{ commandHistoryCount }} {{ commandHistoryCount === 1 ? ('command remembered' | translate) : ('commands remembered' | translate) }}
+        button.btn.btn-secondary.align-self-start((click)='clearCommandHistory()', [disabled]='commandHistoryCount === 0', translate) Clear
 
 div.mt-4
     h3(translate) Keyboard shortcuts

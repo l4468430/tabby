@@ -36,9 +36,11 @@ import {
 import { EncodingMiddleware, normalizeEncoding } from './middleware/encodingMiddleware'
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
 import { composeDelays, composePayloads, ComposeSendScope } from './compose/composeSend'
+import { CommandEntry, CommandHistory, CommandRecorder } from './history/commandHistory'
 import { fillPlaceholders, findPlaceholders } from './quick/placeholders'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
+import { MemoryStorage } from './compose/composeHistory'
 import { formatTimestamp } from './logging/timestamp'
 import { compileHighlightRules, highlightLine } from './processing/highlight'
 import type { LineProcessorOptions } from './processing/lineProcessor'
@@ -47,6 +49,35 @@ import type { LineProcessorOptions } from './processing/lineProcessor'
 const BROADCAST_PROFILES_KEY = 'sessionTools.broadcastProfiles'
 /** Key of the localStorage entry that keeps what was entered for quick command placeholders */
 const QUICK_INPUTS_KEY = 'sessionTools.quickCommandInputs'
+/** Key of the localStorage entry that keeps the commands typed into terminals */
+const COMMAND_HISTORY_KEY = 'sessionTools.commandHistory'
+
+/** window.localStorage, which refuses to work in a few setups; failing to persist must never break the app */
+class LocalStorage {
+    get (key: string): string | null {
+        try {
+            return window.localStorage.getItem(key)
+        } catch {
+            return null
+        }
+    }
+
+    set (key: string, value: string): void {
+        try {
+            window.localStorage.setItem(key, value)
+        } catch {
+            // give up silently
+        }
+    }
+
+    remove (key: string): void {
+        try {
+            window.localStorage.removeItem(key)
+        } catch {
+            // give up silently
+        }
+    }
+}
 
 /** What this plugin keeps for one terminal tab */
 interface TabState {
@@ -55,6 +86,8 @@ interface TabState {
     encoding: EncodingMiddleware | null
     /** When the current session connected, for the status bar */
     openedAt: number | null
+    /** Collects the line being typed, for the command history */
+    recorder: CommandRecorder
     inputSubscription: Subscription | null
     /** Set when logging was started or stopped by hand; overrides the automatic rule on reconnect */
     manualOverride: 'on' | 'off' | null
@@ -70,6 +103,8 @@ export interface ComposeBarHandle {
 @Injectable({ providedIn: 'root' })
 export class SessionToolsService {
     private states = new Map<BaseTerminalTabComponent<any>, TabState>()
+    private persistentStorage = new LocalStorage()
+    private volatileStorage = new MemoryStorage()
     private composeBars = new Map<BaseTerminalTabComponent<any>, ComposeBarHandle>()
     /** Whether the Caps Lock and Num Lock keys are on, as the last key event reported them */
     capsLock = false
@@ -205,6 +240,38 @@ export class SessionToolsService {
 
     composeBarEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
         return this.switchValue(tab, 'composeBar')
+    }
+
+    /** The commands typed into terminals, newest first */
+    commandHistory (): CommandHistory {
+        const settings = this.tools.commandHistory
+        return new CommandHistory(settings.persist ? this.persistentStorage : this.volatileStorage, COMMAND_HISTORY_KEY, settings.limit)
+    }
+
+    /** Lets the user pick a typed command to run again in the terminal they are working in */
+    async showCommandHistory (): Promise<void> {
+        const target = this.getFocusedTerminalTab()
+        if (!target) {
+            this.notifications.notice(this.translate.instant(_('Open a terminal before running a command from the history')))
+            return
+        }
+        const entries = this.commandHistory().entries()
+        if (!entries.length) {
+            this.notifications.notice(this.translate.instant(_('No commands in the history yet')))
+            return
+        }
+        const entry = await this.selector.show<CommandEntry>(
+            this.translate.instant(_('Command history')),
+            entries.map((item, index) => ({
+                name: item.command,
+                description: `${formatTimestamp('YYYY-MM-DD HH:mm:ss', new Date(item.at))} · ${item.session}`,
+                result: item,
+                weight: index,
+            })),
+        ).catch(() => null)
+        if (entry && target.session?.open) {
+            target.sendInput(entry.command + '\r')
+        }
     }
 
     /** The encoding a tab's session is recorded to use right now */
@@ -572,7 +639,7 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, encoding: null, openedAt: null, inputSubscription: null, manualOverride: null, errorReported: false }
+            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, errorReported: false }
             this.states.set(tab, state)
         }
         return state
@@ -598,6 +665,10 @@ export class SessionToolsService {
             // read on every keystroke so the setting applies without reconnecting
             if (this.logSettingsFor(tab).logInput) {
                 middleware.writeInput(data)
+            }
+            const line = state.recorder.feed(data.toString('utf8'))
+            if (line && this.tools.commandHistory.enabled) {
+                this.commandHistory().add({ command: line, at: Date.now(), session: tab.profile.name })
             }
         })
 
@@ -745,6 +816,9 @@ export class SessionToolsService {
             }
             case 'session-tools.quick-commands':
                 this.showQuickCommands().catch(() => null)
+                break
+            case 'session-tools.command-history':
+                this.showCommandHistory().catch(() => null)
                 break
             case 'session-tools.focus-broadcast-tabs': {
                 const tab = this.getFocusedTerminalTab()

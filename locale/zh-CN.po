@@ -3462,3 +3462,76 @@ msgstr "状态栏"
 msgid "The session you are working in, and for how long it has been connected"
 msgstr "你正在使用的会话，以及它已连接的时长"
 
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Clear command history"
+msgstr "清空命令历史"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Command history"
+msgstr "命令历史"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "command remembered"
+msgstr "条命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "commands remembered"
+msgstr "条命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Commands to keep"
+msgstr "保留的命令数"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Every line you finish with Enter is kept, with its time and session, and can be run again from the list the \"Command history\" hotkey opens. Lines recalled with the arrow keys are not seen."
+msgstr "以回车结束的每一行都会被记下来，连同时间和会话，可以从“命令历史”快捷键打开的列表里重新运行。用方向键调出的历史命令不会被记录。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Export all settings"
+msgstr "导出全部设置"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Import settings"
+msgstr "导入设置"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Imported {count} settings"
+msgstr "已导入 {count} 项设置"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "No commands in the history yet"
+msgstr "命令历史里还没有命令"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Notes"
+msgstr "备注"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Open a terminal before running a command from the history"
+msgstr "先打开一个终端，再从历史里运行命令"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Pick a command from the history to run again"
+msgstr "从命令历史里选一条重新运行"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Remember the commands typed into terminals"
+msgstr "记住在终端里输入的命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "settings"
+msgstr "设置"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Settings exported"
+msgstr "设置已导出"
+
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Shown when the mouse rests on the session’s tab"
+msgstr "鼠标停在会话标签上时显示"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "The file has no settings"
+msgstr "文件里没有设置"
+

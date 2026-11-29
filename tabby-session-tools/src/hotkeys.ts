@@ -15,6 +15,7 @@ export class SessionToolsHotkeyProvider extends HotkeyProvider {
         { id: 'session-tools.view-current-log', name: this.translate.instant(_('View the current session log')) },
         { id: 'session-tools.open-log-folder', name: this.translate.instant(_('Open the log folder')) },
         { id: 'session-tools.focus-broadcast-tabs', name: this.translate.instant(_('Type in every broadcast session')) },
+        { id: 'session-tools.command-history', name: this.translate.instant(_('Pick a command from the history to run again')) },
     ]
 
     constructor (private translate: TranslateService) {

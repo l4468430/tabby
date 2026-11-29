@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms'
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
 import { ToastrModule } from 'ngx-toastr'
 
-import TabbyCorePlugin, { CommandProvider, ConfigProvider, HotkeyProvider, StatusBarItemProvider, TabContextMenuItemProvider, ToolbarButtonProvider } from 'tabby-core'
+import TabbyCorePlugin, { CommandProvider, ConfigProvider, HotkeyProvider, StatusBarItemProvider, TabContextMenuItemProvider, TabTooltipProvider, ToolbarButtonProvider } from 'tabby-core'
 import { ProfileSettingsSectionProvider, SettingsTabProvider } from 'tabby-settings'
 import TabbyTerminalModule, { TerminalDecorator, TerminalTabFooterProvider } from 'tabby-terminal'
 
@@ -21,6 +21,7 @@ import { QuickCommandsProvider, QuickCommandsToolbarButton } from './commands'
 import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { SessionToolsStatusBar } from './statusBar'
+import { SessionToolsTabTooltip } from './tabTooltip'
 import { LOG_VIEWER_SOURCE } from './logViewer/logViewerSource'
 import { SessionToolsService } from './sessionTools.service'
 
@@ -45,6 +46,7 @@ import { SessionToolsService } from './sessionTools.service'
         { provide: ToolbarButtonProvider, useClass: QuickCommandsToolbarButton, multi: true },
         { provide: LOG_VIEWER_SOURCE, useExisting: SessionToolsService },
         { provide: StatusBarItemProvider, useClass: SessionToolsStatusBar, multi: true },
+        { provide: TabTooltipProvider, useClass: SessionToolsTabTooltip, multi: true },
     ],
     declarations: [
         SessionToolsSettingsTabComponent,

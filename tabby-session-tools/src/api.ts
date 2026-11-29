@@ -82,6 +82,15 @@ export interface QuickCommand {
     group?: string
 }
 
+export interface CommandHistoryConfig {
+    /** Remember the commands typed into terminals */
+    enabled: boolean
+    /** How many commands to keep */
+    limit: number
+    /** Keep the history across restarts */
+    persist: boolean
+}
+
 export interface AutoReconnectConfig {
     enabled: boolean
     /** Seconds to wait before the first retry */
@@ -101,6 +110,7 @@ export interface SessionToolsConfig {
     highlight: HighlightConfig
     quickCommands: QuickCommand[]
     autoReconnect: AutoReconnectConfig
+    commandHistory: CommandHistoryConfig
 }
 
 /** A per-profile switch: `default` means "use the global setting" */
@@ -124,6 +134,8 @@ export interface SessionToolsProfileSettings {
     encoding: string
     /** Quick commands of this profile, offered next to the global ones */
     quickCommands: QuickCommand[]
+    /** Notes shown under the tab's title */
+    notes: string
     composeBar: TriState
     highlight: TriState
     terminalTimestamp: TriState
@@ -140,6 +152,7 @@ export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     logRotation: 'default',
     encoding: '',
     quickCommands: [],
+    notes: '',
     composeBar: 'default',
     highlight: 'default',
     terminalTimestamp: 'default',
@@ -249,6 +262,8 @@ export interface EffectiveSettings {
     encoding: string
     /** The quick commands offered: the global ones, then the profile's own */
     quickCommands: QuickCommand[]
+    /** Notes shown under the tab's title */
+    notes: string
     composeBar: boolean
     highlight: boolean
     terminalTimestamp: boolean
@@ -275,6 +290,7 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
         },
         encoding: encoding ? encoding : DEFAULT_ENCODING,
         quickCommands: quickCommandsFor(tools, profile),
+        notes: overrides?.notes ?? '',
         composeBar: applyTriState(overrides?.composeBar, tools.compose.enabled),
         highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),
         terminalTimestamp: applyTriState(overrides?.terminalTimestamp, tools.timestamp.inTerminal),

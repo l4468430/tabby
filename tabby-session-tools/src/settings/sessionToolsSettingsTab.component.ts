@@ -11,7 +11,9 @@ import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
 import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
 import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
+import { SessionToolsService } from '../sessionTools.service'
 import { downloadJson, uploadJson } from './jsonTransfer'
+import { applySettings } from './applySettings'
 
 const RED = '#ff5252'
 
@@ -62,6 +64,9 @@ export class SessionToolsSettingsTabComponent {
     /** Whether an applied Xshell scheme can still be undone */
     presetUndoable = hasPresetBackup()
 
+    /** How many commands the history holds right now */
+    commandHistoryCount = 0
+
     constructor (
         public config: ConfigService,
         private platform: PlatformService,
@@ -70,6 +75,7 @@ export class SessionToolsSettingsTabComponent {
         private app: AppService,
         private notifications: NotificationsService,
         private translate: TranslateService,
+        private sessionTools: SessionToolsService,
     ) {
         this.cfg = getSessionToolsConfig(config)
         this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
@@ -77,6 +83,51 @@ export class SessionToolsSettingsTabComponent {
         for (const type of KNOWN_SESSION_TYPES) {
             this.autoStartTypes[type] = this.cfg.log.autoStartTypes.includes(type)
         }
+        this.readCommandHistoryCount()
+    }
+
+    readCommandHistoryCount (): void {
+        this.commandHistoryCount = this.sessionTools.commandHistory().entries().length
+    }
+
+    clearCommandHistory (): void {
+        this.sessionTools.commandHistory().clear()
+        this.readCommandHistoryCount()
+    }
+
+    /** Saves every setting of the session tools, the shortcuts included, as a JSON file */
+    async exportSettings (): Promise<void> {
+        const data = {
+            sessionTools: JSON.parse(JSON.stringify(this.cfg)),
+            hotkeys: JSON.parse(JSON.stringify(this.config.store.hotkeys['session-tools'] ?? {})),
+        }
+        if (await downloadJson(this.platform, 'tabby-session-tools.json', data)) {
+            this.notifications.notice(this.translate.instant(_('Settings exported')))
+        }
+    }
+
+    /** Applies a settings file: what it contains replaces the settings here, profile settings excluded */
+    async importSettings (): Promise<void> {
+        const data = await this.readImported('tabby-session-tools.json', this.translate.instant(_('settings')))
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+            if (data !== null) {
+                this.notifications.error(this.translate.instant(_('The file has no settings')))
+            }
+            return
+        }
+        const file = data as { sessionTools?: Record<string, unknown>; hotkeys?: Record<string, unknown> }
+        let changed = 0
+        if (file.sessionTools && typeof file.sessionTools === 'object') {
+            changed += applySettings(this.cfg as unknown as Record<string, unknown>, file.sessionTools)
+        }
+        if (file.hotkeys && typeof file.hotkeys === 'object') {
+            this.config.store.hotkeys['session-tools'] ??= {}
+            changed += applySettings(this.config.store.hotkeys['session-tools'] as Record<string, unknown>, file.hotkeys)
+        }
+        this.config.save()
+        this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
+        this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
+        this.notifications.notice(this.translate.instant(_('Imported {count} settings'), { count: changed }))
     }
 
     save (): void {

@@ -45,6 +45,10 @@ mixin text(field, label, placeholder)
 +tri('logInput', 'Record keyboard input')(*ngIf='settings.log !== "off"')
 
 .form-line.flex-wrap.py-1
+    label.w-100.mb-1(translate) Notes
+    textarea.form-control.w-100(rows='3', [placeholder]='"Shown when the mouse rests on the session’s tab"|translate', [(ngModel)]='settings.notes', (ngModelChange)='commit()')
+
+.form-line.flex-wrap.py-1
     label.w-100.mb-1(translate) Character encoding
     select.form-control([(ngModel)]='settings.encoding', (ngModelChange)='commit()')
         option(*ngFor='let info of encodings', [value]='info.id') {{ info.label | translate }}

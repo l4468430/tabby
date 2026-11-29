@@ -94,6 +94,7 @@ test('every switch follows the global setting unless the profile says otherwise'
         log: resolveLogSettings(tools, { type: 'ssh', extensions: null }),
         encoding: 'utf-8',
         quickCommands: [],
+        notes: '',
         composeBar: true,
         highlight: false,
         terminalTimestamp: false,

@@ -61,6 +61,11 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 ],
             },
             quickCommands: [],
+            commandHistory: {
+                enabled: true,
+                limit: 1000,
+                persist: true,
+            },
             autoReconnect: {
                 enabled: false,
                 initialDelay: 2,
@@ -81,6 +86,7 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 'view-current-log': [],
                 'open-log-folder': [],
                 'focus-broadcast-tabs': [],
+                'command-history': [],
             },
         },
     }

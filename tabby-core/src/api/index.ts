@@ -5,6 +5,7 @@ export { SplitTabComponent, SplitContainer, SplitDirection, SplitOrientation } f
 export { TabRecoveryProvider, RecoveryToken } from './tabRecovery'
 export { ToolbarButtonProvider, ToolbarButton } from './toolbarButtonProvider'
 export { StatusBarItemProvider, StatusBarItem } from './statusBarProvider'
+export { TabTooltipProvider } from './tabTooltipProvider'
 export { ConfigProvider } from './configProvider'
 export { HotkeyProvider, HotkeyDescription, Hotkey } from './hotkeyProvider'
 export { Theme, TerminalColorScheme } from './theme'

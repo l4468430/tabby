@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Component, Input, HostListener, HostBinding, ViewChildren, ViewChild } from '@angular/core'
+import { Component, Inject, Input, Optional, HostListener, HostBinding, ViewChildren, ViewChild } from '@angular/core'
 import { trigger, style, animate, transition, state } from '@angular/animations'
 import { NgbDropdown, NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { CdkDragDrop } from '@angular/cdk/drag-drop'
@@ -15,6 +15,7 @@ import { CommandService } from '../services/commands.service'
 import { BaseTabComponent } from './baseTab.component'
 import { SafeModeModalComponent } from './safeModeModal.component'
 import { TabBodyComponent } from './tabBody.component'
+import { TabTooltipProvider } from '../api/tabTooltipProvider'
 import { SplitTabComponent } from './splitTab.component'
 import { AppService, Command, CommandLocation, FileTransfer, HostWindowService, PlatformService } from '../api'
 
@@ -89,6 +90,7 @@ export class AppRootComponent {
         log: LogService,
         ngbModal: NgbModal,
         _themes: ThemesService,
+        @Optional() @Inject(TabTooltipProvider) private tooltipProviders: TabTooltipProvider[] | null,
     ) {
         // document.querySelector('app-root')?.remove()
         this.logger = log.create('main')
@@ -205,6 +207,19 @@ export class AppRootComponent {
                 }
             }, 3600 * 12 * 1000)
         })
+    }
+
+    /** The tab's tooltip: its title, plus what plugins add below it (e.g. notes on its profile) */
+    tooltipFor (tab: BaseTabComponent): string {
+        const title = tab.customTitle || tab.title
+        const extra = (this.tooltipProviders ?? []).map(provider => {
+            try {
+                return provider.tooltipFor(tab)
+            } catch {
+                return null
+            }
+        }).filter((text): text is string => !!text)
+        return extra.length ? `${title}\n\n${extra.join('\n')}` : title
     }
 
     async ngOnInit () {
