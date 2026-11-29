@@ -18,6 +18,8 @@ export class TerminalConfigProvider extends ConfigProvider {
         terminal: {
             frontend: 'xterm-webgl',
             fontSize: 14,
+            /** Zoom level of the terminal text, in steps: the font is scaled by 1.1 to the power of it */
+            zoomLevel: 0,
             fontWeight: 400,
             fontWeightBold: 700,
             fallbackFont: null,

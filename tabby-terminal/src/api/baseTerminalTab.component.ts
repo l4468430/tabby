@@ -1,7 +1,7 @@
 import { Observable, Subject, first, auditTime, debounce, interval } from 'rxjs'
 import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
-import { NgZone, OnInit, OnDestroy, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
+import { NgZone, OnInit, OnDestroy, AfterViewInit, Injector, ViewChild, HostBinding, Input, ElementRef, InjectFlags, Component } from '@angular/core'
 import { trigger, transition, style, animate, AnimationTriggerMetadata } from '@angular/animations'
 import { AppService, ConfigService, BaseTabComponent, HostAppService, HotkeysService, NotificationsService, Platform, LogService, Logger, TabContextMenuItemProvider, SplitTabComponent, SubscriptionContainer, MenuItemOptions, PlatformService, HostWindowService, ResettableTimeout, TranslateService, ThemesService, FullyDefined } from 'tabby-core'
 
@@ -17,6 +17,7 @@ import { Frontend } from '../frontends/frontend'
 import { XTermFrontend, XTermWebGLFrontend } from '../frontends/xtermFrontend'
 import { shouldUseWebGL } from '../frontends/webglSupport'
 import { ResizeEvent, BaseTerminalProfile } from './interfaces'
+import { clampZoomLevel, WheelZoomSteps, zoomLevelChanged } from './zoomLevel'
 import { TerminalDecorator } from './decorator'
 import { SearchPanelComponent } from '../components/searchPanel.component'
 import { MultifocusService } from '../services/multifocus.service'
@@ -31,7 +32,7 @@ const OSC_FOCUS_OUT = Buffer.from('\x1b[O')
  * A class to base your custom terminal tabs on
  */
 @Component({ template: '' })
-export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends BaseTabComponent implements OnInit, OnDestroy {
+export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends BaseTabComponent implements OnInit, OnDestroy, AfterViewInit {
     static template: string = require('../components/baseTerminalTab.component.pug')
     static styles: string[] = [require('../components/baseTerminalTab.component.scss')]
     static animations: AnimationTriggerMetadata[] = [
@@ -77,7 +78,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     savedState?: any
     savedStateIsLive = false
 
+    /** Zoom level in steps; the setting `terminal.zoomLevel`, which Ctrl+wheel and the zoom hotkeys change */
     @Input() zoom = 0
+    private zoomWheel = new WheelZoomSteps()
+    private zoomSaveTimer: ReturnType<typeof setTimeout> | null = null
 
     @Input() showSearchPanel = false
 
@@ -208,6 +212,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.element = injector.get(ElementRef)
         this.zone = injector.get(NgZone)
         this.app = injector.get(AppService)
+        // the zoom level is one setting for every terminal, kept across restarts
+        this.zoom = clampZoomLevel(this.config.store.terminal.zoomLevel ?? 0)
+        this.subscribeUntilDestroyed(zoomLevelChanged, level => {
+            this.zoom = level
+            this.frontend?.setZoom(level)
+        })
         this.hostApp = injector.get(HostAppService)
         this.hotkeys = injector.get(HotkeysService)
         this.platform = injector.get(PlatformService)
@@ -292,14 +302,15 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                         }
                     })
                     break
+                // the zoom level belongs to every terminal at once
                 case 'zoom-in':
-                    this.forEachFocusedTerminalPane(tab => tab.zoomIn())
+                    this.zoomIn()
                     break
                 case 'zoom-out':
-                    this.forEachFocusedTerminalPane(tab => tab.zoomOut())
+                    this.zoomOut()
                     break
                 case 'reset-zoom':
-                    this.forEachFocusedTerminalPane(tab => tab.resetZoom())
+                    this.resetZoom()
                     break
                 case 'previous-word':
                     this.forEachFocusedTerminalPane(tab => {
@@ -602,25 +613,55 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     /**
      * Applies the user settings to the terminal
      */
+    ngAfterViewInit (): void {
+        // Ctrl + wheel zooms. This listener is neither passive nor inert, so that the terminal does
+        // not scroll (and the page does not zoom) on top of the text getting larger or smaller.
+        this.addEventListenerUntilDestroyed(this.content.nativeElement, 'wheel', event => {
+            const wheel = event as WheelEvent
+            if (!wheel.ctrlKey) {
+                return
+            }
+            wheel.preventDefault()
+            wheel.stopImmediatePropagation()
+            const steps = this.zoomWheel.push(wheel.deltaY)
+            if (steps) {
+                this.setZoomLevel(this.zoom + steps)
+            }
+        }, { capture: true, passive: false })
+    }
+
     configure (): void {
         this.frontend?.configure(this.profile)
+        this.frontend?.setZoom(this.zoom)
 
         this.backgroundColor = getTerminalBackgroundColor(this.config, this.themes, this.profile.terminalColorScheme)
     }
 
+    /** Zooms the text one step larger; the level applies to every terminal and is kept */
     zoomIn (): void {
-        this.zoom++
-        this.frontend?.setZoom(this.zoom)
+        this.setZoomLevel(this.zoom + 1)
     }
 
     zoomOut (): void {
-        this.zoom--
-        this.frontend?.setZoom(this.zoom)
+        this.setZoomLevel(this.zoom - 1)
     }
 
     resetZoom (): void {
-        this.zoom = 0
-        this.frontend?.setZoom(this.zoom)
+        this.setZoomLevel(0)
+    }
+
+    private setZoomLevel (level: number): void {
+        const clamped = clampZoomLevel(level)
+        zoomLevelChanged.next(clamped)
+        this.config.store.terminal.zoomLevel = clamped
+        if (this.zoomSaveTimer !== null) {
+            clearTimeout(this.zoomSaveTimer)
+        }
+        // one write for a run of wheel movements
+        this.zoomSaveTimer = setTimeout(() => {
+            this.zoomSaveTimer = null
+            this.config.save().catch(() => null)
+        }, 500)
     }
 
     async copyCurrentPath (): Promise<void> {

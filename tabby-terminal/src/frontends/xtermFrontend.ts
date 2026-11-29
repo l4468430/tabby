@@ -460,7 +460,8 @@ export class XTermFrontend extends Frontend {
         const wheelHandler = (event: WheelEvent) => {
             // Immediately unpin on scroll-up so that writes arriving before
             // the next animation frame don't yank the viewport back down.
-            if (event.deltaY < 0) {
+            // Ctrl+wheel zooms instead of scrolling, so it does not unpin.
+            if (event.deltaY < 0 && !event.ctrlKey) {
                 this.pinnedToBottom = false
             }
             requestAnimationFrame(() => this.updatePinnedState())
