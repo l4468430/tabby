@@ -5,6 +5,11 @@ import { Component, Injector } from '@angular/core'
 import { Platform, SelectorService } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
+import { SerialOpenError } from '../serialErrors'
+import { SerialService } from '../services/serial.service'
+
+/** How often to look for a missing serial device while waiting for it */
+const DEVICE_POLL_INTERVAL = 2000
 
 /** @hidden */
 @Component({
@@ -16,6 +21,10 @@ import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
 export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialProfile> {
     session: SerialSession|null = null
     Platform = Platform
+    /** The device was missing when the port was opened; it is looked for until it is back */
+    waitingForDevice = false
+    private devicePollTimer: ReturnType<typeof setInterval>|null = null
+    private serialService: SerialService
 
     // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
@@ -23,7 +32,9 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         private selector: SelectorService,
     ) {
         super(injector)
+        this.serialService = injector.get(SerialService)
         this.enableToolbar = true
+        this.subscribeUntilDestroyed(this.destroyed$, () => this.stopWaitingForDevice())
     }
 
     ngOnInit () {
@@ -53,6 +64,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
 
     async initializeSession () {
         super.initializeSession()
+        this.stopWaitingForDevice()
 
         const session = new SerialSession(this.injector, this.profile)
         this.setSession(session)
@@ -65,10 +77,68 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             session.emitServiceMessage(this.translate.instant(_('Port opened')))
         } catch (e) {
             this.stopSpinner()
-            this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+            this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e instanceof Error ? e.message : String(e)) + '\r\n')
+            if (e instanceof SerialOpenError && e.reason === 'missing' && this.autoReconnectEnabled()) {
+                // nothing to retry until the device is back: look for it instead
+                this.waitForDevice()
+            }
             return
         }
         this.session!.resize(this.size.columns, this.size.rows)
+    }
+
+    protected retryIfSessionFailed (): void {
+        // the device is being waited for; a timed retry would only fail the same way
+        if (this.waitingForDevice) {
+            return
+        }
+        super.retryIfSessionFailed()
+    }
+
+    get waitingText (): string {
+        return this.translate.instant(_('Waiting for {port}…'), { port: this.profile.options.port })
+    }
+
+    /** Looks for the device every two seconds and connects as soon as it is back */
+    protected waitForDevice (): void {
+        if (this.devicePollTimer !== null) {
+            return
+        }
+        this.waitingForDevice = true
+        this.write(colors.black.bgWhite(' Serial ') + ' ' + this.translate.instant(_('Waiting for {port} to appear…'), { port: this.profile.options.port }) + '\r\n')
+        this.devicePollTimer = setInterval(async () => {
+            const ports = await this.serialService.listPorts()
+            if (!ports.some(port => port.name === this.profile.options.port)) {
+                return
+            }
+            this.stopWaitingForDevice()
+            this.write(colors.black.bgWhite(' Serial ') + ' ' + this.translate.instant(_('{port} is back, connecting'), { port: this.profile.options.port }) + '\r\n')
+            await this.reconnect()
+            if (this.session?.open) {
+                this.showDesktopNotification(this.translate.instant(_('Reconnected')), this.translate.instant(_('{port} is back'), { port: this.profile.options.port }))
+            }
+        }, DEVICE_POLL_INTERVAL)
+    }
+
+    stopWaitingForDevice (): void {
+        if (this.devicePollTimer !== null) {
+            clearInterval(this.devicePollTimer)
+            this.devicePollTimer = null
+        }
+        this.waitingForDevice = false
+    }
+
+    toggleDTR (): void {
+        this.session?.setDTR(!this.session.dtr)
+    }
+
+    toggleRTS (): void {
+        this.session?.setRTS(!this.session.rts)
+    }
+
+    sendBreak (): void {
+        this.session?.sendBreak()
+        this.notifications.notice(this.translate.instant(_('Break signal sent')))
     }
 
     protected attachSessionHandlers () {

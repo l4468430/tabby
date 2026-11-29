@@ -5,8 +5,31 @@ terminal-toolbar([tab]='this')
 
     .me-auto
 
+    span.me-3(*ngIf='waitingForDevice')
+        i.fas.fa-hourglass-half.me-1
+        | {{ waitingText }}
+        a.ms-2((click)='stopWaitingForDevice()', translate) Cancel
+
     button.btn.btn-sm.btn-link.me-3((click)='changeBaudRate()', *ngIf='session && session.open && hostApp.platform !== Platform.Web')
         span(translate) Change baud rate
+
+    button.btn.btn-sm.btn-link.me-2(
+        (click)='toggleDTR()',
+        *ngIf='session && session.open && hostApp.platform !== Platform.Web',
+        [class.btn-info]='session.dtr',
+        [ngbTooltip]='"Data Terminal Ready: many devices reset when it drops"|translate'
+    ) DTR
+    button.btn.btn-sm.btn-link.me-2(
+        (click)='toggleRTS()',
+        *ngIf='session && session.open && hostApp.platform !== Platform.Web',
+        [class.btn-info]='session.rts',
+        [ngbTooltip]='"Request To Send"|translate'
+    ) RTS
+    button.btn.btn-sm.btn-link.me-3(
+        (click)='sendBreak()',
+        *ngIf='session && session.open && hostApp.platform !== Platform.Web',
+        [ngbTooltip]='"Hold the Break line for a moment; many devices take it as a reset signal"|translate'
+    ) Break
 
     button.btn.btn-sm.btn-link.me-2((click)='disconnect()', *ngIf='session && session.open')
         i.fas.fa-times

@@ -3144,3 +3144,60 @@ msgstr "這個記錄檔案不存在"
 msgid "View the current log"
 msgstr "檢視目前的記錄"
 
+
+#: tabby-terminal/src/api/connectableTerminalTab.component.ts
+msgid "{name} is back after {count} failed attempts"
+msgstr "{name} 已恢復連線，此前失敗了 {count} 次"
+
+#: tabby-serial/src/serialErrors.ts
+msgid "{port} could not be opened: input/output error. Unplug the device, plug it in again and reconnect."
+msgstr "{port} 無法開啟：輸入/輸出錯誤。請拔下裝置重新插上，再重新連線。"
+
+#: tabby-serial/src/serialErrors.ts
+msgid "{port} does not exist. Check that the device is plugged in and that it has this name."
+msgstr "{port} 不存在。請確認裝置已經插好，而且名稱就是這個。"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "{port} is back"
+msgstr "{port} 已恢復連線"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "{port} is back, connecting"
+msgstr "{port} 已出現，正在連線"
+
+#: tabby-serial/src/serialErrors.ts
+msgid "{port} is in use by another program. Close it there and reconnect."
+msgstr "{port} 正被其他程式佔用。請在那個程式裡關閉它，然後重新連線。"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "Break signal sent"
+msgstr "已傳送 Break 訊號"
+
+#: tabby-serial/src/components/serialTab.component.pug
+msgid "Data Terminal Ready: many devices reset when it drops"
+msgstr "DTR 資料終端機就緒：許多裝置會在它拉低時重設"
+
+#: tabby-serial/src/components/serialTab.component.pug
+msgid "Hold the Break line for a moment; many devices take it as a reset signal"
+msgstr "短暫保持 Break 線；許多裝置把它當作重設訊號"
+
+#: tabby-serial/src/serialErrors.ts
+msgid "Opening {port}: permission denied. On Linux, add your user to the dialout group and log in again."
+msgstr "開啟 {port}：權限不足。在 Linux 上把目前使用者加入 dialout 群組，重新登入後即可。"
+
+#: tabby-terminal/src/api/connectableTerminalTab.component.ts
+msgid "Reconnected"
+msgstr "已重新連線"
+
+#: tabby-serial/src/components/serialTab.component.pug
+msgid "Request To Send"
+msgstr "RTS 請求傳送"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "Waiting for {port} to appear…"
+msgstr "等待 {port} 出現…"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "Waiting for {port}…"
+msgstr "等待 {port}…"
+

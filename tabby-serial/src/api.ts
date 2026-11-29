@@ -1,10 +1,11 @@
 import stripAnsi from 'strip-ansi'
 import { SerialPortStream } from '@serialport/stream'
-import { LogService, NotificationsService } from 'tabby-core'
+import { LogService, NotificationsService, TranslateService } from 'tabby-core'
 import { Subject, Observable } from 'rxjs'
 import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
+import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, SerialOpenError } from './serialErrors'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
     options: SerialProfileOptions
@@ -43,12 +44,16 @@ class SlowFeedMiddleware extends SessionMiddleware {
 
 export class SerialSession extends BaseSession {
     serial: SerialPortStream|null
+    /** The DTR and RTS lines as this session set them last; a port opens with both lines set */
+    dtr = true
+    rts = true
 
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
     private streamProcessor: TerminalStreamProcessor
     private zone: NgZone
     private notifications: NotificationsService
+    private translate: TranslateService
     private serialService: SerialService
 
     constructor (injector: Injector, public profile: SerialProfile) {
@@ -57,6 +62,7 @@ export class SerialSession extends BaseSession {
 
         this.zone = injector.get(NgZone)
         this.notifications = injector.get(NotificationsService)
+        this.translate = injector.get(TranslateService)
 
         this.streamProcessor = new TerminalStreamProcessor(profile.options)
         this.middleware.push(this.streamProcessor)
@@ -98,9 +104,9 @@ export class SerialSession extends BaseSession {
             serial.on('error', error => {
                 this.zone.run(() => {
                     if (connected) {
-                        this.notifications.error(error.message)
+                        this.notifications.error(error instanceof Error ? error.message : String(error))
                     } else {
-                        reject(error)
+                        reject(this.explainOpenError(error))
                     }
                     this.destroy()
                 })
@@ -113,8 +119,7 @@ export class SerialSession extends BaseSession {
             try {
                 serial.open()
             } catch (e) {
-                this.notifications.error(e.message)
-                reject(e)
+                reject(this.explainOpenError(e))
             }
         })
 
@@ -135,8 +140,50 @@ export class SerialSession extends BaseSession {
         this.loginScriptProcessor?.executeUnconditionalScripts()
     }
 
+    /** Turns the driver's error into one that says what to do about it */
+    private explainOpenError (error: unknown): SerialOpenError {
+        const reason = classifySerialOpenError(error)
+        const hint = SERIAL_OPEN_FAILURE_HINTS[reason]
+        const port = this.profile.options.port
+        const message = hint
+            ? this.translate.instant(hint, { port })
+            : (error instanceof Error ? error.message : String(error))
+        return new SerialOpenError(reason, message, error)
+    }
+
     write (data: Buffer): void {
         this.serial?.write(data)
+    }
+
+    /** Raises or lowers the Data Terminal Ready line; many devices reset on a low DTR */
+    setDTR (on: boolean): void {
+        this.dtr = on
+        this.applyModemLines()
+    }
+
+    /** Raises or lowers the Request To Send line */
+    setRTS (on: boolean): void {
+        this.rts = on
+        this.applyModemLines()
+    }
+
+    /** Holds the Break condition for a moment, which many devices take as a reset or interrupt signal */
+    sendBreak (durationMs = 300): void {
+        this.applyModemLines(true)
+        setTimeout(() => this.applyModemLines(false), durationMs)
+    }
+
+    /**
+     * Sets the modem lines as the session wants them. Every call names all of them, because the
+     * library fills in what is left out with its own defaults (DTR and RTS set). A failure, e.g. on
+     * a device without modem lines, is logged: it must not reach the port's error handler.
+     */
+    private applyModemLines (brk = false): void {
+        this.serial?.set({ brk, cts: false, dtr: this.dtr, rts: this.rts }, error => {
+            if (error) {
+                this.logger.warn(`Cannot set the modem lines of ${this.profile.options.port}: ${error.message}`)
+            }
+        })
     }
 
     async destroy (): Promise<void> {
