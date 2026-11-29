@@ -347,3 +347,22 @@ div.mt-4
             [(ngModel)]='cfg.autoReconnect.maxAttempts',
             (ngModelChange)='save()'
         )
+
+div.mt-4
+    h3(translate) Keyboard shortcuts
+
+    .form-line.flex-wrap
+        .header.w-100
+            .title(translate) Xshell shortcut scheme
+            .description(translate) Binds the keys Xshell uses by default, for example Alt-N for a new session, Alt-O to open one, Alt-C to disconnect, Ctrl-Shift-R to reconnect and Ctrl-Insert to copy. You get the list of every change to confirm first, and you can undo the scheme afterwards.
+        .d-flex.gap-2.flex-wrap
+            button.btn.btn-secondary((click)='showHotkeyPreset()')
+                i.fas.fa-keyboard.me-1
+                span(translate) Show the scheme…
+            button.btn.btn-outline-secondary(*ngIf='presetUndoable', (click)='undoHotkeyPreset()', translate) Undo the last scheme
+
+    .form-line.flex-wrap
+        .header.w-100
+            .title(translate) Shortcuts of the session tools
+            .description(translate) Logging, the compose bar, highlighting, timestamps and quick commands each have a shortcut. None is bound by default; they are set on the Hotkeys tab like every other shortcut.
+        button.btn.btn-secondary.align-self-start((click)='openHotkeys()', translate) Open the Hotkeys tab

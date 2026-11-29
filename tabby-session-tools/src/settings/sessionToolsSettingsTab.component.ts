@@ -1,9 +1,14 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import { Component, HostBinding } from '@angular/core'
-import { ConfigService, PlatformService } from 'tabby-core'
+import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
+import { AppService, ConfigService, NotificationsService, PlatformService, TranslateService } from 'tabby-core'
+import { SettingsTabComponent } from 'tabby-settings'
 
 import { getSessionToolsConfig, type HighlightRule, type QuickCommand, type SessionToolsConfig } from '../api'
 import { ComposeHistoryService } from '../compose/composeHistory.service'
+import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
+import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
 import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
 
@@ -53,10 +58,17 @@ export class SessionToolsSettingsTabComponent {
     /** The quick commands, edited here and written to the config as a whole */
     quickCommands: QuickCommand[]
 
+    /** Whether an applied Xshell scheme can still be undone */
+    presetUndoable = hasPresetBackup()
+
     constructor (
         public config: ConfigService,
         private platform: PlatformService,
         private composeHistory: ComposeHistoryService,
+        private ngbModal: NgbModal,
+        private app: AppService,
+        private notifications: NotificationsService,
+        private translate: TranslateService,
     ) {
         this.cfg = getSessionToolsConfig(config)
         this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
@@ -68,6 +80,24 @@ export class SessionToolsSettingsTabComponent {
 
     save (): void {
         this.config.save()
+    }
+
+    /** Shows the list of Xshell keys and what binding them would change */
+    async showHotkeyPreset (): Promise<void> {
+        await this.ngbModal.open(HotkeyPresetModalComponent, { size: 'lg' }).result.catch(() => false)
+        this.presetUndoable = hasPresetBackup()
+    }
+
+    undoHotkeyPreset (): void {
+        const count = undoPreset(this.config)
+        this.config.save()
+        this.presetUndoable = false
+        this.notifications.notice(this.translate.instant(_('Restored {count} shortcuts'), { count }))
+    }
+
+    /** Tabby's own Hotkeys settings tab, where the shortcuts of the session tools can be changed */
+    openHotkeys (): void {
+        this.app.openNewTabRaw({ type: SettingsTabComponent, inputs: { activeTab: 'hotkeys' } })
     }
 
     clearComposeHistory (): void {

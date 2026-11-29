@@ -18,6 +18,7 @@ import { SessionToolsProfileSectionComponent, SessionToolsProfileSectionProvider
 import { ComposeBarComponent } from './compose/composeBar.component'
 import { ComposeBarFooterProvider } from './compose/composeBarFooterProvider'
 import { QuickCommandsProvider, QuickCommandsToolbarButton } from './commands'
+import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
 
 @NgModule({
     imports: [
@@ -42,6 +43,7 @@ import { QuickCommandsProvider, QuickCommandsToolbarButton } from './commands'
         SessionToolsSettingsTabComponent,
         SessionToolsProfileSectionComponent,
         ComposeBarComponent,
+        HotkeyPresetModalComponent,
     ],
 })
 export default class SessionToolsModule { } // eslint-disable-line @typescript-eslint/no-extraneous-class

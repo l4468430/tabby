@@ -1,0 +1,32 @@
+.modal-header
+    h4.modal-title(translate) Xshell shortcut scheme
+
+.modal-body
+    p(translate) These are the keys Xshell uses by default. Applying the scheme binds them in Tabby. Every other shortcut stays as it is, and you can undo the scheme afterwards.
+    .table-responsive
+        table.table.table-sm.align-middle
+            thead
+                tr
+                    th(translate) Action
+                    th Xshell
+                    th(translate) Tabby before
+                    th(translate) Tabby after
+            tbody
+                tr(*ngFor='let row of rows', [class.table-success]='row.changed')
+                    td {{row.name}}
+                    td
+                        span.me-2(*ngFor='let keys of row.xshellKeys')
+                            kbd {{keys}}
+                    td
+                        span(*ngIf='row.before') {{row.before}}
+                        span.text-muted(*ngIf='!row.before', translate) Not bound
+                    td
+                        span(*ngIf='row.after') {{row.after}}
+                        span.text-muted(*ngIf='!row.after', translate) Not bound
+    .alert.alert-warning(*ngIf='displacedNames.length')
+        span(translate) These Tabby shortcuts give up their keys, because the scheme uses them for something else:
+        |  {{displacedNames.join(', ')}}
+
+.modal-footer
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
+    button.btn.btn-primary((click)='apply()', translate) Apply

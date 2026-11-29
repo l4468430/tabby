@@ -127,9 +127,28 @@ export class SessionToolsService {
         }
     }
 
-    /** Whether the compose bar shows under this tab: the global setting unless the profile overrides it */
+    /** The three switches a hotkey or the context menu may flip on a profile */
+    readonly profileSwitches = {
+        composeBar: { global: () => this.tools.compose.enabled },
+        highlight: { global: () => this.tools.highlight.enabled },
+        terminalTimestamp: { global: () => this.tools.timestamp.inTerminal },
+    } as const
+
+    /** Effective value of one of those switches for a tab */
+    switchValue (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>, key: keyof SessionToolsService['profileSwitches']): boolean {
+        return this.settingsFor(tab)[key]
+    }
+
+    /**
+     * Turns one of the switches on or off for a tab by overriding the setting on its profile.
+     * The override is saved when the profile is one the user keeps.
+     */
+    async setSwitchFor (tab: BaseTerminalTabComponent<any>, key: keyof SessionToolsService['profileSwitches'], enabled: boolean): Promise<void> {
+        await this.overrideFor(tab, key, enabled !== this.profileSwitches[key].global() ? (enabled ? 'on' : 'off') : 'default')
+    }
+
     composeBarEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
-        return this.settingsFor(tab).composeBar
+        return this.switchValue(tab, 'composeBar')
     }
 
     /** Whether a profile decides about the compose bar itself, instead of following the global setting */
@@ -138,12 +157,8 @@ export class SessionToolsService {
         return override === 'on' || override === 'off'
     }
 
-    /**
-     * Shows or hides the compose bar for one tab by overriding the setting on its profile.
-     * The override is saved when the profile is one the user keeps.
-     */
-    async setComposeBarFor (tab: BaseTerminalTabComponent<any>, enabled: boolean): Promise<void> {
-        await this.overrideFor(tab, 'composeBar', enabled !== this.tools.compose.enabled ? (enabled ? 'on' : 'off') : 'default')
+    setComposeBarFor (tab: BaseTerminalTabComponent<any>, enabled: boolean): Promise<void> {
+        return this.setSwitchFor(tab, 'composeBar', enabled)
     }
 
     /** Changes one per-profile setting of this plugin and saves the profile when it is a saved one */
@@ -154,7 +169,11 @@ export class SessionToolsService {
         const stored = this.config.store.profiles.find((x: Profile) => x.id === profile.id)
         if (stored) {
             stored.extensions = JSON.parse(JSON.stringify(profile.extensions ?? null))
+            // saving notifies the config listeners, which reconfigure the sessions
             await this.config.save()
+        } else {
+            // a profile that is not kept: pick the change up right here
+            this.reconfigureProcessors()
         }
     }
 
@@ -256,6 +275,16 @@ export class SessionToolsService {
 
     openLogFolder (tab: BaseTerminalTabComponent<any>): void {
         this.platform.openPath(this.getLogDirectory(tab))
+    }
+
+    /** Opens the file the tab's session is being recorded to */
+    openCurrentLog (tab: BaseTerminalTabComponent<any>): void {
+        const file = this.getLogFilePath(tab)
+        if (!file) {
+            this.notifications.notice(this.translate.instant(_('This session is not being recorded')))
+            return
+        }
+        this.platform.openPath(file)
     }
 
     /** The terminal pane the user is working in, if any */
@@ -381,6 +410,29 @@ export class SessionToolsService {
                     this.setComposeBarFor(tab, !this.composeBarEnabledFor(tab)).catch(() => null)
                 } else {
                     this.toggleComposeBar()
+                }
+                break
+            }
+            case 'session-tools.toggle-highlight':
+            case 'session-tools.toggle-timestamp': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    const key = hotkey === 'session-tools.toggle-highlight' ? 'highlight' : 'terminalTimestamp'
+                    this.setSwitchFor(tab, key, !this.switchValue(tab, key)).catch(() => null)
+                }
+                break
+            }
+            case 'session-tools.view-current-log': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    this.openCurrentLog(tab)
+                }
+                break
+            }
+            case 'session-tools.open-log-folder': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    this.openLogFolder(tab)
                 }
                 break
             }

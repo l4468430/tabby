@@ -10,6 +10,10 @@ export class SessionToolsHotkeyProvider extends HotkeyProvider {
         { id: 'session-tools.toggle-compose-bar', name: this.translate.instant(_('Show or hide the compose bar')) },
         { id: 'session-tools.focus-compose-bar', name: this.translate.instant(_('Focus the compose bar')) },
         { id: 'session-tools.quick-commands', name: this.translate.instant(_('Quick commands')) },
+        { id: 'session-tools.toggle-highlight', name: this.translate.instant(_('Toggle keyword highlighting')) },
+        { id: 'session-tools.toggle-timestamp', name: this.translate.instant(_('Toggle timestamps in the terminal')) },
+        { id: 'session-tools.view-current-log', name: this.translate.instant(_('View the current session log')) },
+        { id: 'session-tools.open-log-folder', name: this.translate.instant(_('Open the log folder')) },
     ]
 
     constructor (private translate: TranslateService) {

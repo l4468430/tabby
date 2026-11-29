@@ -36,6 +36,10 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 click: () => this.tools.openLogFolder(tab),
             },
             {
+                label: this.translate.instant(_('Open the current log')),
+                click: () => this.tools.openCurrentLog(tab),
+            },
+            {
                 type: 'checkbox',
                 label: this.translate.instant(_('Compose bar')),
                 sublabel: this.tools.composeBarOverriddenFor(tab) ? this.translate.instant(_('Set for this session only')) : undefined,

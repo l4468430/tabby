@@ -2954,3 +2954,132 @@ msgstr "仅此会话单独设置"
 msgid "What applies to this session alone. \"Follow the default\" leaves it to the global settings."
 msgstr "仅对这个会话生效的设置。选“跟随默认设置”则使用全局设置。"
 
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "Action"
+msgstr "操作"
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "Apply"
+msgstr "套用"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Binds the keys Xshell uses by default, for example Alt-N for a new session, Alt-O to open one, Alt-C to disconnect, Ctrl-Shift-R to reconnect and Ctrl-Insert to copy. You get the list of every change to confirm first, and you can undo the scheme afterwards."
+msgstr "把 Xshell 的默认键位搬过来，例如 Alt-N 新建会话、Alt-O 打开会话、Alt-C 断开、Ctrl-Shift-R 重新连接、Ctrl-Insert 复制。套用前会列出每一处改动让你确认，之后可以撤销。"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Clear screen"
+msgstr "清屏"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Duplicate session"
+msgstr "复制当前会话"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Full screen"
+msgstr "全屏"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Keyboard shortcuts"
+msgstr "快捷键"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Logging, the compose bar, highlighting, timestamps and quick commands each have a shortcut. None is bound by default; they are set on the Hotkeys tab like every other shortcut."
+msgstr "日志、撰写栏、关键字高亮、时间戳和快捷命令各有一个快捷键，默认都没有绑定，在“快捷键”页里和其他快捷键一起设置。"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Move to the compose bar"
+msgstr "跳到撰写栏"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "New file transfer"
+msgstr "新建文件传输"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "New session"
+msgstr "新建会话"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Next session tab"
+msgstr "下一个会话标签"
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "Not bound"
+msgstr "未绑定"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Open session"
+msgstr "打开会话"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Open the current log"
+msgstr "打开当前日志"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Open the Hotkeys tab"
+msgstr "打开“快捷键”页"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Open the log folder"
+msgstr "打开日志目录"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Previous session tab"
+msgstr "上一个会话标签"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Restored {count} shortcuts"
+msgstr "已恢复 {count} 个快捷键"
+
+#: tabby-session-tools/src/hotkeyPreset.ts
+msgid "Select session tab 1-9"
+msgstr "切换到第 1–9 个会话标签"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Shortcuts of the session tools"
+msgstr "会话工具的快捷键"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Show the scheme…"
+msgstr "查看方案…"
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "Tabby after"
+msgstr "Tabby 套用后"
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "Tabby before"
+msgstr "Tabby 现在"
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "These are the keys Xshell uses by default. Applying the scheme binds them in Tabby. Every other shortcut stays as it is, and you can undo the scheme afterwards."
+msgstr "这些是 Xshell 的默认键位。套用后它们在 Tabby 里同样有效，其他快捷键保持不变，之后可以撤销。"
+
+#: tabby-session-tools/src/hotkeyPresetModal.component.pug
+msgid "These Tabby shortcuts give up their keys, because the scheme uses them for something else:"
+msgstr "下面这些 Tabby 快捷键会让出键位，因为方案把它们用在了别处："
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "This session is not being recorded"
+msgstr "这个会话没有在记录日志"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Toggle keyword highlighting"
+msgstr "开关关键字高亮"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Toggle timestamps in the terminal"
+msgstr "开关终端时间戳"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Undo the last scheme"
+msgstr "撤销上次套用的方案"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "View the current session log"
+msgstr "查看当前会话日志"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Xshell shortcut scheme"
+msgstr "Xshell 快捷键方案"
+
