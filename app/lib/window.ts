@@ -223,7 +223,9 @@ export class Window {
     }
 
     setDarkMode (mode: string): void {
-        if (process.platform === 'darwin') {
+        // On Windows too: the menus and dialogs Chromium draws otherwise follow the system's
+        // light or dark setting, which need not match Tabby's theme
+        if (process.platform === 'darwin' || process.platform === 'win32') {
             if ('light' === mode ) {
                 nativeTheme.themeSource = 'light'
             } else if ('auto' === mode) {
