@@ -1,0 +1,72 @@
+/** How many earlier searches the find dialog offers */
+export const FIND_HISTORY_LIMIT = 20
+
+export type FindDirection = 'up' | 'down'
+
+/** The settings of the find dialog, kept as `terminal.searchOptions` */
+export interface FindOptions {
+    regex: boolean
+    caseSensitive: boolean
+    /** The way "Find next" goes */
+    direction: FindDirection
+    /** Whether a search that is past the last result goes on from the first one */
+    wrapAround: boolean
+    /** Whether the highlights go when the dialog is closed; otherwise they stay until the session prints */
+    clearHighlightsOnClose: boolean
+    /** Whether a search that finds nothing in the current tab goes on in the other ones */
+    allTabs: boolean
+}
+
+/** Where a search stands: the match it landed on, if any, and how many there are */
+export interface FindState {
+    resultIndex?: number
+    resultCount: number
+}
+
+/**
+ * Whether a search in `direction` from the match that `state` stands on would be past the last
+ * result, so that it could find anything only by going round. That is not known when there is no
+ * match to stand on, or when there were too many to count.
+ */
+export function pastLastResult (direction: FindDirection, state: FindState): boolean {
+    const index = state.resultIndex ?? -1
+    if (state.resultCount < 1 || index < 0) {
+        return false
+    }
+    return direction === 'down' ? index >= state.resultCount - 1 : index <= 0
+}
+
+/**
+ * The tabs a search through all of them goes to: the current one first, then the ones after it
+ * and, going round, the ones before it; upwards, the ones before it first. Only what `searchable`
+ * accepts is listed.
+ */
+export function tabsToSearch<T, S extends T> (tabs: T[], current: T, direction: FindDirection, searchable: (tab: T) => tab is S): S[]
+export function tabsToSearch<T> (tabs: T[], current: T, direction: FindDirection, searchable: (tab: T) => boolean): T[]
+export function tabsToSearch<T> (tabs: T[], current: T, direction: FindDirection, searchable: (tab: T) => boolean): T[] {
+    const start = tabs.indexOf(current)
+    const before = start < 0 ? [] : tabs.slice(0, start)
+    const after = start < 0 ? tabs : tabs.slice(start + 1)
+    const others = direction === 'down'
+        ? [...after, ...before]
+        : [...before.reverse(), ...after.reverse()]
+    return [current, ...others].filter(searchable)
+}
+
+/** Puts a query on top of the history of searches, which has the latest first; a repeat moves up */
+export function rememberQuery (history: readonly string[], query: string, limit = FIND_HISTORY_LIMIT): string[] {
+    const term = query.trim()
+    if (!term) {
+        return [...history]
+    }
+    return [term, ...history.filter(x => x !== term)].slice(0, limit)
+}
+
+/** What the find dialog starts out with: the first line of what is selected in the terminal, else the last search */
+export function initialQuery (selection: string, history: readonly string[]): string {
+    const selected = selection.split(/\r?\n/).map(line => line.trim()).find(Boolean)
+    if (selected) {
+        return selected
+    }
+    return history.length ? history[0] : ''
+}

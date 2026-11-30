@@ -1,0 +1,143 @@
+:host {
+    position: fixed;
+    top: 42px;
+    right: 16px;
+    z-index: 5;
+    width: 430px;
+    max-width: calc(100vw - 32px);
+    color: var(--theme-fg);
+    background: var(--theme-bg-more);
+    border: 1px solid var(--theme-fg-less-2);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+    font-size: 13px;
+}
+
+.find-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.2rem 0.4rem 0.2rem 0.75rem;
+    font-weight: 600;
+    border-bottom: 1px solid var(--theme-fg-less-2);
+}
+
+.find-dialog-close {
+    padding: 0 6px;
+    line-height: 1;
+    color: var(--theme-fg);
+
+    &:hover {
+        color: var(--theme-fg-more);
+    }
+}
+
+.find-dialog-body {
+    padding: 0.75rem;
+}
+
+.find-what {
+    display: block;
+    margin-bottom: 0.75rem;
+
+    >span {
+        display: block;
+        margin-bottom: 0.25rem;
+    }
+
+    .input-group-text {
+        background: var(--theme-bg-more-2);
+        border-color: var(--theme-fg-less);
+    }
+
+    .btn-secondary {
+        background: var(--theme-bg-more-2);
+        border-color: var(--theme-fg-less);
+        color: var(--theme-fg);
+
+        &:hover {
+            background: var(--theme-bg-less);
+        }
+    }
+}
+
+.find-options {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.find-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.find-group {
+    margin: 0;
+    padding: 0.15rem 10px 6px;
+    min-width: 12rem;
+    border: 1px solid var(--theme-fg-less);
+    border-radius: 4px;
+
+    legend {
+        float: none;
+        width: auto;
+        margin: 0;
+        padding: 0 4px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .form-check {
+        margin-bottom: 2px;
+        padding-left: 1.6em;
+    }
+}
+
+// Boxes that are not ticked are all but invisible in a dark theme, their border being a shade of the
+// background: they get an outline of their own and a checked state in the theme's colour
+.form-check-input {
+    width: 1.1em;
+    height: 1.1em;
+    margin-top: 0.15em;
+    background-color: var(--theme-bg-less);
+    border: 1px solid var(--theme-fg);
+
+    &:checked {
+        background-color: var(--theme-primary);
+        border-color: var(--theme-primary);
+    }
+
+    &:focus {
+        box-shadow: 0 0 0 0.15rem var(--theme-bg-more-2);
+        border-color: var(--theme-primary);
+    }
+}
+
+.find-checks {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    margin: 0;
+    padding-top: 4px;
+
+    .form-check {
+        margin: 0;
+        padding-left: 1.6em;
+    }
+}
+
+.find-dialog-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+
+    .result-counter {
+        margin-right: auto;
+        font-size: 12px;
+        color: var(--theme-fg);
+    }
+}

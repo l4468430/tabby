@@ -3527,3 +3527,54 @@ msgstr "滑鼠停在連線階段分頁上時顯示"
 msgid "The file has no settings"
 msgstr "檔案裡沒有設定"
 
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Find"
+msgstr "尋找"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Find what"
+msgstr "尋找內容"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Find next"
+msgstr "尋找下一個"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Direction"
+msgstr "方向"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Scope"
+msgstr "範圍"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Current tab"
+msgstr "目前索引標籤"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "All tabs"
+msgstr "所有索引標籤"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Match case"
+msgstr "區分大小寫"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Regular expression"
+msgstr "規則運算式"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Clear highlights on close"
+msgstr "關閉時刪除亮點"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Wrap around"
+msgstr "循環尋找結果"
+
+#: tabby-terminal/src/components/findDialog.component.ts
+msgid "No more matches"
+msgstr "沒有更多符合項目"
+
+#: tabby-terminal/src/components/findDialog.component.ts
+msgid "Invalid regular expression"
+msgstr "規則運算式無效"

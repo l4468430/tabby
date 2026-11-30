@@ -19,7 +19,7 @@ import { shouldUseWebGL } from '../frontends/webglSupport'
 import { ResizeEvent, BaseTerminalProfile } from './interfaces'
 import { clampZoomLevel, WheelZoomSteps, zoomLevelChanged } from './zoomLevel'
 import { TerminalDecorator } from './decorator'
-import { SearchPanelComponent } from '../components/searchPanel.component'
+import type { FindDialogComponent } from '../components/findDialog.component'
 import { MultifocusService } from '../services/multifocus.service'
 import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
 
@@ -83,6 +83,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     private zoomWheel = new WheelZoomSteps()
     private zoomSaveTimer: ReturnType<typeof setTimeout> | null = null
 
+    /** Shows the find dialog over the terminal */
     @Input() showSearchPanel = false
 
     /** @hidden */
@@ -122,7 +123,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     alternateScreenActive = false
 
-    @ViewChild(SearchPanelComponent, { 'static': false }) searchPanel?: SearchPanelComponent
+    /** The find dialog while it is open, by its template reference; importing its class here would make a cycle */
+    @ViewChild('findDialog', { 'static': false }) findDialog?: FindDialogComponent
 
     // Deps start
     config: ConfigService
@@ -205,6 +207,23 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     get sessionChanged$ (): Observable<BaseSession|null> { return this.sessionChanged }
 
+    /** Opens the find dialog over the terminal; open already, it is back in its text box */
+    openFindDialog (): void {
+        this.showSearchPanel = true
+        this.findDialog?.focusInput()
+    }
+
+    /**
+     * Closes the find dialog. Its highlights go with it when asked for; otherwise they stay, moving
+     * along with the text as more of it is printed, until the next search or the end of the buffer.
+     */
+    closeFindDialog (): void {
+        this.showSearchPanel = false
+        if (this.frontend && this.config.store.terminal.searchOptions.clearHighlightsOnClose) {
+            this.frontend.cancelSearch()
+        }
+    }
+
     constructor (protected injector: Injector) {
         super(injector)
 
@@ -238,17 +257,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                 return
             }
             if (hotkey === 'search') {
-                this.showSearchPanel = true
-                setImmediate(() => {
-                    const input = this.element.nativeElement.querySelector('.search-input')
-                    const selectedText = (this.frontend?.getSelection() ?? '').trim()
-                    if (input && selectedText.length) {
-                        input.value = selectedText
-                    }
-
-                    input?.focus()
-                    input?.select()
-                })
+                this.openFindDialog()
             }
         })
 

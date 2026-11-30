@@ -1,12 +1,13 @@
 .terminal-toolbar-spacer
 .content(#content, [style.opacity]='frontendIsReady ? 1 : 0')
-search-panel(
+terminal-find-dialog(
+    #findDialog,
     *ngIf='showSearchPanel && frontend',
     [class.d-none]='!hasFocus',
     @toolbarSlide,
     [@.disabled]='!config.store.accessibility.animations',
-    [frontend]='frontend',
-    (close)='showSearchPanel = false; frontend.cancelSearch()'
+    [tab]='this',
+    (close)='closeFindDialog()'
 )
 
 button.btn.btn-sm.btn-link.toolbar-pin-button(

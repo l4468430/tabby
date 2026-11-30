@@ -21,6 +21,10 @@ import { generatePalette } from '../generatePalette'
 import { disposeWebglAddon } from './webglAddon'
 import './xterm.css'
 
+/** How text found in the terminal is shown: in yellow with black text, the current match in blue with white */
+const SEARCH_MATCH = { background: '#ffdd57', foreground: '#000000', overviewRuler: '#ffdd57' }
+const SEARCH_ACTIVE_MATCH = { background: '#2f7cf6', foreground: '#ffffff', overviewRuler: '#2f7cf6' }
+
 const COLOR_NAMES = [
     'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
     'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite',
@@ -104,6 +108,8 @@ export class XTermFrontend extends Frontend {
     private preventNextOnSelectionChangeEvent = false
     private search = new SearchAddon()
     private searchState: SearchState = { resultCount: 0 }
+    private lastSearchTerm?: string
+    private lastSearchOptions?: SearchOptions
     private fitAddon = new FitAddon()
     private serializeAddon = new SerializeAddon()
     private ligaturesAddon?: LigaturesAddon
@@ -431,6 +437,17 @@ export class XTermFrontend extends Frontend {
         this.ready.complete()
 
         this.xterm.loadAddon(this.search)
+
+        // The search addon paints its matches with a background only, leaving the text its own
+        // color, which is hard to read on a bright background. Its decorations are given a text
+        // color to go with the background as they are registered.
+        const registerDecoration = this.xterm.registerDecoration.bind(this.xterm)
+        this.xterm.registerDecoration = options => registerDecoration({
+            ...options,
+            foregroundColor: options.backgroundColor === SEARCH_ACTIVE_MATCH.background ? SEARCH_ACTIVE_MATCH.foreground
+                : options.backgroundColor === SEARCH_MATCH.background ? SEARCH_MATCH.foreground
+                    : options.foregroundColor,
+        })
 
         this.search.onDidChangeResults(state => {
             this.searchState = state
@@ -788,11 +805,28 @@ export class XTermFrontend extends Frontend {
         return {
             ...searchOptions,
             decorations: {
-                matchOverviewRuler: '#888888',
-                activeMatchColorOverviewRuler: '#ffff00',
-                matchBackground: '#888888',
-                activeMatchBackground: '#ffff00',
+                matchOverviewRuler: SEARCH_MATCH.overviewRuler,
+                activeMatchColorOverviewRuler: SEARCH_ACTIVE_MATCH.overviewRuler,
+                matchBackground: SEARCH_MATCH.background,
+                activeMatchBackground: SEARCH_ACTIVE_MATCH.background,
             },
+        }
+    }
+
+    /**
+     * The search addon brings its highlights up to date only when the term changes. That the options
+     * changed it fails to see, having noted the new ones before comparing them with the old, so the
+     * highlights are dropped here to have them made anew.
+     */
+    private searchChanged (term: string, searchOptions?: SearchOptions): void {
+        const options = searchOptions ?? {}
+        const last = this.lastSearchOptions ?? {}
+        const sameTerm = this.lastSearchTerm === term
+        const otherOptions = (['regex', 'wholeWord', 'caseSensitive'] as (keyof SearchOptions)[]).some(option => options[option] !== last[option])
+        this.lastSearchTerm = term
+        this.lastSearchOptions = searchOptions
+        if (sameTerm && otherOptions) {
+            this.search.clearDecorations()
         }
     }
 
@@ -807,6 +841,7 @@ export class XTermFrontend extends Frontend {
         if (this.copyOnSelect) {
             this.preventNextOnSelectionChangeEvent = true
         }
+        this.searchChanged(term, searchOptions)
         return this.wrapSearchResult(
             this.search.findNext(term, this.getSearchOptions(searchOptions)),
         )
@@ -816,6 +851,7 @@ export class XTermFrontend extends Frontend {
         if (this.copyOnSelect) {
             this.preventNextOnSelectionChangeEvent = true
         }
+        this.searchChanged(term, searchOptions)
         return this.wrapSearchResult(
             this.search.findPrevious(term, this.getSearchOptions(searchOptions)),
         )

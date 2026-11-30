@@ -13,7 +13,7 @@ import { ColorSchemeSettingsTabComponent } from './components/colorSchemeSetting
 import { TerminalSettingsTabComponent } from './components/terminalSettingsTab.component'
 import { ColorPickerComponent } from './components/colorPicker.component'
 import { ColorSchemePreviewComponent } from './components/colorSchemePreview.component'
-import { SearchPanelComponent } from './components/searchPanel.component'
+import { FindDialogComponent } from './components/findDialog.component'
 import { StreamProcessingSettingsComponent } from './components/streamProcessingSettings.component'
 import { LoginScriptsSettingsComponent } from './components/loginScriptsSettings.component'
 import { TerminalToolbarComponent } from './components/terminalToolbar.component'
@@ -74,7 +74,7 @@ import { DefaultColorSchemes } from './colorSchemes'
         AppearanceSettingsTabComponent,
         ColorSchemeSettingsTabComponent,
         TerminalSettingsTabComponent,
-        SearchPanelComponent,
+        FindDialogComponent,
         StreamProcessingSettingsComponent,
         LoginScriptsSettingsComponent,
         TerminalToolbarComponent,
@@ -85,7 +85,7 @@ import { DefaultColorSchemes } from './colorSchemes'
     exports: [
         ColorPickerComponent,
         ColorSchemeSelectorComponent,
-        SearchPanelComponent,
+        FindDialogComponent,
         StreamProcessingSettingsComponent,
         LoginScriptsSettingsComponent,
         TerminalToolbarComponent,
