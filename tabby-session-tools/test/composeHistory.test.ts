@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ComposeHistory, KeyValueStorage, MemoryStorage } from '../src/compose/composeHistory'
+import { arrowBrowsesHistory, ComposeHistory, KeyValueStorage, MemoryStorage } from '../src/compose/composeHistory'
 
 function recordingStorage (): KeyValueStorage & { data: Map<string, string> } {
     const data = new Map<string, string>()
@@ -89,4 +89,52 @@ test('clearing removes the stored entries', () => {
     history.clear()
     assert.equal(storage.data.has('k'), false)
     assert.deepEqual(new ComposeHistory(storage, 'k', 10).entries(), [])
+})
+
+test('in a text of one line the arrows always go through the history', () => {
+    for (const upward of [true, false]) {
+        for (const caret of [0, 3, 6]) {
+            assert.equal(arrowBrowsesHistory(upward, 'ls -la', caret, caret, false), true)
+            assert.equal(arrowBrowsesHistory(upward, 'ls -la', caret, caret, true), true)
+        }
+    }
+})
+
+test('in several lines the arrows move the caret, except where no line is left', () => {
+    const text = 'a\nbb\nccc\nd'
+    // Up leaves a text of its own only from the first line
+    for (const caret of [0, 1]) {
+        assert.equal(arrowBrowsesHistory(true, text, caret, caret, false), true)
+    }
+    for (const caret of [2, 4, 5, 9, 10]) {
+        assert.equal(arrowBrowsesHistory(true, text, caret, caret, false), false)
+    }
+    // and Down only from the last one
+    for (const caret of [0, 1, 4, 8]) {
+        assert.equal(arrowBrowsesHistory(false, text, caret, caret, false), false)
+    }
+    for (const caret of [9, 10]) {
+        assert.equal(arrowBrowsesHistory(false, text, caret, caret, false), true)
+    }
+})
+
+test('a recalled entry is paged through as long as the caret rests at its end', () => {
+    const text = 'a\nbb\nccc\nd'
+    assert.equal(arrowBrowsesHistory(true, text, 10, 10, true), true)
+    assert.equal(arrowBrowsesHistory(false, text, 10, 10, true), true)
+    // once the caret has been moved into the text, the arrows move it again
+    assert.equal(arrowBrowsesHistory(true, text, 5, 5, true), false)
+    assert.equal(arrowBrowsesHistory(false, text, 5, 5, true), false)
+    assert.equal(arrowBrowsesHistory(true, text, 1, 1, true), true)
+    assert.equal(arrowBrowsesHistory(false, text, 9, 9, true), true)
+    // a selection is not a resting caret
+    assert.equal(arrowBrowsesHistory(true, text, 5, 10, true), false)
+})
+
+test('a selection goes by where it would collapse to: Up by its start, Down by its end', () => {
+    const text = 'a\nbb\nccc\nd'
+    assert.equal(arrowBrowsesHistory(true, text, 1, 9, false), true)
+    assert.equal(arrowBrowsesHistory(true, text, 4, 9, false), false)
+    assert.equal(arrowBrowsesHistory(false, text, 0, 4, false), false)
+    assert.equal(arrowBrowsesHistory(false, text, 0, 9, false), true)
 })

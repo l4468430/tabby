@@ -84,3 +84,26 @@ export class ComposeHistory {
         }
     }
 }
+
+/**
+ * Whether an arrow key in the compose box goes through the history or moves the caret.
+ *
+ * In a text of one line the arrows always go through the history. In several lines they move the
+ * caret, as in any text box, except where there is no line left to move to: Up on the first line,
+ * Down on the last one. An entry taken from the history is shown with the caret at its end, and
+ * `recalled` says the text still is that entry; there the arrows keep going through the history,
+ * so that several entries in a row can be looked through without first walking up their lines,
+ * until the caret is moved or the text edited.
+ */
+export function arrowBrowsesHistory (upward: boolean, text: string, selectionStart: number, selectionEnd: number, recalled: boolean): boolean {
+    if (!text.includes('\n')) {
+        return true
+    }
+    if (recalled && selectionStart === text.length && selectionEnd === text.length) {
+        return true
+    }
+    if (upward) {
+        return !text.slice(0, selectionStart).includes('\n')
+    }
+    return !text.slice(selectionEnd).includes('\n')
+}

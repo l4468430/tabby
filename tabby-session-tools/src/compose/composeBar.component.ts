@@ -3,7 +3,7 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { TranslateService } from 'tabby-core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
-import { ComposeHistory } from './composeHistory'
+import { ComposeHistory, arrowBrowsesHistory } from './composeHistory'
 import { ComposeHistoryService } from './composeHistory.service'
 import { SessionToolsService } from '../sessionTools.service'
 import { ComposeSendScope } from './composeSend'
@@ -143,8 +143,15 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
             return
         }
         const entries = this.history.entries()
-        // in a multi-line text the arrows move the caret, as in any text box
-        const singleLine = !this.text.includes('\n')
+        // in a multi-line text the arrows may move the caret instead of going through the history
+        const input = this.input.nativeElement
+        const browsesHistory = () => arrowBrowsesHistory(
+            event.key === 'ArrowUp',
+            this.text,
+            input.selectionStart,
+            input.selectionEnd,
+            this.index !== -1 && this.text === entries[this.index],
+        )
         switch (event.key) {
             case 'Enter':
                 // Enter sends; Shift+Enter starts a new line
@@ -155,7 +162,7 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
                 this.send()
                 break
             case 'ArrowUp':
-                if (!singleLine) {
+                if (!browsesHistory()) {
                     return
                 }
                 event.preventDefault()
@@ -169,7 +176,7 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
                 }
                 break
             case 'ArrowDown':
-                if (!singleLine) {
+                if (!browsesHistory()) {
                     return
                 }
                 event.preventDefault()
