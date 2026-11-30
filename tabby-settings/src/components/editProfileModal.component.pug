@@ -116,12 +116,13 @@
                     [(ngModel)]='profile.clearServiceMessagesOnConnect',
                 )
 
-            ng-template(#sectionPlaceholder)
-
             .mb-4
 
         .col-12.col-lg-8(*ngIf='this.profileProvider.settingsComponent')
             ng-template(#placeholder)
+
+        .col-12
+            ng-template(#sectionPlaceholder)
 
 .modal-footer
     button.btn.btn-primary((click)='save()', translate) Save

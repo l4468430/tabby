@@ -10,18 +10,20 @@ import {
     SessionToolsProfileSettings,
     setProfileSettings,
 } from './api'
-import { ENCODINGS } from './middleware/encodingMiddleware'
+import { DEFAULT_ENCODING, ENCODINGS, normalizeEncoding } from './middleware/encodingMiddleware'
 
 /** The "Session tools" section of the profile editing dialog */
 @Component({
     templateUrl: './profileSettingsSection.component.pug',
+    styleUrls: ['./profileSettingsSection.component.scss'],
 })
 export class SessionToolsProfileSectionComponent implements OnInit, ProfileSettingsSectionComponent {
     profile: ProfileSettingsSectionComponent['profile']
     settings: SessionToolsProfileSettings = { ...DEFAULT_PROFILE_SETTINGS }
     globalDirectory: string
     globalPattern: string
-    encodings = ENCODINGS
+    /** The encodings other than UTF-8, which is what an empty setting means and is offered as that */
+    encodings = ENCODINGS.filter(info => info.id !== DEFAULT_ENCODING)
 
     constructor (config: ConfigService) {
         const log = getSessionToolsConfig(config).log
@@ -34,6 +36,9 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
 
     ngOnInit (): void {
         this.settings = { ...DEFAULT_PROFILE_SETTINGS, ...(getProfileSettings(this.profile) ?? {}) }
+        if (normalizeEncoding(this.settings.encoding) === DEFAULT_ENCODING) {
+            this.settings.encoding = ''
+        }
         this.ownCommands = this.settings.quickCommands.map(command => ({ ...command }))
         this.settings.quickCommands = this.ownCommands
     }

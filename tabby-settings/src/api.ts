@@ -22,7 +22,7 @@ export interface ProfileSettingsSectionComponent {
 }
 
 /**
- * Extend to add a section to the common column of the profile editing dialog
+ * Extend to add a section to the profile editing dialog, below its two columns, spanning their full width
  */
 export abstract class ProfileSettingsSectionProvider {
     weight = 0

@@ -1,0 +1,31 @@
+.session-tools-section {
+    margin-top: 0.5rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--bs-border-color);
+
+    // a dozen rows, so tighter than the usual 64px
+    .form-line {
+        min-height: 0;
+        padding: 0.4rem 0;
+    }
+
+    .form-line > .header {
+        padding-right: 1rem;
+    }
+
+    // the longest option, "Follow the default", has to fit in every language
+    .form-line > select.form-control {
+        width: 46%;
+        min-width: 9.5rem;
+    }
+
+    .form-line > input.form-control {
+        width: 60%;
+    }
+}
+
+.session-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    column-gap: 2rem;
+}
