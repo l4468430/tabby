@@ -11,7 +11,7 @@ export interface FindOptions {
     direction: FindDirection
     /** Whether a search that is past the last result goes on from the first one */
     wrapAround: boolean
-    /** Whether the highlights go when the dialog is closed; otherwise they stay until the session prints */
+    /** Whether the highlights go when the dialog is closed; otherwise they stay until the next search */
     clearHighlightsOnClose: boolean
     /** Whether a search that finds nothing in the current tab goes on in the other ones */
     allTabs: boolean
@@ -34,6 +34,15 @@ export function pastLastResult (direction: FindDirection, state: FindState): boo
         return false
     }
     return direction === 'down' ? index >= state.resultCount - 1 : index <= 0
+}
+
+/**
+ * How the dialog shows where a search stands: "3 / 12". Of more matches than were counted, only
+ * how many were counted is known, and that there are more: "1000+".
+ */
+export function resultCounter (state: FindState): string {
+    const index = state.resultIndex ?? -1
+    return index < 0 ? `${state.resultCount}+` : `${index + 1} / ${state.resultCount}`
 }
 
 /**

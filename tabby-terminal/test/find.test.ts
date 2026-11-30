@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { FIND_HISTORY_LIMIT, initialQuery, pastLastResult, rememberQuery, tabsToSearch } from '../src/find'
+import { FIND_HISTORY_LIMIT, initialQuery, pastLastResult, rememberQuery, resultCounter, tabsToSearch } from '../src/find'
 
 test('a search is past the last result only from the last one downwards, or the first one upwards', () => {
     const state = { resultIndex: 2, resultCount: 5 }
@@ -60,4 +60,10 @@ test('the dialog starts with the first selected line, else with the last search,
     assert.equal(initialQuery('\n\n  later\n', ['old']), 'later')
     assert.equal(initialQuery('   \n', ['old', 'older']), 'old')
     assert.equal(initialQuery('', []), '')
+})
+
+test('the counter shows where the search stands; of more matches than were counted, only that there are more', () => {
+    assert.equal(resultCounter({ resultIndex: 2, resultCount: 12 }), '3 / 12')
+    assert.equal(resultCounter({ resultIndex: -1, resultCount: 1000 }), '1000+')
+    assert.equal(resultCounter({ resultIndex: 4, resultCount: 1000 }), '5 / 1000')
 })

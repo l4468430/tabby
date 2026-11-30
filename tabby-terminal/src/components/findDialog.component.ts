@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnInit, Outp
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { AppService, BaseTabComponent, ConfigService, NotificationsService, SplitTabComponent, TranslateService } from 'tabby-core'
 
-import { FindDirection, FindOptions, FindState, initialQuery, pastLastResult, tabsToSearch } from '../find'
+import { FindDirection, FindOptions, FindState, initialQuery, pastLastResult, resultCounter, tabsToSearch } from '../find'
 import { FindDialogService } from '../findDialog.service'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
 import { Frontend, SearchOptions } from '../frontends/frontend'
@@ -49,6 +49,10 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
         return this.config.store.terminal.searchOptions
     }
 
+    get counter (): string {
+        return resultCounter(this.state)
+    }
+
     ngOnInit (): void {
         // A search that came from another tab goes on from where it stands, and keeps its text; a
         // fresh dialog starts out with what is selected in the terminal, else the last search.
@@ -66,9 +70,21 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
         this.focusInput()
     }
 
+    /** Puts the focus in the text box, with the whole query selected so that typing replaces it */
     focusInput (): void {
-        this.input?.nativeElement.focus()
-        this.input?.nativeElement.select()
+        const input = this.input?.nativeElement
+        if (!input) {
+            return
+        }
+        input.focus()
+        input.select()
+        // The dialog slides in as it opens, and is hidden for an instant at the start of that, which
+        // takes the selection away: once the animation has begun for good, the query is selected again.
+        setTimeout(() => {
+            if (document.activeElement === input) {
+                input.select()
+            }
+        }, 0)
     }
 
     saveOptions (): void {

@@ -84,6 +84,6 @@
                 span.form-check-label(translate) Wrap around
 
     .find-dialog-footer
-        span.result-counter.text-muted(*ngIf='state.resultCount') {{(state.resultIndex ?? 0) + 1}} / {{state.resultCount}}
+        span.result-counter.text-muted(*ngIf='state.resultCount') {{counter}}
         button.btn.btn-primary(type='button', (click)='findNext()', translate) Find next
         button.btn.btn-secondary(type='button', (click)='cancel()', translate) Cancel

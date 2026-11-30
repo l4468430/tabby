@@ -214,8 +214,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     }
 
     /**
-     * Closes the find dialog. Its highlights go with it when asked for; otherwise they stay, moving
-     * along with the text as more of it is printed, until the next search or the end of the buffer.
+     * Closes the find dialog. Its highlights go with it when asked for; otherwise they stay, painted
+     * anew on the rows in view as the session prints on, until the next search.
      */
     closeFindDialog (): void {
         this.showSearchPanel = false
