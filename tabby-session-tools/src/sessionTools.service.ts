@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import * as path from 'path'
-import { Observable, Subject, Subscription } from 'rxjs'
+import { Observable, Subject, Subscription, fromEvent } from 'rxjs'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import {
     AppService,
@@ -37,6 +37,8 @@ import { EncodingMiddleware, normalizeEncoding } from './middleware/encodingMidd
 import { SessionToolsMiddleware } from './middleware/sessionToolsMiddleware'
 import { composeDelays, composePayloads, ComposeSendScope } from './compose/composeSend'
 import { CommandEntry, CommandHistory, CommandRecorder } from './history/commandHistory'
+import { CommandSuggester, SuggesterHost } from './suggest/commandSuggester'
+import type { Screen } from './suggest/suggest'
 import { fillPlaceholders, findPlaceholders } from './quick/placeholders'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
@@ -51,6 +53,8 @@ const BROADCAST_PROFILES_KEY = 'sessionTools.broadcastProfiles'
 const QUICK_INPUTS_KEY = 'sessionTools.quickCommandInputs'
 /** Key of the localStorage entry that keeps the commands typed into terminals */
 const COMMAND_HISTORY_KEY = 'sessionTools.commandHistory'
+/** How long the output must have come to rest for the prompt to be made out, in milliseconds */
+const SUGGEST_REST_MS = 150
 
 /** window.localStorage, which refuses to work in a few setups; failing to persist must never break the app */
 class LocalStorage {
@@ -94,6 +98,12 @@ interface TabState {
     /** The log was paused by hand; a session that reconnects is still not recorded until it is resumed */
     loggingPaused: boolean
     errorReported: boolean
+    /** Suggests the rest of a command from the history as it is typed */
+    suggester: CommandSuggester | null
+    suggesterSubscriptions: Subscription[]
+    suggestRestTimer: ReturnType<typeof setTimeout> | null
+    /** Whether a look at the screen is queued for the end of what is going on */
+    suggestRefreshQueued: boolean
 }
 
 /** The part of the compose bar other code needs */
@@ -220,11 +230,12 @@ export class SessionToolsService {
         }
     }
 
-    /** The three switches a hotkey or the context menu may flip on a profile */
+    /** The switches a hotkey or the context menu may flip on a profile */
     readonly profileSwitches = {
         composeBar: { global: () => this.tools.compose.enabled },
         highlight: { global: () => this.tools.highlight.enabled },
         terminalTimestamp: { global: () => this.tools.timestamp.inTerminal },
+        suggest: { global: () => this.tools.suggest.enabled },
     } as const
 
     /** Effective value of one of those switches for a tab */
@@ -696,7 +707,7 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, loggingPaused: false, errorReported: false }
+            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, loggingPaused: false, errorReported: false, suggester: null, suggesterSubscriptions: [], suggestRestTimer: null, suggestRefreshQueued: false }
             this.states.set(tab, state)
         }
         return state
@@ -723,11 +734,14 @@ export class SessionToolsService {
             if (this.logSettingsFor(tab).logInput) {
                 middleware.writeInput(data)
             }
-            const line = state.recorder.feed(data.toString('utf8'))
+            const typed = data.toString('utf8')
+            const line = state.recorder.feed(typed)
+            state.suggester?.typed(typed)
             if (line && this.tools.commandHistory.enabled) {
                 this.commandHistory().add({ command: line, at: Date.now(), session: tab.profile.name })
             }
         })
+        this.startSuggesting(tab, state)
 
         if (state.manualOverride ? state.manualOverride === 'on' : this.logSettingsFor(tab).autoStart) {
             this.startLoggingInState(tab, state)
@@ -737,6 +751,7 @@ export class SessionToolsService {
     private disconnectSession (state: TabState): void {
         state.inputSubscription?.unsubscribe()
         state.inputSubscription = null
+        this.stopSuggesting(state)
         // also closes the log file, in case the session was not destroyed
         state.middleware?.close()
         state.middleware = null
@@ -767,6 +782,102 @@ export class SessionToolsService {
         for (const [tab, state] of this.states) {
             state.middleware?.configureProcessor(this.processorOptions(tab))
             state.encoding?.setEncoding(this.settingsFor(tab).encoding)
+            // the suggestions may have been switched on or off
+            state.suggester?.refresh()
+        }
+    }
+
+    /** Has the tab's terminal suggest the rest of a command from the history as it is typed */
+    private startSuggesting (tab: BaseTerminalTabComponent<any>, state: TabState): void {
+        this.stopSuggesting(state)
+        if (!(tab.frontend instanceof XTermFrontend)) {
+            return
+        }
+        const frontend = tab.frontend
+        const host: SuggesterHost = {
+            screen: () => this.screenFor(tab, frontend),
+            show: (text, accept) => frontend.setSuggestion(text === null ? null : { text, accept }),
+            send: text => tab.sendInput(text),
+            history: () => this.commandHistory().entries(),
+            session: () => tab.profile.name,
+            minLength: () => Math.max(1, this.tools.suggest.minLength),
+            tracker: () => ({ pending: state.recorder.current, dirty: state.recorder.dirty }),
+            rest: callback => {
+                clearTimeout(state.suggestRestTimer ?? undefined)
+                state.suggestRestTimer = setTimeout(callback, SUGGEST_REST_MS)
+            },
+        }
+        const suggester = new CommandSuggester(host)
+        state.suggester = suggester
+        // Everything that may have moved the cursor or changed the line has the screen looked at
+        // anew, once all it changed has changed: at the end of what is going on.
+        const refresh = () => {
+            if (state.suggestRefreshQueued) {
+                return
+            }
+            state.suggestRefreshQueued = true
+            queueMicrotask(() => {
+                state.suggestRefreshQueued = false
+                suggester.refresh()
+            })
+        }
+        const xterm = frontend.xterm
+        const subscriptions: Subscription[] = []
+        // xterm's own listeners dispose rather than unsubscribe
+        const listen = (disposable: { dispose: () => void }) => subscriptions.push(new Subscription(() => disposable.dispose()))
+        listen(xterm.onWriteParsed(refresh))
+        listen(xterm.onCursorMove(refresh))
+        listen(xterm.onScroll(refresh))
+        listen(xterm.onResize(refresh))
+        listen(xterm.onSelectionChange(refresh))
+        listen(xterm.buffer.onBufferChange(refresh))
+        subscriptions.push(tab.focused$.subscribe(refresh))
+        subscriptions.push(tab.blurred$.subscribe(refresh))
+        subscriptions.push(tab.visibility$.subscribe(refresh))
+        subscriptions.push(fromEvent(window, 'blur').subscribe(refresh))
+        subscriptions.push(fromEvent(window, 'focus').subscribe(refresh))
+        // the compose bar and the find dialog take the focus out of the terminal and give it back
+        if (xterm.textarea) {
+            subscriptions.push(fromEvent(xterm.textarea, 'focus').subscribe(refresh))
+            subscriptions.push(fromEvent(xterm.textarea, 'blur').subscribe(refresh))
+        }
+        state.suggesterSubscriptions = subscriptions
+        refresh()
+    }
+
+    private stopSuggesting (state: TabState): void {
+        if (state.suggestRestTimer) {
+            clearTimeout(state.suggestRestTimer)
+            state.suggestRestTimer = null
+        }
+        for (const subscription of state.suggesterSubscriptions) {
+            subscription.unsubscribe()
+        }
+        state.suggesterSubscriptions = []
+        state.suggester?.dispose()
+        state.suggester = null
+    }
+
+    /** Whether suggestions are on for the tab, which takes the command history too */
+    private suggestionsOnFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        return this.settingsFor(tab).suggest && this.tools.commandHistory.enabled
+    }
+
+    /** The part of the tab's terminal a suggestion is read from; null when none is to be shown: the terminal has no focus, shows a selection or an alternate screen, or the session is gone */
+    private screenFor (tab: BaseTerminalTabComponent<any>, frontend: XTermFrontend): Screen | null {
+        const xterm = frontend.xterm
+        if (
+            !this.suggestionsOnFor(tab) || !tab.session?.open || !tab.hasFocus || !document.hasFocus() ||
+            tab.alternateScreenActive || xterm.hasSelection() || !xterm.element?.contains(document.activeElement)
+        ) {
+            return null
+        }
+        const buffer = xterm.buffer.active
+        return {
+            cursorX: buffer.cursorX,
+            cursorRow: buffer.baseY + buffer.cursorY,
+            cols: xterm.cols,
+            getLine: row => buffer.getLine(row),
         }
     }
 

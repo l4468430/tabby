@@ -38,6 +38,25 @@ test('Ctrl-C and Ctrl-U discard the line, and an escape sequence such as an arro
     assert.equal(recorder.current, '', 'the whole arrow sequence is skipped')
 })
 
+test('the line is known to be more than what was typed from a tab, an arrow key or Ctrl-U until the next Enter or Ctrl-C', () => {
+    const recorder = new CommandRecorder()
+    assert.equal(recorder.dirty, false)
+    recorder.feed('git st\t')
+    assert.equal(recorder.dirty, true, 'the shell completes on tab')
+    recorder.feed('\x7f')
+    assert.equal(recorder.dirty, true, 'backspace changes nothing about that')
+    recorder.feed('\r')
+    assert.equal(recorder.dirty, false, 'Enter begins a new line')
+    recorder.feed('ls\x1b[A')
+    assert.equal(recorder.dirty, true)
+    recorder.feed('\x03')
+    assert.equal(recorder.dirty, false, 'Ctrl-C ends the line as Enter does')
+    recorder.feed('ls\x15')
+    assert.equal(recorder.dirty, true, 'Ctrl-U clears the line and stays on it')
+    recorder.feed('echo\b\b\bhi')
+    assert.equal(recorder.dirty, true)
+})
+
 test('the history keeps commands newest first, with their time and session, within the limit', () => {
     const storage = new MemoryStorage()
     const history = new CommandHistory(storage, 'h', 3)

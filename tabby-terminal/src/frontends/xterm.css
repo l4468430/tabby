@@ -13,3 +13,12 @@
     right: 1px;
     pointer-events: none;
 }
+
+/* The rest of a command shown after the cursor, to be taken with → or End: the text's own color, faint */
+.xterm-inline-suggestion {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    white-space: pre;
+    opacity: 0.45;
+}

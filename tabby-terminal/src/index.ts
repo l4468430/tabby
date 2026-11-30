@@ -99,6 +99,7 @@ export default class TerminalModule { } // eslint-disable-line @typescript-eslin
 
 export { TerminalDecorator, TerminalContextMenuItemProvider, TerminalColorSchemeProvider, TerminalTabFooterProvider, TerminalTabFooterContent }
 export { Frontend, XTermFrontend, XTermWebGLFrontend }
+export type { InlineSuggestion } from './frontends/frontend'
 export { BaseTerminalTabComponent } from './api/baseTerminalTab.component'
 export { ConnectableTerminalTabComponent } from './api/connectableTerminalTab.component'
 export * from './api/interfaces'

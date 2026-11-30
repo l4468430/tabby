@@ -22,6 +22,16 @@ export interface CommandEntry {
  */
 export class CommandRecorder {
     private pending = ''
+    private altered = false
+
+    /**
+     * Whether the line was changed by more than typing and backspace since the last Enter or
+     * Ctrl-C: completed on tab, recalled with the arrow keys, and the like. What is on the
+     * screen is then not what was typed.
+     */
+    get dirty (): boolean {
+        return this.altered
+    }
 
     feed (data: string): string | null {
         for (let i = 0; i < data.length; i++) {
@@ -29,6 +39,7 @@ export class CommandRecorder {
             if (char === '\r') {
                 const line = this.pending
                 this.pending = ''
+                this.altered = false
                 if (line.trim()) {
                     return line
                 }
@@ -41,13 +52,20 @@ export class CommandRecorder {
             if (char === '\x03' || char === '\x15' || char === '\x1b') {
                 // Ctrl-C, Ctrl-U, or an escape sequence such as an arrow key: the line is no longer what was typed
                 this.pending = ''
+                // Ctrl-C ends the line the way Enter does, a new prompt coming after it
+                this.altered = char !== '\x03'
                 if (char === '\x1b' && data[i + 1] === '[') {
                     const end = data.slice(i + 2).search(/[\x40-\x7e]/)
                     i += end === -1 ? data.length : end + 2
                 }
                 continue
             }
-            if (char === '\n' || char === '\t') {
+            if (char === '\n') {
+                continue
+            }
+            if (char === '\t') {
+                // the shell completes on tab
+                this.altered = true
                 continue
             }
             if (char < ' ') {

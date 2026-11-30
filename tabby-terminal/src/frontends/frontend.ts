@@ -14,6 +14,14 @@ export interface SearchState {
     resultCount: number
 }
 
+/** A completion shown in gray after the cursor, the way Fish and Warp show what was typed before */
+export interface InlineSuggestion {
+    /** The rest of the command, after what is typed */
+    text: string
+    /** Sends the text to the session when the user takes the suggestion with → or End */
+    accept: () => void
+}
+
 /**
  * Extend to add support for a different VT frontend implementation
  */

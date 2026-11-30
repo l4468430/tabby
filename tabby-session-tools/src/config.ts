@@ -66,6 +66,10 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 limit: 1000,
                 persist: true,
             },
+            suggest: {
+                enabled: true,
+                minLength: 1,
+            },
             autoReconnect: {
                 enabled: false,
                 initialDelay: 2,

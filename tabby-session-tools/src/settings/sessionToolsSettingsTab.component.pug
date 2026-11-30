@@ -473,6 +473,28 @@ div.mt-4
         button.btn.btn-secondary.align-self-start((click)='clearCommandHistory()', [disabled]='commandHistoryCount === 0', translate) Clear
 
 div.mt-4
+    h3(translate) Inline suggestions
+
+    .form-line
+        .header
+            .title(translate) Suggest the rest of a command as it is typed
+            .description(translate) The rest of the earliest command in the history that goes on from what you typed is shown in gray after the cursor; → or End takes it. It takes the command history.
+        toggle(
+            [(ngModel)]='cfg.suggest.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.suggest.enabled')
+        .header
+            .title(translate) Suggest after this many characters
+        input.form-control(
+            type='number',
+            min='1',
+            [(ngModel)]='cfg.suggest.minLength',
+            (ngModelChange)='save()'
+        )
+
+div.mt-4
     h3(translate) Keyboard shortcuts
 
     .form-line.flex-wrap

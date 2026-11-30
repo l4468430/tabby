@@ -3623,3 +3623,20 @@ msgstr "复制当前日志的完整路径"
 #: tabby-session-tools/src/sessionTools.service.ts
 msgid "Log path copied: {file}"
 msgstr "已复制日志路径：{file}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Inline suggestions"
+msgstr "内联提示"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Suggest the rest of a command as it is typed"
+msgstr "输入命令时提示其余部分"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "The rest of the earliest command in the history that goes on from what you typed is shown in gray after the cursor; → or End takes it. It takes the command history."
+msgstr "在光标后用灰字显示历史里最近一条以当前输入开头的命令的剩余部分，按 → 或 End 接受。需要开启命令历史。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Suggest after this many characters"
+msgstr "输入多少个字符后开始提示"

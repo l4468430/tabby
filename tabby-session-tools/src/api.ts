@@ -91,6 +91,13 @@ export interface CommandHistoryConfig {
     persist: boolean
 }
 
+export interface SuggestConfig {
+    /** Show the rest of an earlier command in gray after the cursor, as the line is typed */
+    enabled: boolean
+    /** Suggestions come once this many characters are typed */
+    minLength: number
+}
+
 export interface AutoReconnectConfig {
     enabled: boolean
     /** Seconds to wait before the first retry */
@@ -111,6 +118,7 @@ export interface SessionToolsConfig {
     quickCommands: QuickCommand[]
     autoReconnect: AutoReconnectConfig
     commandHistory: CommandHistoryConfig
+    suggest: SuggestConfig
 }
 
 /** A per-profile switch: `default` means "use the global setting" */
@@ -140,6 +148,7 @@ export interface SessionToolsProfileSettings {
     highlight: TriState
     terminalTimestamp: TriState
     autoReconnect: TriState
+    suggest: TriState
 }
 
 export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
@@ -157,6 +166,7 @@ export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     highlight: 'default',
     terminalTimestamp: 'default',
     autoReconnect: 'default',
+    suggest: 'default',
 }
 
 /** Whether per-profile settings carry nothing but defaults, so they need not be stored */
@@ -268,6 +278,7 @@ export interface EffectiveSettings {
     highlight: boolean
     terminalTimestamp: boolean
     autoReconnect: boolean
+    suggest: boolean
 }
 
 export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profile, 'type' | 'extensions'>): EffectiveSettings {
@@ -295,6 +306,7 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
         highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),
         terminalTimestamp: applyTriState(overrides?.terminalTimestamp, tools.timestamp.inTerminal),
         autoReconnect: applyTriState(overrides?.autoReconnect, tools.autoReconnect.enabled),
+        suggest: applyTriState(overrides?.suggest, tools.suggest.enabled),
     }
 }
 

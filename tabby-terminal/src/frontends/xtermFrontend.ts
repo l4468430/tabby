@@ -6,7 +6,7 @@ import {
     Platform, PlatformService, TerminalColorScheme, ThemesService,
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
 } from 'tabby-core'
-import { Frontend, SearchOptions, SearchState } from './frontend'
+import { Frontend, InlineSuggestion, SearchOptions, SearchState } from './frontend'
 import { Terminal, IBufferLine, IDecoration, IMarker, ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { LigaturesAddon } from '@xterm/addon-ligatures'
@@ -184,6 +184,9 @@ export class XTermFrontend extends Frontend {
     private viewportMarkers: IMarker[] = []
     private viewportDecorations: IDecoration[] = []
     private viewportRepaintTimer: ReturnType<typeof setTimeout> | null = null
+    /** The completion shown after the cursor, if any */
+    private suggestion: InlineSuggestion | null = null
+    private suggestionElement: HTMLElement | null = null
     private fitAddon = new FitAddon()
     private serializeAddon = new SerializeAddon()
     private ligaturesAddon?: LigaturesAddon
@@ -328,6 +331,18 @@ export class XTermFrontend extends Frontend {
         }
 
         this.xterm.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+            // A suggestion on show is taken with → or End. Before all else: the End key is a hotkey
+            // otherwise, and a hotkey claims the key for xterm.
+            if (
+                this.suggestion && event.type === 'keydown' && !event.isComposing &&
+                !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
+                (event.key === 'ArrowRight' || event.key === 'End')
+            ) {
+                event.preventDefault()
+                event.stopPropagation()
+                this.suggestion.accept()
+                return false
+            }
             if (this.hostApp.platform !== Platform.Web) {
                 if (
                     event.getModifierState('Meta') && event.key.toLowerCase() === 'v' ||
@@ -462,6 +477,9 @@ export class XTermFrontend extends Frontend {
         this.xterm.buffer.onBufferChange(() => {
             const altBufferActive = this.xterm.buffer.active.type === 'alternate'
             this.alternateScreenActive.next(altBufferActive)
+            if (altBufferActive) {
+                this.setSuggestion(null)
+            }
         })
     }
 
@@ -666,6 +684,7 @@ export class XTermFrontend extends Frontend {
         this.resizeObserver = undefined
         this.opened = false
         this.element = undefined
+        this.setSuggestion(null)
     }
 
     destroy (): void {
@@ -970,6 +989,52 @@ export class XTermFrontend extends Frontend {
         this.viewportSearch = null
         this.paintViewport()
         this.focus()
+    }
+
+    /**
+     * Shows the rest of a command after the cursor, in gray, or takes it away; what shows is taken
+     * with → or End. It stays where it was put: whoever shows it shows it anew when the terminal
+     * moves on, and it goes when the terminal does. Nothing that cannot be seen is left to be
+     * taken: a cursor scrolled back out of view has no suggestion.
+     */
+    setSuggestion (suggestion: InlineSuggestion | null): void {
+        this.suggestion = null
+        const cell = this.xtermCore._renderService?.dimensions?.css?.cell
+        const screen = suggestion && this.xterm.element?.querySelector('.xterm-screen')
+        if (!suggestion || !screen || !cell?.width || !cell?.height || this.isAlternateScreenActive()) {
+            this.hideSuggestion()
+            return
+        }
+        // the row of the cursor on screen; past the bottom while scrolled back
+        const buffer = this.xterm.buffer.active
+        const row = buffer.baseY + buffer.cursorY - buffer.viewportY
+        if (row < 0 || row >= this.xterm.rows || buffer.cursorX >= this.xterm.cols) {
+            this.hideSuggestion()
+            return
+        }
+        const element = this.suggestionElement?.isConnected ? this.suggestionElement : document.createElement('span')
+        if (!element.isConnected) {
+            element.className = 'xterm-inline-suggestion'
+            screen.appendChild(element)
+            this.suggestionElement = element
+        }
+        // drawn like the text of the terminal it completes, faint
+        const options = this.xterm.options
+        element.style.fontFamily = options.fontFamily ?? ''
+        element.style.fontSize = `${options.fontSize}px`
+        element.style.fontWeight = options.fontWeight ? String(options.fontWeight) : ''
+        element.style.letterSpacing = `${options.letterSpacing ?? 0}px`
+        element.style.lineHeight = `${cell.height}px`
+        element.style.color = options.theme?.foreground ?? ''
+        element.textContent = suggestion.text
+        element.style.left = `${buffer.cursorX * cell.width}px`
+        element.style.top = `${row * cell.height}px`
+        this.suggestion = suggestion
+    }
+
+    private hideSuggestion (): void {
+        this.suggestionElement?.remove()
+        this.suggestionElement = null
     }
 
     /** Paints the matches of this search that are in view, and goes on doing so as others come into view */

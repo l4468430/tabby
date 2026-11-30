@@ -32,6 +32,8 @@ const tools: SessionToolsConfig = {
     highlight: { enabled: false, rules: [] },
     quickCommands: [],
     autoReconnect: { enabled: false, initialDelay: 2, multiplier: 2, maxDelay: 60, maxAttempts: 0 },
+    commandHistory: { enabled: true, limit: 1000, persist: true },
+    suggest: { enabled: true, minLength: 1 },
 }
 
 const overrides = (settings: Partial<SessionToolsProfileSettings>) => ({
@@ -99,12 +101,14 @@ test('every switch follows the global setting unless the profile says otherwise'
         highlight: false,
         terminalTimestamp: false,
         autoReconnect: false,
+        suggest: true,
     })
     const profile = overrides({
         composeBar: 'off',
         highlight: 'on',
         terminalTimestamp: 'on',
         autoReconnect: 'on',
+        suggest: 'off',
         logLineTimestamp: 'off',
         logInput: 'on',
         logOnExistingFile: 'overwrite',
@@ -116,6 +120,7 @@ test('every switch follows the global setting unless the profile says otherwise'
     assert.equal(settings.highlight, true)
     assert.equal(settings.terminalTimestamp, true)
     assert.equal(settings.autoReconnect, true)
+    assert.equal(settings.suggest, false)
     assert.equal(settings.log.lineTimestamp, false)
     assert.equal(settings.log.logInput, true)
     assert.equal(settings.log.onExistingFile, 'overwrite')
@@ -129,6 +134,7 @@ test('"on" on a profile wins over a global "off", and "off" over a global "on"',
     }
     assert.equal(resolveSettings(inverted, overrides({ composeBar: 'on' })).composeBar, true)
     assert.equal(resolveSettings(inverted, overrides({ highlight: 'off' })).highlight, false)
+    assert.equal(resolveSettings({ ...tools, suggest: { enabled: false, minLength: 1 } }, overrides({ suggest: 'on' })).suggest, true)
     assert.equal(applyTriState(undefined, true), true)
     assert.equal(applyTriState('default', false), false)
 })
