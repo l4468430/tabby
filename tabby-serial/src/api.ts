@@ -5,6 +5,7 @@ import { Subject, Observable } from 'rxjs'
 import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
+import { closeSerialPort } from './closePort'
 import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, SerialOpenError } from './serialErrors'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
@@ -51,6 +52,10 @@ export class SerialSession extends BaseSession {
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
     private streamProcessor: TerminalStreamProcessor
+    /** Settles once the port is open, or its opening has failed */
+    private opened: Promise<void> = Promise.resolve()
+    /** destroy() has begun, so start() must not leave the port open */
+    private tearingDown = false
     private zone: NgZone
     private notifications: NotificationsService
     private translate: TranslateService
@@ -96,7 +101,7 @@ export class SerialSession extends BaseSession {
             xany: this.profile.options.xany,
         })
         let connected = false
-        await new Promise(async (resolve, reject) => {
+        this.opened = new Promise(async (resolve, reject) => {
             serial.on('open', () => {
                 connected = true
                 this.zone.run(resolve)
@@ -122,6 +127,12 @@ export class SerialSession extends BaseSession {
                 reject(this.explainOpenError(e))
             }
         })
+        await this.opened
+
+        if (this.tearingDown) {
+            // destroy() ran while the port was being opened: closing it is up to that
+            return
+        }
 
         this.open = true
         setTimeout(() => this.streamProcessor.start())
@@ -186,9 +197,17 @@ export class SerialSession extends BaseSession {
         })
     }
 
+    /**
+     * Resolves once the port is closed, so that the next session can open it: Windows hands out
+     * a port once at a time.
+     */
     async destroy (): Promise<void> {
+        this.tearingDown = true
         this.serviceMessage.complete()
         await super.destroy()
+        // A port that was still being opened could not be closed above: it can be now
+        await this.opened.catch(() => null)
+        await closeSerialPort(this.serial)
     }
 
     // eslint-disable-next-line @typescript-eslint/no-empty-function, @typescript-eslint/explicit-module-boundary-types, @typescript-eslint/no-empty-function
@@ -197,7 +216,7 @@ export class SerialSession extends BaseSession {
     }
 
     kill (_?: string): void {
-        this.serial?.close()
+        void closeSerialPort(this.serial)
     }
 
     emitServiceMessage (msg: string): void {
@@ -209,8 +228,9 @@ export class SerialSession extends BaseSession {
         return []
     }
 
-    async gracefullyKillProcess (): Promise<void> {
-        this.kill('TERM')
+    /** Closes the port and resolves once it is closed: destroy() must not return before the port is free */
+    gracefullyKillProcess (): Promise<void> {
+        return closeSerialPort(this.serial)
     }
 
     supportsWorkingDirectory (): boolean {

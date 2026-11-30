@@ -24,6 +24,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     /** The device was missing when the port was opened; it is looked for until it is back */
     waitingForDevice = false
     private devicePollTimer: ReturnType<typeof setInterval>|null = null
+    /** The reconnect that is in progress, if any */
+    private reconnecting: Promise<void>|null = null
 
     // eslint-disable-next-line @typescript-eslint/no-useless-constructor
     constructor (
@@ -83,6 +85,29 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             return
         }
         this.session!.resize(this.size.columns, this.size.rows)
+    }
+
+    /**
+     * A serial port is open once at a time, so the old session has to have closed it before the
+     * new one opens it. The base class starts the new session without waiting for that, and
+     * Windows then refuses the port ("permission denied"). Reconnects also run one at a time:
+     * the end of the old session asks for one itself when the profile is set to reconnect.
+     */
+    async reconnect (): Promise<void> {
+        if (this.reconnecting) {
+            await this.reconnecting
+            return
+        }
+        let finish: () => void = () => undefined
+        // Set before the old session is destroyed: its end may ask for a reconnect right away
+        this.reconnecting = new Promise<void>(resolve => { finish = resolve })
+        try {
+            await this.session?.destroy()
+            await super.reconnect()
+        } finally {
+            this.reconnecting = null
+            finish()
+        }
     }
 
     protected retryIfSessionFailed (): void {
