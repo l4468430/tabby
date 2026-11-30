@@ -7,6 +7,7 @@ import { SerialProfileSettingsComponent } from './components/serialProfileSettin
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
 import { BAUD_RATES, SerialProfile } from './api'
+import { loadLastBaudRates, rememberBaudRate } from './lastBaudRates'
 
 @Injectable({ providedIn: 'root' })
 export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
@@ -58,6 +59,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             ]
         }
 
+        // A port that was opened before reconnects at the rate it was last opened with
+        const lastBaudRates = loadLastBaudRates(window.localStorage)
         return [
             {
                 id: `serial:template`,
@@ -77,6 +80,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 isBuiltin: true,
                 options: {
                     port: p.name,
+                    baudrate: lastBaudRates[p.name] ?? null,
                 },
             } as SerialProfile)),
         ]
@@ -105,6 +109,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             )
         }
 
+        // Fall back to the rate this port was last opened with before asking
+        profile.options.baudrate ??= loadLastBaudRates(window.localStorage)[profile.options.port] ?? null
         if (!profile.options.baudrate) {
             profile.options.baudrate = await this.selector.show(
                 this.translate.instant('Baud rate'),
@@ -112,6 +118,9 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                     name: x.toString(), result: x, weight: x,
                 })),
             )
+        }
+        if (profile.options.port) {
+            rememberBaudRate(window.localStorage, profile.options.port, profile.options.baudrate)
         }
         return {
             type: SerialTabComponent,
@@ -124,7 +133,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
     }
 
     getDescription (profile: SerialProfile): string {
-        return profile.options.port
+        const { port, baudrate } = profile.options
+        return baudrate ? `${port} @ ${baudrate}` : port
     }
 
     quickConnect (query: string): PartialProfile<SerialProfile> {
