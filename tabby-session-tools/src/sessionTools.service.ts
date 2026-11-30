@@ -91,6 +91,8 @@ interface TabState {
     inputSubscription: Subscription | null
     /** Set when logging was started or stopped by hand; overrides the automatic rule on reconnect */
     manualOverride: 'on' | 'off' | null
+    /** The log was paused by hand; a session that reconnects is still not recorded until it is resumed */
+    loggingPaused: boolean
     errorReported: boolean
 }
 
@@ -542,6 +544,12 @@ export class SessionToolsService {
     startLogging (tab: BaseTerminalTabComponent<any>): void {
         const state = this.stateFor(tab)
         state.manualOverride = 'on'
+        // started by hand, so not paused: neither a pause from before a reconnect nor one on a recording that is running
+        state.loggingPaused = false
+        if (state.middleware?.loggingPaused) {
+            state.middleware.resumeLogging()
+            this.loggingChanged.next(tab)
+        }
         this.startLoggingInState(tab, state)
         const filePath = this.getLogFilePath(tab)
         if (filePath) {
@@ -571,6 +579,44 @@ export class SessionToolsService {
         }
     }
 
+    isLoggingPaused (tab: BaseTerminalTabComponent<any>): boolean {
+        return this.states.get(tab)?.middleware?.loggingPaused ?? false
+    }
+
+    /** Leaves output and input out of the tab's log until resumeLogging(). The pause outlasts a reconnect */
+    pauseLogging (tab: BaseTerminalTabComponent<any>): void {
+        const state = this.states.get(tab)
+        const middleware = state?.middleware
+        if (!state || !middleware?.logging || middleware.loggingPaused) {
+            return
+        }
+        state.loggingPaused = true
+        middleware.pauseLogging()
+        this.loggingChanged.next(tab)
+        this.notifications.notice(this.translate.instant(_('Session log paused')))
+    }
+
+    /** Ends a pause started with pauseLogging() */
+    resumeLogging (tab: BaseTerminalTabComponent<any>): void {
+        const state = this.states.get(tab)
+        const middleware = state?.middleware
+        if (!state || !middleware?.loggingPaused) {
+            return
+        }
+        state.loggingPaused = false
+        middleware.resumeLogging()
+        this.loggingChanged.next(tab)
+        this.notifications.notice(this.translate.instant(_('Session log resumed')))
+    }
+
+    toggleLoggingPaused (tab: BaseTerminalTabComponent<any>): void {
+        if (this.isLoggingPaused(tab)) {
+            this.resumeLogging(tab)
+        } else {
+            this.pauseLogging(tab)
+        }
+    }
+
     /** Directory the tab's logs go to */
     getLogDirectory (tab: BaseTerminalTabComponent<any>): string {
         const filePath = this.getLogFilePath(tab)
@@ -592,6 +638,17 @@ export class SessionToolsService {
             return
         }
         this.platform.openPath(file)
+    }
+
+    /** Puts the path of the file the tab's session is being recorded to on the clipboard */
+    copyLogFilePath (tab: BaseTerminalTabComponent<any>): void {
+        const file = this.getLogFilePath(tab)
+        if (!file) {
+            this.notifications.notice(this.translate.instant(_('This session is not being recorded')))
+            return
+        }
+        this.platform.setClipboard({ text: file })
+        this.notifications.notice(this.translate.instant(_('Log path copied: {file}'), { file }))
     }
 
     /** Shows the tab's session log in a viewer tab, following what is appended to it */
@@ -639,7 +696,7 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, errorReported: false }
+            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, loggingPaused: false, errorReported: false }
             this.states.set(tab, state)
         }
         return state
@@ -747,6 +804,10 @@ export class SessionToolsService {
             return
         }
         state.errorReported = false
+        // a pause asked for before the session reconnected still applies
+        if (state.loggingPaused) {
+            logger.pause()
+        }
         this.logger.info(`Logging ${tab.profile.name} to ${logger.filePath}`)
         this.loggingChanged.next(tab)
     }
@@ -767,6 +828,13 @@ export class SessionToolsService {
                 const tab = this.getFocusedTerminalTab()
                 if (tab) {
                     this.toggleLogging(tab)
+                }
+                break
+            }
+            case 'session-tools.toggle-log-pause': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    this.toggleLoggingPaused(tab)
                 }
                 break
             }

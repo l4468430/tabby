@@ -3535,6 +3535,35 @@ msgstr "鼠标停在会话标签上时显示"
 msgid "The file has no settings"
 msgstr "文件里没有设置"
 
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Log settings…"
+msgstr "日志设置…"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Pause or resume the session log"
+msgstr "暂停或继续记录会话日志"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Pause recording"
+msgstr "暂停记录"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Session log paused"
+msgstr "会话日志已暂停"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Session log resumed"
+msgstr "会话日志已继续"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Start recording"
+msgstr "开始记录"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Stop recording"
+msgstr "停止记录"
+
+
 #: tabby-terminal/src/components/findDialog.component.pug
 msgid "Find"
 msgstr "查找"
@@ -3586,3 +3615,11 @@ msgstr "没有更多匹配"
 #: tabby-terminal/src/components/findDialog.component.ts
 msgid "Invalid regular expression"
 msgstr "正则表达式无效"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Copy the path of the current log"
+msgstr "复制当前日志的完整路径"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Log path copied: {file}"
+msgstr "已复制日志路径：{file}"

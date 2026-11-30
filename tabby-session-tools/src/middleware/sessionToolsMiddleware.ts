@@ -22,6 +22,11 @@ export class SessionToolsMiddleware extends SessionMiddleware {
         return this.logger?.filePath ?? null
     }
 
+    /** Whether the log is being left out, after pauseLogging() and until resumeLogging() */
+    get loggingPaused (): boolean {
+        return this.logger?.paused ?? false
+    }
+
     /** Whether output is currently processed line by line */
     get processing (): boolean {
         return this.processor !== null
@@ -52,6 +57,16 @@ export class SessionToolsMiddleware extends SessionMiddleware {
         const logger = this.logger
         this.logger = null
         logger?.close()
+    }
+
+    /** Leaves output and input out of the log until resumeLogging() */
+    pauseLogging (): void {
+        this.logger?.pause()
+    }
+
+    /** Ends a pause started with pauseLogging() */
+    resumeLogging (): void {
+        this.logger?.resume()
     }
 
     /** Starts processing output per line, or stops it when given null */

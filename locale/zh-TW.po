@@ -3527,6 +3527,35 @@ msgstr "滑鼠停在連線階段分頁上時顯示"
 msgid "The file has no settings"
 msgstr "檔案裡沒有設定"
 
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Log settings…"
+msgstr "記錄設定…"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Pause or resume the session log"
+msgstr "暫停或繼續記錄連線階段"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Pause recording"
+msgstr "暫停記錄"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Session log paused"
+msgstr "連線階段記錄已暫停"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Session log resumed"
+msgstr "連線階段記錄已繼續"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Start recording"
+msgstr "開始記錄"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Stop recording"
+msgstr "停止記錄"
+
+
 #: tabby-terminal/src/components/findDialog.component.pug
 msgid "Find"
 msgstr "尋找"
@@ -3578,3 +3607,11 @@ msgstr "沒有更多符合項目"
 #: tabby-terminal/src/components/findDialog.component.ts
 msgid "Invalid regular expression"
 msgstr "規則運算式無效"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Copy the path of the current log"
+msgstr "複製目前記錄檔的完整路徑"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Log path copied: {file}"
+msgstr "已複製記錄檔路徑：{file}"

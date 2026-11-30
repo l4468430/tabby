@@ -150,6 +150,8 @@ export class OutputLogger {
     private currentDay = ''
     /** The file was just rotated and no line has been written to the new one yet */
     private justRolled = false
+    /** Output and input are left out of the log until resume() */
+    private isPaused = false
 
     constructor (public readonly options: OutputLoggerOptions) {
         this.eol = options.eol ?? os.EOL
@@ -186,6 +188,11 @@ export class OutputLogger {
         return this.failure
     }
 
+    /** Whether output and input are being left out, after pause() and until resume() */
+    get paused (): boolean {
+        return this.isPaused
+    }
+
     /** Creates the log file (and its directories) and starts writing */
     open (): void {
         if (this.fd !== null) {
@@ -210,12 +217,40 @@ export class OutputLogger {
         }
     }
 
+    /**
+     * Leaves output and input out of the log until resume(), each marked in the file. The line
+     * being written is finished first, so that its rest, which comes after the pause, is not
+     * attached to it.
+     */
+    pause (): void {
+        if (this.isPaused || this.fd === null) {
+            return
+        }
+        this.isPaused = true
+        this.outputLines.flush()
+        this.inputLines.flush()
+        this.writeLine('----- Recording paused -----')
+    }
+
+    /** Ends a pause started with pause() */
+    resume (): void {
+        if (!this.isPaused) {
+            return
+        }
+        this.isPaused = false
+        this.writeLine('----- Recording resumed -----')
+    }
+
     /** Terminal output */
     writeOutput (data: Buffer): void {
         if (this.fd === null) {
             return
         }
-        this.outputLines.push(this.outputStripper.push(data))
+        const text = this.outputStripper.push(data)
+        // the stripper is fed during a pause too, so that an escape sequence split by the pause is still removed whole
+        if (!this.isPaused) {
+            this.outputLines.push(text)
+        }
     }
 
     /** What the user typed into the terminal */
@@ -223,11 +258,15 @@ export class OutputLogger {
         if (this.fd === null) {
             return
         }
-        this.inputLines.push(this.inputStripper.push(data))
+        const text = this.inputStripper.push(data)
+        if (!this.isPaused) {
+            this.inputLines.push(text)
+        }
     }
 
     /** Writes out unfinished lines and closes the file */
     close (): void {
+        this.isPaused = false
         if (this.fd === null) {
             return
         }

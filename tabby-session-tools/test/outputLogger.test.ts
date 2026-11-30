@@ -215,3 +215,80 @@ test('a session that prints nothing leaves a file with just its start and end', 
     logger.close()
     assert.equal(read(file), '----- Session started (serial: console) -----\n----- Session ended -----\n')
 })
+
+test('a pause leaves output and input out of the log, finishing the line being written first', (t) => {
+    const file = path.join(tempDir(t), 'paused.log')
+    const logger = new OutputLogger({ filePath: file, onExistingFile: 'append', eol: '\n' })
+    logger.open()
+    logger.writeOutput(Buffer.from('bef'))
+    assert.equal(logger.paused, false)
+    logger.pause()
+    assert.equal(logger.paused, true)
+    logger.writeOutput(Buffer.from('ore\r\nnot recorded\n'))
+    logger.writeInput(Buffer.from('password\r'))
+    logger.resume()
+    assert.equal(logger.paused, false)
+    logger.writeOutput(Buffer.from('after\n'))
+    logger.close()
+    assert.equal(
+        read(file),
+        '----- Session started -----\n' +
+        'bef\n' +
+        '----- Recording paused -----\n' +
+        '----- Recording resumed -----\n' +
+        'after\n' +
+        '----- Session ended -----\n',
+    )
+})
+
+test('an escape sequence that begins before a pause and ends after it is still removed whole', (t) => {
+    const file = path.join(tempDir(t), 'split.log')
+    const logger = new OutputLogger({ filePath: file, onExistingFile: 'append', eol: '\n' })
+    logger.open()
+    logger.writeOutput(Buffer.from('\x1b['))
+    logger.pause()
+    logger.writeOutput(Buffer.from('31mhidden\x1b[0m\n'))
+    logger.resume()
+    logger.writeOutput(Buffer.from('\x1b[32mgreen\x1b[0m\n'))
+    logger.close()
+    assert.equal(
+        read(file),
+        '----- Session started -----\n' +
+        '----- Recording paused -----\n' +
+        '----- Recording resumed -----\n' +
+        'green\n' +
+        '----- Session ended -----\n',
+    )
+})
+
+test('pausing or resuming again changes nothing', (t) => {
+    const file = path.join(tempDir(t), 'twice.log')
+    const logger = new OutputLogger({ filePath: file, onExistingFile: 'append', eol: '\n' })
+    logger.open()
+    logger.resume()
+    logger.pause()
+    logger.pause()
+    logger.resume()
+    logger.resume()
+    logger.close()
+    assert.equal(read(file), '----- Session started -----\n----- Recording paused -----\n----- Recording resumed -----\n----- Session ended -----\n')
+})
+
+test('closing while paused writes nothing of what came after the pause', (t) => {
+    const file = path.join(tempDir(t), 'closed.log')
+    const logger = new OutputLogger({ filePath: file, onExistingFile: 'append', eol: '\n' })
+    logger.open()
+    logger.pause()
+    logger.writeOutput(Buffer.from('late\n'))
+    logger.close()
+    assert.equal(read(file), '----- Session started -----\n----- Recording paused -----\n----- Session ended -----\n')
+    assert.equal(logger.paused, false)
+})
+
+test('a logger that is not open cannot be paused', () => {
+    const logger = new OutputLogger({ filePath: 'never-opened.log', onExistingFile: 'append', eol: '\n' })
+    logger.pause()
+    logger.resume()
+    assert.equal(logger.paused, false)
+    assert.equal(logger.active, false)
+})

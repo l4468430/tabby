@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
-import { BaseTabComponent, MenuItemOptions, TabContextMenuItemProvider, TranslateService } from 'tabby-core'
+import { AppService, BaseTabComponent, MenuItemOptions, TabContextMenuItemProvider, TranslateService } from 'tabby-core'
+import { SettingsTabComponent } from 'tabby-settings'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { ENCODINGS } from './middleware/encodingMiddleware'
@@ -16,16 +17,17 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
     constructor (
         private tools: SessionToolsService,
         private translate: TranslateService,
+        private app: AppService,
     ) {
         super()
     }
 
     async getItems (tab: BaseTabComponent, tabHeader?: boolean): Promise<MenuItemOptions[]> {
-        if (tabHeader) {
-            return []
-        }
         if (!(tab instanceof BaseTerminalTabComponent)) {
             return []
+        }
+        if (tabHeader) {
+            return [this.logMenu(tab)]
         }
         const items: MenuItemOptions[] = [
             {
@@ -33,6 +35,13 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 label: this.translate.instant(_('Record session log')),
                 checked: this.tools.isLogging(tab),
                 click: () => this.tools.toggleLogging(tab),
+            },
+            {
+                type: 'checkbox',
+                label: this.translate.instant(_('Pause recording')),
+                enabled: this.tools.isLogging(tab),
+                checked: this.tools.isLoggingPaused(tab),
+                click: () => this.tools.toggleLoggingPaused(tab),
             },
             {
                 label: this.translate.instant(_('Open log folder')),
@@ -45,6 +54,11 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
             {
                 label: this.translate.instant(_('Open the current log')),
                 click: () => this.tools.openCurrentLog(tab),
+            },
+            {
+                label: this.translate.instant(_('Copy the path of the current log')),
+                enabled: !!this.tools.getLogFilePath(tab),
+                click: () => this.tools.copyLogFilePath(tab),
             },
             {
                 type: 'checkbox',
@@ -82,6 +96,40 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
             })
         }
         return items
+    }
+
+    /** The log menu of the tab's header, laid out like the one Xshell has in its File menu */
+    private logMenu (tab: BaseTerminalTabComponent<any>): MenuItemOptions {
+        const t = (text: string) => this.translate.instant(text)
+        const logging = this.tools.isLogging(tab)
+        const file = this.tools.getLogFilePath(tab)
+        const separator: MenuItemOptions = { type: 'separator' }
+        return {
+            label: t(_('Log')),
+            sublabel: file ?? undefined,
+            submenu: [
+                { label: t(_('Log settings…')), click: () => this.openSettings() },
+                separator,
+                { label: t(_('Start recording')), enabled: !logging, click: () => this.tools.startLogging(tab) },
+                { label: t(_('Stop recording')), enabled: logging, click: () => this.tools.stopLogging(tab) },
+                {
+                    type: 'checkbox',
+                    label: t(_('Pause recording')),
+                    enabled: logging,
+                    checked: this.tools.isLoggingPaused(tab),
+                    click: () => this.tools.toggleLoggingPaused(tab),
+                },
+                separator,
+                { label: t(_('Open log folder')), click: () => this.tools.openLogFolder(tab) },
+                { label: t(_('Open the current log')), enabled: !!file, click: () => this.tools.openCurrentLog(tab) },
+                { label: t(_('View the current log')), enabled: !!file, click: () => this.tools.viewLog(tab) },
+                { label: t(_('Copy the path of the current log')), enabled: !!file, click: () => this.tools.copyLogFilePath(tab) },
+            ],
+        }
+    }
+
+    private openSettings (): void {
+        this.app.openNewTabRaw({ type: SettingsTabComponent, inputs: { activeTab: 'session-tools' } })
     }
 
     /** Commands without a group first, then one submenu per group */
