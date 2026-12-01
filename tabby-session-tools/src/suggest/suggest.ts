@@ -72,9 +72,13 @@ export function rowIsBlank (line: ScreenLine | undefined): boolean {
     return !line || !lineCells(line).some(cell => cell.trim())
 }
 
+/** More than this many cells of a line are not read */
+const MAX_LINE_CELLS = 4096
+
 /**
  * The line the cursor is on as the terminal shows it: a line too long for the terminal is shown
- * on several rows, which are joined here. Null when the cursor is off the buffer.
+ * on several rows, which are joined here. Null when the cursor is off the buffer, or when the
+ * line goes on for more rows than are looked into.
  */
 export function logicalLine (screen: Screen): ShownLine | null {
     let row = screen.cursorRow
@@ -82,12 +86,21 @@ export function logicalLine (screen: Screen): ShownLine | null {
     if (!first) {
         return null
     }
+    // A prompt and a command take a few rows at the most. A line that goes on for longer, as a log
+    // without line ends does, is not looked into any further: it is read cell by cell, on every
+    // change of the terminal.
+    const maxRows = Math.max(1, Math.ceil(MAX_LINE_CELLS / screen.cols))
+    let rows = 1
     while (first.isWrapped && row > 0) {
+        if (rows >= maxRows) {
+            return null
+        }
         const above = screen.getLine(row - 1)
         if (!above) {
             break
         }
         row--
+        rows++
         first = above
     }
     const cells: string[] = []

@@ -31,6 +31,9 @@ export interface SuggesterHost {
  * where the shell leaves it, right after the prompt; what is typed is what follows the prompt on
  * the line, up to the cursor. A prompt is learned again whenever the output comes to rest and
  * nothing was typed since, as a command that prints in bursts comes to its prompt at last.
+ *
+ * The screen is read only while something is typed or shown, so that output streaming by does
+ * not cost anything.
  */
 export class CommandSuggester {
     /** The cells of the prompt, as learned when the output last came to rest */
@@ -41,11 +44,16 @@ export class CommandSuggester {
     private shown: string | null = null
     /** The input Backspace took a suggestion away from, not to be suggested again until it changes some other way */
     private dismissed: string | null = null
+    /** Set when disposed: a look at the screen queued before is not carried out after */
+    private disposed = false
 
     constructor (private host: SuggesterHost) { }
 
     /** What was sent to the session, as it was sent */
     typed (data: string): void {
+        if (this.disposed) {
+            return
+        }
         if (data.includes('\r') || data.includes('\x03')) {
             // Enter, or Ctrl-C: another prompt is coming
             this.learning = true
@@ -63,20 +71,33 @@ export class CommandSuggester {
 
     /** Looks at the screen anew: the output changed, the cursor moved, or the terminal did */
     refresh (): void {
+        if (this.disposed) {
+            return
+        }
+        const tracker = this.host.tracker()
+        // nothing typed since Enter, as far as the keystrokes tell
+        const idle = tracker.pending === '' && !tracker.dirty
+        if (this.learning || idle) {
+            this.host.rest(() => this.learn())
+        }
+        if (idle && !this.learning && this.shown === null) {
+            // Nothing is typed and nothing shown; the output may go on streaming, there is nothing
+            // to read until it comes to rest.
+            return
+        }
         const screen = this.host.screen()
         if (!screen) {
             this.clear()
             return
-        }
-        const tracker = this.host.tracker()
-        if (this.learning || (tracker.pending === '' && !tracker.dirty)) {
-            this.host.rest(() => this.learn())
         }
         this.update(screen)
     }
 
     /** Learns the prompt where the cursor came to rest, and looks at the screen anew */
     private learn (): void {
+        if (this.disposed) {
+            return
+        }
         const screen = this.host.screen()
         const line = screen && logicalLine(screen)
         if (line) {
@@ -121,6 +142,8 @@ export class CommandSuggester {
     }
 
     dispose (): void {
-        this.clear()
+        this.disposed = true
+        this.shown = null
+        this.host.show(null, () => undefined)
     }
 }

@@ -111,6 +111,8 @@ test('a suggestion is cut to the columns left on the row, an ellipsis for what w
 function harness (history = HISTORY, minLength = 1) {
     const state = {
         screen: null as Screen | null,
+        /** How many times the screen was read */
+        screenReads: 0,
         shown: null as string | null,
         accept: null as (() => void) | null,
         sent: [] as string[],
@@ -118,7 +120,10 @@ function harness (history = HISTORY, minLength = 1) {
         rest: null as (() => void) | null,
     }
     const host: SuggesterHost = {
-        screen: () => state.screen,
+        screen: () => {
+            state.screenReads++
+            return state.screen
+        },
         show: (text, accept) => {
             state.shown = text
             state.accept = accept
@@ -274,4 +279,42 @@ test('a suggestion shown goes when the terminal has none to show, or the suggest
     assert.equal(h.state.shown, 'atus')
     h.suggester.dispose()
     assert.equal(h.state.shown, null)
+})
+
+test('a line that goes on for more rows than are looked into, as a log without line ends does, is left alone', () => {
+    const wrapped = (count: number) => Array.from({ length: count }, (_, i) => row(i === 0 ? 'start of a very long line' : 'goes on and on', i > 0))
+    assert.equal(logicalLine(show(wrapped(60), 5, 59)), null)
+    const line = logicalLine(show(wrapped(10), 5, 9))
+    assert.ok(line)
+    assert.equal(line.cells.length, 10 * COLS)
+    assert.equal(line.cursor, 9 * COLS + 5)
+})
+
+test('while output streams and nothing is typed, the screen is not read; the prompt is looked for when the output rests', () => {
+    const h = harness()
+    atPrompt(h)
+    h.state.screenReads = 0
+    for (let i = 0; i < 100; i++) {
+        h.state.screen = show([row(`line of output ${i}`)], 17)
+        h.suggester.refresh()
+    }
+    assert.equal(h.state.screenReads, 0, 'nothing is typed and nothing shown')
+    assert.ok(h.state.rest, 'the prompt is looked for once the output comes to rest')
+    h.rests()
+    assert.ok(h.state.screenReads > 0)
+})
+
+test('after the suggester is disposed, a look at the screen queued before is not carried out', () => {
+    const h = harness()
+    atPrompt(h)
+    h.state.tracker.pending = 'git st'
+    h.state.screen = show([row(`${PROMPT}git st`)], PROMPT.length + 6)
+    h.suggester.refresh()
+    assert.equal(h.state.shown, 'atus')
+    h.suggester.dispose()
+    assert.equal(h.state.shown, null)
+    h.state.screenReads = 0
+    h.suggester.typed('x')
+    h.suggester.refresh()
+    assert.equal(h.state.screenReads, 0)
 })

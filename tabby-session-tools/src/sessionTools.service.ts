@@ -102,6 +102,8 @@ interface TabState {
     suggester: CommandSuggester | null
     suggesterSubscriptions: Subscription[]
     suggestRestTimer: ReturnType<typeof setTimeout> | null
+    /** When the terminal last changed, as far as the suggester was told; the output has come to rest a little after it */
+    suggestLastChange: number
     /** Whether a look at the screen is queued for the end of what is going on */
     suggestRefreshQueued: boolean
 }
@@ -707,7 +709,7 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, loggingPaused: false, errorReported: false, suggester: null, suggesterSubscriptions: [], suggestRestTimer: null, suggestRefreshQueued: false }
+            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, loggingPaused: false, errorReported: false, suggester: null, suggesterSubscriptions: [], suggestRestTimer: null, suggestLastChange: 0, suggestRefreshQueued: false }
             this.states.set(tab, state)
         }
         return state
@@ -803,8 +805,20 @@ export class SessionToolsService {
             minLength: () => Math.max(1, this.tools.suggest.minLength),
             tracker: () => ({ pending: state.recorder.current, dirty: state.recorder.dirty }),
             rest: callback => {
-                clearTimeout(state.suggestRestTimer ?? undefined)
-                state.suggestRestTimer = setTimeout(callback, SUGGEST_REST_MS)
+                if (state.suggestRestTimer) {
+                    // one is on its way already, and looks when it fires whether the output has come to rest
+                    return
+                }
+                const whenRested = () => {
+                    state.suggestRestTimer = null
+                    const since = Date.now() - state.suggestLastChange
+                    if (since < SUGGEST_REST_MS) {
+                        state.suggestRestTimer = setTimeout(whenRested, SUGGEST_REST_MS - since)
+                        return
+                    }
+                    callback()
+                }
+                state.suggestRestTimer = setTimeout(whenRested, SUGGEST_REST_MS)
             },
         }
         const suggester = new CommandSuggester(host)
@@ -812,6 +826,7 @@ export class SessionToolsService {
         // Everything that may have moved the cursor or changed the line has the screen looked at
         // anew, once all it changed has changed: at the end of what is going on.
         const refresh = () => {
+            state.suggestLastChange = Date.now()
             if (state.suggestRefreshQueued) {
                 return
             }
