@@ -2857,10 +2857,6 @@ msgstr "連線階段工具"
 msgid "Sessions of these types are recorded as soon as they connect. Any other session can be recorded from its right-click menu."
 msgstr "這些類型的連線階段在連線後自動開始記錄，其他連線階段可以透過右鍵選單開始記錄。"
 
-#: tabby-session-tools/src/commands.ts
-msgid "Set up quick commands…"
-msgstr "設定快速命令…"
-
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Share one history between all sessions, or keep a separate one for each profile"
 msgstr "所有連線階段共用一份歷史，或每個設定檔分別儲存"

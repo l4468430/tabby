@@ -2865,10 +2865,6 @@ msgstr "会话工具"
 msgid "Sessions of these types are recorded as soon as they connect. Any other session can be recorded from its right-click menu."
 msgstr "这些类型的会话在连接后自动开始记录，其他会话可以通过右键菜单开始记录。"
 
-#: tabby-session-tools/src/commands.ts
-msgid "Set up quick commands…"
-msgstr "设置快捷命令…"
-
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Share one history between all sessions, or keep a separate one for each profile"
 msgstr "所有会话共用一份历史，或每个配置文件单独保存"

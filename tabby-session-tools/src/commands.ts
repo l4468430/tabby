@@ -56,15 +56,21 @@ export class QuickCommandsToolbarButton extends ToolbarButtonProvider {
             icon: require('./icons/bolt.svg'),
             title: this.translate.instant(_('Quick commands')),
             weight: 9,
-            submenu: async () => {
-                const commands = this.tools.quickCommands()
-                if (commands.length) {
-                    return commands.map(command => ({ title: this.tools.quickCommandLabel(command), click: () => this.tools.sendQuickCommand(command).catch(() => null) }))
-                }
-                // the toolbar is only built at startup, so the button cannot appear with the first command
-                return [{ title: this.translate.instant(_('Set up quick commands…')), click: () => this.openSettings() }]
-            },
+            // The toolbar takes a click and nothing else: the list of commands opens as with the
+            // hotkey, rebuilt each time, so that it has the commands as they are set up now.
+            click: () => this.showQuickCommands(),
         }]
+    }
+
+    /** Shows the quick commands of the terminal being worked in, to pick one from; the settings, when none are set up */
+    private async showQuickCommands (): Promise<void> {
+        const pane = terminalPaneIn(this.app.activeTab ?? undefined)
+        const commands = pane ? this.tools.quickCommandsFor(pane) : this.tools.quickCommands()
+        if (commands.length) {
+            await this.tools.showQuickCommands()
+        } else {
+            this.openSettings()
+        }
     }
 
     private openSettings (): void {
