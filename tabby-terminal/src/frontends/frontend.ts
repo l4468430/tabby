@@ -9,9 +9,12 @@ export interface SearchOptions {
     incremental?: true
 }
 
+/** Where a search stands, as the frontend reports it to the find dialog */
 export interface SearchState {
     resultIndex?: number
     resultCount: number
+    /** Whether more matches were found than are kept */
+    capped?: boolean
 }
 
 /** A completion shown in gray after the cursor, the way Fish and Warp show what was typed before */

@@ -62,8 +62,9 @@ test('the dialog starts with the first selected line, else with the last search,
     assert.equal(initialQuery('', []), '')
 })
 
-test('the counter shows where the search stands; of more matches than were counted, only that there are more', () => {
+test('the counter shows where the search stands, with a plus when more matches were found than are kept', () => {
     assert.equal(resultCounter({ resultIndex: 2, resultCount: 12 }), '3 / 12')
-    assert.equal(resultCounter({ resultIndex: -1, resultCount: 1000 }), '1000+')
-    assert.equal(resultCounter({ resultIndex: 4, resultCount: 1000 }), '5 / 1000')
+    assert.equal(resultCounter({ resultIndex: 5, resultCount: 20000, capped: true }), '6 / 20000+')
+    assert.equal(resultCounter({ resultCount: 0 }), '0')
+    assert.equal(pastLastResult('down', { resultIndex: 19999, resultCount: 20000, capped: true }), false, 'the last kept match is not known to be the last')
 })

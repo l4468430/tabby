@@ -7,10 +7,9 @@ import {
     WIN_BUILD_BUNDLED_CONPTY_SUPPORTED, WIN_BUILD_CONPTY_REFLOW_SUPPORTED,
 } from 'tabby-core'
 import { Frontend, InlineSuggestion, SearchOptions, SearchState } from './frontend'
-import { Terminal, IBufferLine, IDecoration, IMarker, ITheme } from '@xterm/xterm'
+import { Terminal, IDecoration, IMarker, ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { LigaturesAddon } from '@xterm/addon-ligatures'
-import { ISearchOptions, SearchAddon } from '@xterm/addon-search'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { SerializeAddon } from '@xterm/addon-serialize'
@@ -18,6 +17,7 @@ import { ImageAddon } from '@xterm/addon-image'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
+import { nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchMatch } from '../search'
 import { disposeWebglAddon } from './webglAddon'
 import './xterm.css'
 
@@ -25,74 +25,8 @@ import './xterm.css'
 const SEARCH_MATCH = { background: '#ffdd57', foreground: '#000000', overviewRuler: '#ffdd57' }
 const SEARCH_ACTIVE_MATCH = { background: '#2f7cf6', foreground: '#ffffff', overviewRuler: '#2f7cf6' }
 
-/**
- * The search addon keeps track of at most this many matches, counting from the top of the buffer,
- * and goes from match to match by looking the text up itself, not by its list. So with more
- * matches than these, where the current one stands among all of them is not known.
- */
-const SEARCH_RESULT_CAP = 1000
-
-/** Characters next to which a whole word ends, as the search addon sees it */
-const NON_WORD_CHARACTERS = ' ~!@#$%^&*()+`-=[]{}|\\;:"\',./<>?'
-
-/** A match on a row of the terminal: the column it starts at and how many columns it covers */
-interface RowMatch { x: number, width: number }
-
-/** What the search looks for, as the search addon looks for it; null when the pattern does not compile, which the addon reports */
-function searchPattern (term: string, options?: SearchOptions): RegExp | null {
-    try {
-        const literal = options?.regex ? term : term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        return new RegExp(literal, `g${options?.caseSensitive ? '' : 'i'}`)
-    } catch {
-        return null
-    }
-}
-
-/** Whether `term` at `index` of `text` has no word character next to it, as the search addon sees it */
-function wholeWord (index: number, text: string, term: string): boolean {
-    return (index === 0 || NON_WORD_CHARACTERS.includes(text.charAt(index - 1))) &&
-        (index + term.length === text.length || NON_WORD_CHARACTERS.includes(text.charAt(index + term.length)))
-}
-
-/** For each character of the text of a row, the column of the cell it comes from */
-function textColumns (line: IBufferLine, length: number): number[] {
-    const columns: number[] = []
-    for (let col = 0; col < line.length && columns.length < length; col++) {
-        // an empty cell is a blank in the text, and the empty half of a wide character nothing
-        const cell = line.getCell(col)
-        if (!cell) {
-            break
-        }
-        const chars = cell.getWidth() === 0 ? '' : (cell.getChars() || ' ')
-        for (let i = chars.length; i > 0; i--) {
-            columns.push(col)
-        }
-    }
-    return columns
-}
-
-/**
- * Where `pattern` is found on one row of the terminal, in columns. Only the row itself is looked
- * at, so that the rows in view can be painted however long the buffer is; a match that carries
- * over into the next row, of a line that wraps, is left to the search addon.
- */
-function rowMatches (line: IBufferLine, pattern: RegExp, wholeWordOnly: boolean): RowMatch[] {
-    const raw = line.translateToString()
-    const text = raw.trimEnd()
-    // a wide character makes the text shorter than the row, after which the place of a character in the text is not its column
-    const columns = raw.length === line.length ? null : textColumns(line, raw.length)
-    const matches: RowMatch[] = []
-    for (const match of text.matchAll(pattern)) {
-        const index = match.index ?? 0
-        if (!match[0].length || (wholeWordOnly && !wholeWord(index, text, match[0]))) {
-            continue
-        }
-        const first = columns?.[index] ?? index
-        const last = columns?.[index + match[0].length - 1] ?? (index + match[0].length - 1)
-        matches.push({ x: first, width: last + (line.getCell(last)?.getWidth() ?? 1) - first })
-    }
-    return matches
-}
+/** At most this many rows of the buffer have their matches marked in the overview ruler, from the top */
+const RULER_ROWS = 1000
 
 const COLOR_NAMES = [
     'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
@@ -175,10 +109,23 @@ export class XTermFrontend extends Frontend {
     private configuredTheme: ITheme = {}
     private copyOnSelect = false
     private preventNextOnSelectionChangeEvent = false
-    private search = new SearchAddon()
-    private searchState: SearchState = { resultCount: 0 }
-    private lastSearchTerm?: string
-    private lastSearchOptions?: SearchOptions
+    /** The matches of the last search, from the top of the buffer, and which of them is the current one */
+    private searchMatches: SearchMatch[] = []
+    private searchIndex = -1
+    /** Whether more matches were found than are kept */
+    private searchCapped = false
+    /** What the matches were made for: the text and the options, and the state of the terminal at the time */
+    private searchKey = ''
+    private searchedVersion = -1
+    /** Counts what was written to the terminal: a list of matches is worth what it was made for */
+    private contentVersion = 0
+    /** The text of the last search, to know whether a search goes on with it */
+    private lastSearchedTerm?: string
+    private activeMarker: IMarker | null = null
+    private activeDecoration: IDecoration | null = null
+    /** Marks in the overview ruler, one for each row with a match, from the top of the buffer */
+    private rulerMarkers: IMarker[] = []
+    private rulerDecorations: IDecoration[] = []
     /** The last search, whose matches are painted over the rows of the terminal that are in view */
     private viewportSearch: { term: string, options?: SearchOptions } | null = null
     private viewportMarkers: IMarker[] = []
@@ -528,11 +475,9 @@ export class XTermFrontend extends Frontend {
         this.ready.next()
         this.ready.complete()
 
-        this.xterm.loadAddon(this.search)
-
-        // The search addon paints the current match with a background only, leaving the text its
-        // own color, which is hard to read on a bright background: its decoration is given a text
-        // color to go with the background, a layer above the other matches, and a class to tell it by.
+        // The current match of a search is painted with a background only, leaving the text its own
+        // color, which is hard to read on a bright background: its decoration is given a text color
+        // to go with the background, a layer above the other matches, and a class to tell it by.
         const registerDecoration = this.xterm.registerDecoration.bind(this.xterm)
         this.xterm.registerDecoration = options => {
             const active = options.backgroundColor === SEARCH_ACTIVE_MATCH.background
@@ -547,18 +492,13 @@ export class XTermFrontend extends Frontend {
             return decoration
         }
 
-        // After every search of the addon's, its own updates while the session prints included,
-        // the terminal's list of decorations is set right: the addon leaves some behind there.
-        this.search.onDidChangeResults(state => {
-            this.searchState = state
-            this.settleDecorations()
-        })
-
         // The matches in view are painted here, and painted anew when other rows come into view or
-        // more text is printed: the addon keeps track of a thousand matches at most, counting from
-        // the top of the buffer, and so leaves the latest output of a busy session unmarked.
+        // more text is printed, whatever the buffer holds.
         this.xterm.onScroll(() => this.scheduleViewportRepaint())
-        this.xterm.onWriteParsed(() => this.scheduleViewportRepaint())
+        this.xterm.onWriteParsed(() => {
+            this.contentVersion++
+            this.scheduleViewportRepaint()
+        })
         this.xterm.onResize(() => this.scheduleViewportRepaint())
 
         window.addEventListener('resize', this.resizeHandler)
@@ -917,36 +857,6 @@ export class XTermFrontend extends Frontend {
         this.resizeHandler()
     }
 
-    private getSearchOptions (searchOptions?: SearchOptions): ISearchOptions {
-        return {
-            ...searchOptions,
-            // The matches in view are painted here rather than by the addon: what it paints covers
-            // a thousand matches at most, and only what was there when the search began.
-            decorations: {
-                matchOverviewRuler: SEARCH_MATCH.overviewRuler,
-                activeMatchColorOverviewRuler: SEARCH_ACTIVE_MATCH.overviewRuler,
-                activeMatchBackground: SEARCH_ACTIVE_MATCH.background,
-            },
-        }
-    }
-
-    /**
-     * The search addon brings its highlights up to date only when the term changes. That the options
-     * changed it fails to see, having noted the new ones before comparing them with the old, so the
-     * highlights are dropped here to have them made anew.
-     */
-    private searchChanged (term: string, searchOptions?: SearchOptions): void {
-        const options = searchOptions ?? {}
-        const last = this.lastSearchOptions ?? {}
-        const sameTerm = this.lastSearchTerm === term
-        const otherOptions = (['regex', 'wholeWord', 'caseSensitive'] as (keyof SearchOptions)[]).some(option => options[option] !== last[option])
-        this.lastSearchTerm = term
-        this.lastSearchOptions = searchOptions
-        if (sameTerm && otherOptions) {
-            this.search.clearDecorations()
-        }
-    }
-
     findNext (term: string, searchOptions?: SearchOptions): SearchState {
         return this.find('next', term, searchOptions)
     }
@@ -955,7 +865,16 @@ export class XTermFrontend extends Frontend {
         return this.find('previous', term, searchOptions)
     }
 
+    /**
+     * Goes from match to match over the buffer. The matches are read row by row, once for a
+     * search, and kept while the text and the options are the same and nothing was written since.
+     * A pattern that does not compile throws, which the find dialog reports.
+     */
     private find (way: 'next' | 'previous', term: string, searchOptions?: SearchOptions): SearchState {
+        const pattern = searchPattern(term, searchOptions)
+        if (!pattern) {
+            throw new Error('Invalid regular expression')
+        }
         if (this.copyOnSelect) {
             this.preventNextOnSelectionChangeEvent = true
         }
@@ -963,29 +882,116 @@ export class XTermFrontend extends Frontend {
         const selection = this.xterm.getSelectionPosition()
         if (selection && selection.end.y >= buffer.length) {
             // A selection on rows that are gone, after the buffer was cleared: the search would go
-            // on from there and land on what is not there, the rows being counted round.
+            // on from there and land on what is not there.
             this.xterm.clearSelection()
         }
-        this.searchChanged(term, searchOptions)
-        const options = this.getSearchOptions(searchOptions)
-        const find = () => way === 'next' ? this.search.findNext(term, options) : this.search.findPrevious(term, options)
-        let found = find()
-        if (found && (this.searchState.resultIndex ?? -1) < 0 && this.searchState.resultCount < SEARCH_RESULT_CAP) {
-            // The match is among those printed since the addon counted them, so its place is not
-            // known yet: counted again, the search lands on the same match with its place known.
-            this.search.clearDecorations()
-            found = find()
-        }
-        this.paintMatches(term, searchOptions)
-        if (!found) {
+        // a search that goes on with the same text starts after the match it stands on, a new one at it
+        const sameText = this.lastSearchedTerm === term
+        this.lastSearchedTerm = term
+        this.readMatches(pattern, term, searchOptions)
+        if (!this.searchMatches.length) {
+            this.searchIndex = -1
+            this.xterm.clearSelection()
+            this.clearActiveMatch()
+            this.paintMatches(term, searchOptions)
             return { resultCount: 0 }
         }
-        // Of more matches than were counted, where the current one stands among all of them is not known
-        return this.searchState.resultCount >= SEARCH_RESULT_CAP ? { ...this.searchState, resultIndex: -1 } : this.searchState
+        const selected = this.xterm.getSelectionPosition() ?? null
+        this.searchIndex = way === 'next'
+            ? nextMatchIndex(this.searchMatches, selected, sameText)
+            : previousMatchIndex(this.searchMatches, selected, sameText)
+        this.selectMatch(this.searchMatches[this.searchIndex])
+        this.paintMatches(term, searchOptions)
+        return { resultIndex: this.searchIndex, resultCount: this.searchMatches.length, capped: this.searchCapped }
+    }
+
+    /** Makes the matches of the search over the buffer, unless those made before still hold */
+    private readMatches (pattern: RegExp, term: string, searchOptions?: SearchOptions): void {
+        const key = JSON.stringify([term, searchOptions?.regex, searchOptions?.caseSensitive, searchOptions?.wholeWord])
+        if (this.searchKey === key && this.searchedVersion === this.contentVersion) {
+            return
+        }
+        const scan = scanRows(this.xterm.buffer.active, pattern, !!searchOptions?.wholeWord)
+        this.searchMatches = scan.matches
+        this.searchCapped = !scan.complete
+        this.searchKey = key
+        this.searchedVersion = this.contentVersion
+        this.paintRuler()
+    }
+
+    /** Selects a match, marks it as the current one, and scrolls it into view if it is not */
+    private selectMatch (match: SearchMatch): void {
+        this.clearActiveMatch()
+        const buffer = this.xterm.buffer.active
+        this.xterm.select(match.col, match.row, match.width)
+        const marker = this.xterm.registerMarker(match.row - (buffer.baseY + buffer.cursorY))
+        const decoration = this.xterm.registerDecoration({
+            marker,
+            x: match.col,
+            width: match.width,
+            backgroundColor: SEARCH_ACTIVE_MATCH.background,
+            overviewRulerOptions: { color: SEARCH_ACTIVE_MATCH.overviewRuler, position: 'center' },
+        })
+        if (decoration) {
+            this.activeMarker = marker
+            this.activeDecoration = decoration
+        }
+        if (match.row < buffer.viewportY || match.row >= buffer.viewportY + this.xterm.rows) {
+            this.xterm.scrollLines(match.row - buffer.viewportY - Math.floor(this.xterm.rows / 2))
+        }
+    }
+
+    private clearActiveMatch (): void {
+        this.activeDecoration?.dispose()
+        this.activeDecoration = null
+        this.activeMarker?.dispose()
+        this.activeMarker = null
+    }
+
+    /** Marks the rows with a match in the overview ruler, from the top of the buffer, as many as are kept */
+    private paintRuler (): void {
+        this.clearRuler()
+        const cursorLine = this.xterm.buffer.active.baseY + this.xterm.buffer.active.cursorY
+        let marked = -1
+        for (const { row } of this.searchMatches) {
+            if (row === marked) {
+                continue
+            }
+            marked = row
+            if (this.rulerDecorations.length >= RULER_ROWS) {
+                return
+            }
+            const marker = this.xterm.registerMarker(row - cursorLine)
+            const decoration = this.xterm.registerDecoration({
+                marker,
+                overviewRulerOptions: { color: SEARCH_MATCH.overviewRuler, position: 'center' },
+            })
+            if (decoration) {
+                this.rulerMarkers.push(marker)
+                this.rulerDecorations.push(decoration)
+            }
+        }
+    }
+
+    private clearRuler (): void {
+        for (const decoration of this.rulerDecorations) {
+            decoration.dispose()
+        }
+        for (const marker of this.rulerMarkers) {
+            marker.dispose()
+        }
+        this.rulerMarkers = []
+        this.rulerDecorations = []
     }
 
     cancelSearch (): void {
-        this.search.clearDecorations()
+        this.clearActiveMatch()
+        this.clearRuler()
+        this.lastSearchedTerm = undefined
+        this.searchKey = ''
+        this.searchedVersion = -1
+        this.searchMatches = []
+        this.searchIndex = -1
         this.viewportSearch = null
         this.paintViewport()
         this.focus()
@@ -1061,13 +1067,13 @@ export class XTermFrontend extends Frontend {
     /**
      * Takes out of the terminal's list of decorations what it could not take out itself. The list
      * is ordered by the line of each decoration's marker, and a decoration is looked up in it by
-     * halves; the search addon, clearing its decorations, has the marker of one disposed while the
-     * ones cleared before it are still waiting to go, and a marker that is disposed has no line
-     * any more: what comes after is not found again. It stays in the list, out of order, hiding
-     * the rows next to it from the renderer, for good. The list is brought up to date first, then
-     * it is rebuilt without what is left that has no line.
+     * halves. When the terminal lets a row go, on clearing the screen or on a scrollback that is
+     * full, it disposes the marker of a decoration on it, and a marker that is disposed has no line
+     * any more: the decoration is not found in the list again, stays in it out of order, and hides
+     * the rows next to it from the renderer. The list is brought up to date first, then it is
+     * rebuilt without what is left that has no line.
      */
-    private settleDecorations (): void {
+    private forgetDroppedDecorations (): void {
         const list = this.xtermCore._decorationService?._decorations
         if (!list) {
             return
@@ -1081,7 +1087,7 @@ export class XTermFrontend extends Frontend {
 
     /** Paints every match of the last search on the rows in view */
     private paintViewport (): void {
-        this.settleDecorations()
+        this.forgetDroppedDecorations()
         // Each decoration goes before its marker: a marker that is disposed first takes its line
         // away, and the decoration is then not found in the list, which is ordered by it.
         for (const decoration of this.viewportDecorations) {

@@ -17,32 +17,32 @@ export interface FindOptions {
     allTabs: boolean
 }
 
-/** Where a search stands: the match it landed on, if any, and how many there are */
+/** Where a search stands: the match it landed on, if any, how many were found, and whether there were more than are kept */
 export interface FindState {
     resultIndex?: number
     resultCount: number
+    /** Whether more matches were found than are kept, the last of them not being the last there is */
+    capped?: boolean
 }
 
 /**
  * Whether a search in `direction` from the match that `state` stands on would be past the last
  * result, so that it could find anything only by going round. That is not known when there is no
- * match to stand on, or when there were too many to count.
+ * match to stand on, or when more matches than are kept were found.
  */
 export function pastLastResult (direction: FindDirection, state: FindState): boolean {
     const index = state.resultIndex ?? -1
-    if (state.resultCount < 1 || index < 0) {
+    if (state.resultCount < 1 || index < 0 || state.capped) {
         return false
     }
     return direction === 'down' ? index >= state.resultCount - 1 : index <= 0
 }
 
-/**
- * How the dialog shows where a search stands: "3 / 12". Of more matches than were counted, only
- * how many were counted is known, and that there are more: "1000+".
- */
+/** How the dialog shows where a search stands: "3 / 12", with a plus when more matches were found than are kept */
 export function resultCounter (state: FindState): string {
     const index = state.resultIndex ?? -1
-    return index < 0 ? `${state.resultCount}+` : `${index + 1} / ${state.resultCount}`
+    const more = state.capped ? '+' : ''
+    return index < 0 ? `${state.resultCount}${more}` : `${index + 1} / ${state.resultCount}${more}`
 }
 
 /**
