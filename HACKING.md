@@ -53,6 +53,8 @@ node scripts/build-macos.mjs
 
 The artifacts will be produced in the `dist` folder.
 
+On Windows and on Linux, `build-release.bat` and `build-release.sh` do all of the above in one go, after checking for what it takes; on Windows they also fetch the Visual C++ Redistributable that the setup program embeds, and build `extras/UAC.exe`. Both take `--skip-build`, to package without building again, and `--dry-run`, to show the steps without running them. On Linux, `TARGETS=deb,tar.gz` narrows the package formats, for a machine without `fpm`.
+
 # Project layout
 ```
 tabby

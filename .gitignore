@@ -38,5 +38,9 @@ sentry-symbols.js
 crowdin.yml
 .crowdin.env
 
-# built from tabby-uac/ by CI; see .github/workflows/build.yml
+# built from tabby-uac/ by CI, or by build-release.bat; see .github/workflows/build.yml
 extras/UAC.exe
+tabby-uac/**/x64/
+
+# fetched from Microsoft by build-release.bat; the setup program embeds it
+build/vc_redist.exe

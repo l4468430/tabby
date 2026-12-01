@@ -7,9 +7,12 @@ const isTag = (process.env.GITHUB_REF || '').startsWith('refs/tags/')
 
 process.env.ARCH = (process.env.ARCH || process.arch) === 'arm' ? 'armv7l' : process.env.ARCH || process.arch
 
+// The package formats to make; TARGETS narrows them, for a machine without fpm, which deb, rpm and pacman take
+const targets = (process.env.TARGETS || 'deb,tar.gz,rpm,pacman,appimage').split(',').map(target => target.trim()).filter(Boolean)
+
 builder({
     dir: true,
-    linux: ['deb', 'tar.gz', 'rpm', 'pacman', 'appimage'],
+    linux: targets,
     armv7l: process.env.ARCH === 'armv7l',
     arm64: process.env.ARCH === 'arm64',
     config: {
