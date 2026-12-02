@@ -44,6 +44,17 @@
         }
     }
 
+    // The window behind a modal find dialog, which goes on above it: a click on it reaches nothing
+    > .find-dialog-backdrop {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 4;
+        background: rgba(0, 0, 0, 0.2);
+    }
+
     > .toolbar-pin-button {
         position: absolute;
         right: 34px;

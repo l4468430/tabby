@@ -63,6 +63,7 @@ export class TerminalConfigProvider extends ConfigProvider {
                 wrapAround: false,
                 clearHighlightsOnClose: false,
                 allTabs: false,
+                modal: true,
             },
             detectProgress: true,
             scrollbackLines: 25000,

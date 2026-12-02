@@ -15,6 +15,11 @@ export interface FindOptions {
     clearHighlightsOnClose: boolean
     /** Whether a search that finds nothing in the current tab goes on in the other ones */
     allTabs: boolean
+    /**
+     * Whether the dialog is modal: while it is open the keyboard stays in it, and the terminal and
+     * the rest of the window wait for it to be closed. Otherwise the terminal can keep being used
+     */
+    modal: boolean
 }
 
 /** Where a search stands: the match it landed on, if any, how many were found, and whether there were more than are kept */

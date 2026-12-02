@@ -82,6 +82,9 @@
             label.form-check
                 input.form-check-input(type='checkbox', [(ngModel)]='options.wrapAround', (ngModelChange)='saveOptions()')
                 span.form-check-label(translate) Wrap around
+            label.form-check
+                input.form-check-input(type='checkbox', [(ngModel)]='options.modal', (ngModelChange)='saveOptions()')
+                span.form-check-label(translate) Modal
 
     .find-dialog-footer
         span.result-counter.text-muted(*ngIf='state.resultCount') {{counter}}

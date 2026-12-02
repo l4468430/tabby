@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnInit, Output, ViewChild } from '@angular/core'
+import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, ViewChild } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { AppService, BaseTabComponent, ConfigService, NotificationsService, SplitTabComponent, TranslateService } from 'tabby-core'
 
@@ -12,7 +12,9 @@ let nextDialog = 0
 /**
  * The "Find" dialog of a terminal tab, after Xshell's: what to find and the searches before it,
  * which way to go, case, regular expressions, going round, and whether the other tabs are looked
- * into as well. The terminal can keep being used while it is open.
+ * into as well. It is modal: the keyboard stays in it, and the terminal and the rest of the window
+ * wait for it to be closed. That can be turned off, whereupon the terminal can keep being used
+ * while it is open.
  */
 @Component({
     selector: 'terminal-find-dialog',
@@ -37,12 +39,16 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
 
     @ViewChild('input') input?: ElementRef<HTMLInputElement>
 
+    /** Set once the dialog is on its way out, when the terminal is to take the focus after all */
+    private closing = false
+
     constructor (
         public find: FindDialogService,
         public config: ConfigService,
         private app: AppService,
         private notifications: NotificationsService,
         private translate: TranslateService,
+        private host: ElementRef<HTMLElement>,
     ) { }
 
     get options (): FindOptions {
@@ -85,6 +91,57 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
                 input.select()
             }
         }, 0)
+    }
+
+    /** Puts the focus back in the text box with the caret where it stands, unlike `focusInput`, which selects the query */
+    refocusInput (): void {
+        this.input?.nativeElement.focus()
+    }
+
+    /**
+     * Modal, the dialog keeps the keyboard: a focus that goes out of it, to the terminal above all,
+     * comes back into its text box. The dialog of a tab that is not in front lets the focus go.
+     */
+    @HostListener('document:focusin', ['$event'])
+    keepFocus (event: FocusEvent): void {
+        if (!this.options.modal || this.closing || !this.tab.hasFocus) {
+            return
+        }
+        if (!this.host.nativeElement.contains(event.target as Node)) {
+            this.refocusInput()
+        }
+    }
+
+    /** Modal, a click on a part of the dialog that takes no focus, its title above all, leaves the focus where it is */
+    @HostListener('mousedown', ['$event'])
+    keepFocusOnClick (event: MouseEvent): void {
+        const takesFocus = (event.target as HTMLElement | null)?.closest('input, button, label, a, [tabindex]')
+        if (this.options.modal && !takesFocus) {
+            event.preventDefault()
+        }
+    }
+
+    /** Modal, Escape closes the dialog from any of its controls, and Tab goes round inside the dialog */
+    @HostListener('keydown', ['$event'])
+    onDialogKeydown (event: KeyboardEvent): void {
+        if (!this.options.modal || event.defaultPrevented) {
+            return
+        }
+        if (event.key === 'Escape') {
+            event.preventDefault()
+            this.cancel()
+            return
+        }
+        const focusable = this.focusable()
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        const leaving = event.shiftKey ? document.activeElement === first : document.activeElement === last
+        if (event.key === 'Tab' && leaving) {
+            event.preventDefault()
+            // the focus stands on the control it leaves, so there is one to turn to
+            const turning = event.shiftKey ? last : first
+            turning.focus()
+        }
     }
 
     saveOptions (): void {
@@ -144,6 +201,7 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
     }
 
     cancel (): void {
+        this.closing = true
         this.close.emit()
         // The terminal does not take the focus away from an input of its own tab, this text box
         // included while the dialog is still on its way out: so the box lets go of it first.
@@ -153,6 +211,12 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
 
     private searchIn (frontend: Frontend, term: string, direction: FindDirection, searchOptions: SearchOptions): FindState {
         return direction === 'down' ? frontend.findNext(term, searchOptions) : frontend.findPrevious(term, searchOptions)
+    }
+
+    /** The controls of the dialog that take the focus and are on screen, in the order Tab goes through them */
+    private focusable (): HTMLElement[] {
+        return Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('input, button, [tabindex]'))
+            .filter(element => !element.matches(':disabled') && element.tabIndex >= 0 && element.getClientRects().length > 0)
     }
 
     /** Looks for `term` in the other terminal tabs, in the order of `direction`; the first one that has it is selected */

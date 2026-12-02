@@ -1,5 +1,9 @@
 .terminal-toolbar-spacer
 .content(#content, [style.opacity]='frontendIsReady ? 1 : 0')
+.find-dialog-backdrop(
+    *ngIf='showSearchPanel && frontend && hasFocus && config.store.terminal.searchOptions.modal',
+    (mousedown)='blockBehindFindDialog($event)',
+)
 terminal-find-dialog(
     #findDialog,
     *ngIf='showSearchPanel && frontend',

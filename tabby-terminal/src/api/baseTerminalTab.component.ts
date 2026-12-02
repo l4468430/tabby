@@ -224,6 +224,14 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         }
     }
 
+    /**
+     * The backdrop of a modal find dialog: a click on it reaches neither the terminal nor the rest of
+     * the window, and does not take the focus out of the dialog either
+     */
+    blockBehindFindDialog (event: MouseEvent): void {
+        event.preventDefault()
+    }
+
     constructor (protected injector: Injector) {
         super(injector)
 
@@ -401,6 +409,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.focused$.subscribe(() => {
             this.configure()
             this.frontend?.focus()
+            // a modal find dialog keeps the keyboard: once its tab is in front and it is in view, the focus is taken back
+            if (this.showSearchPanel && this.config.store.terminal.searchOptions.modal) {
+                setTimeout(() => this.findDialog?.focusInput())
+            }
         })
 
         this.subscribeUntilDestroyed(this.platform.themeChanged$, () => {

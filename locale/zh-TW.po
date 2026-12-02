@@ -3596,6 +3596,10 @@ msgstr "關閉時刪除亮點"
 msgid "Wrap around"
 msgstr "循環尋找結果"
 
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Modal"
+msgstr "模態"
+
 #: tabby-terminal/src/components/findDialog.component.ts
 msgid "No more matches"
 msgstr "沒有更多符合項目"
