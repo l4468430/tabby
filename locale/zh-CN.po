@@ -3640,3 +3640,242 @@ msgstr "在光标后用灰字显示历史里最近一条以当前输入开头的
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Suggest after this many characters"
 msgstr "输入多少个字符后开始提示"
+
+#: tabby-session-tools/src/hotkeys.ts
+#: tabby-session-tools/src/sessionTools.service.ts
+#: tabby-session-tools/src/compose/composeBar.component.pug
+msgid "Save as quick command"
+msgstr "保存为快捷命令"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Save as quick command…"
+msgstr "保存为快捷命令…"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Save selection as quick command…"
+msgstr "将选中内容保存为快捷命令…"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Save from command history"
+msgstr "从命令历史保存"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Save from command history…"
+msgstr "从命令历史保存…"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+#: tabby-session-tools/src/profileSettingsSection.component.ts
+msgid "Edit quick command"
+msgstr "编辑快捷命令"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Edit multi-line options and send target"
+msgstr "编辑多行选项与发送目标"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Saved quick command \"{name}\""
+msgstr "已保存快捷命令「{name}」"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "No commands in history yet"
+msgstr "命令历史里还没有记录"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Start or stop repeated send"
+msgstr "开始或停止重复定时发送"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Repeat send"
+msgstr "重复定时发送"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Repeat send…"
+msgstr "重复定时发送…"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Stop repeat send"
+msgstr "停止重复定时发送"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Open a terminal before starting repeated send"
+msgstr "请先打开终端再启动重复定时发送"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Repeated send stopped because \"{name}\" disconnected"
+msgstr "因「{name}」已断开，重复定时发送已停止"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Repeated send finished on \"{name}\""
+msgstr "「{name}」的重复定时发送已完成"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Stopped repeated send on \"{name}\""
+msgstr "已停止「{name}」的重复定时发送"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Command"
+msgstr "命令"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Command (multi-line supported)"
+msgstr "命令（支持多行）"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Supports multiple lines and placeholders such as"
+msgstr "支持多行命令及占位符，例如"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Press Ctrl+Enter to save."
+msgstr "按 Ctrl+Enter 保存。"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Optional group name"
+msgstr "可选分组名"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Send to"
+msgstr "发送到"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Current pane"
+msgstr "当前窗格"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Broadcast sessions"
+msgstr "广播会话"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "All open tabs"
+msgstr "所有打开的标签页"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Send multi-line commands one line at a time"
+msgstr "多行命令逐行发送"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Delay between lines (ms)"
+msgstr "行间延迟（毫秒）"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Save to"
+msgstr "保存到"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Global quick commands"
+msgstr "全局快捷命令"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "This profile"
+msgstr "仅此会话配置"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug
+msgid "Unsaved sessions can only save to global quick commands."
+msgstr "未保存的临时会话只能保存到全局快捷命令。"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Start"
+msgstr "开始"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Target session:"
+msgstr "目标会话："
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Runs only in this tab. Stops automatically if the session closes, or when you click it in the status bar."
+msgstr "仅在此标签页内运行。会话关闭时会自动停止，也可以随时在状态栏点击停止。"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Fill from a quick command"
+msgstr "从快捷命令载入"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "— Custom command —"
+msgstr "— 自定义命令 —"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Command to send repeatedly"
+msgstr "要重复发送的命令"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Interval (seconds)"
+msgstr "发送间隔（秒）"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Minimum 0.5 seconds."
+msgstr "最小 0.5 秒。"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Repeat count"
+msgstr "重复次数"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "0 means keep repeating until stopped."
+msgstr "0 表示一直重复，直到手动停止。"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Send the first time immediately"
+msgstr "开始时立即发送第一次"
+
+#: tabby-session-tools/src/repeat/repeatSendModal.component.pug
+msgid "Wait for session output to settle before the next send"
+msgstr "等待会话输出安静后再发送下一次"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Send line by line"
+msgstr "逐行发送"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "{count} lines"
+msgstr "{count} 行"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Line by line · {ms} ms"
+msgstr "逐行 · {ms} ms"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "No line break"
+msgstr "不带换行"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "waiting"
+msgstr "等待输出"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "paused"
+msgstr "已暂停"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "{count} repeating"
+msgstr "{count} 个定时发送"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Repeat send paused (full-screen app active): {command} - click to stop"
+msgstr "重复发送已暂停（全屏程序中）：{command} — 点击停止"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Repeat send waiting for output to settle: {command} - click to stop"
+msgstr "重复发送正在等待输出安静：{command} — 点击停止"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Repeating \"{command}\" every {seconds}s - click to stop"
+msgstr "每 {seconds} 秒重复发送「{command}」— 点击停止"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Repeat send running in \"{name}\" - click to view"
+msgstr "「{name}」正在重复定时发送 — 点击切换查看"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Repeat send running in {count} sessions - click to view"
+msgstr "有 {count} 个会话正在重复定时发送 — 点击查看"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Active repeat sends"
+msgstr "正在运行的定时发送"

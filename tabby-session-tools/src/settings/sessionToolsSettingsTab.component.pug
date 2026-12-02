@@ -324,50 +324,89 @@ div.mt-4
             .title(translate) Commands
             .description(translate) Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in. A placeholder such as &#36;&#123;name&#125; asks for its value when the command runs and remembers what you entered; a default value written after a colon inside the braces is offered to start with. A profile can have its own commands in its settings.
         .d-flex.flex-column.gap-2.w-100
-            .input-group(*ngFor='let command of quickCommands')
-                input.form-control(
-                    type='text',
-                    placeholder='Name',
-                    [(ngModel)]='command.name',
-                    (ngModelChange)='commitQuickCommands()'
-                )
-                input.form-control(
-                    type='text',
-                    placeholder='Command',
-                    [(ngModel)]='command.command',
-                    (ngModelChange)='commitQuickCommands()'
-                )
-                input.form-control.compose-group(
-                    type='text',
-                    placeholder='Group',
-                    [(ngModel)]='command.group',
-                    (ngModelChange)='commitQuickCommands()',
-                    [ngbTooltip]='"Groups commands in the menus; leave empty for none"|translate'
-                )
-                .input-group-text.p-0.border-0
-                    .hover-reveal(ngbDropdown)
-                        button.btn.btn-link.btn-sm(ngbDropdownToggle)
-                            i.fas.fa-fw.fa-cog
-                        .dropdown-menu-right(ngbDropdownMenu)
-                            a.dropdown-item(
-                                href='#',
-                                (click)='setAddNewLine(command, true)',
-                                [class.active]='command.addNewLine'
-                            )
-                                i.fas.fa-fw([class.fa-check]='command.addNewLine')
-                                span(translate) Send with a line break
-                            a.dropdown-item(
-                                href='#',
-                                (click)='setAddNewLine(command, false)',
-                                [class.active]='!command.addNewLine'
-                            )
-                                i.fas.fa-fw([class.fa-check]='!command.addNewLine')
-                                span(translate) Send without a line break
-                button.btn.btn-link.btn-sm(
-                    (click)='deleteQuickCommand(command)',
-                    [ngbTooltip]='"Delete"|translate'
-                )
-                    i.fas.fa-fw.fa-trash-alt
+            .d-flex.flex-column.gap-1(*ngFor='let command of quickCommands')
+                .input-group.align-items-start
+                    input.form-control(
+                        type='text',
+                        [placeholder]='"Name"|translate',
+                        [(ngModel)]='command.name',
+                        (ngModelChange)='commitQuickCommands()'
+                    )
+                    textarea.form-control.font-monospace(
+                        [rows]='quickCommandRows(command)',
+                        style='flex: 2 1 12rem',
+                        spellcheck='false',
+                        [placeholder]='"Command"|translate',
+                        [(ngModel)]='command.command',
+                        (ngModelChange)='commitQuickCommands()'
+                    )
+                    input.form-control.compose-group(
+                        type='text',
+                        [placeholder]='"Group"|translate',
+                        [(ngModel)]='command.group',
+                        (ngModelChange)='commitQuickCommands()',
+                        [ngbTooltip]='"Groups commands in the menus; leave empty for none"|translate'
+                    )
+                    button.btn.btn-link.btn-sm(
+                        (click)='editQuickCommand(command)',
+                        [ngbTooltip]='"Edit multi-line options and send target"|translate'
+                    )
+                        i.fas.fa-fw.fa-pen
+                    .input-group-text.p-0.border-0
+                        .hover-reveal(ngbDropdown)
+                            button.btn.btn-link.btn-sm(ngbDropdownToggle)
+                                i.fas.fa-fw.fa-cog
+                            .dropdown-menu-right(ngbDropdownMenu)
+                                a.dropdown-item(
+                                    href='#',
+                                    (click)='setAddNewLine(command, true); false',
+                                    [class.active]='command.addNewLine'
+                                )
+                                    i.fas.fa-fw([class.fa-check]='command.addNewLine')
+                                    span(translate) Send with a line break
+                                a.dropdown-item(
+                                    href='#',
+                                    (click)='setAddNewLine(command, false); false',
+                                    [class.active]='!command.addNewLine'
+                                )
+                                    i.fas.fa-fw([class.fa-check]='!command.addNewLine')
+                                    span(translate) Send without a line break
+                                .dropdown-divider
+                                a.dropdown-item(
+                                    href='#',
+                                    (click)='toggleQuickLineByLine(command); false',
+                                    [class.active]='!!command.lineByLine'
+                                )
+                                    i.fas.fa-fw([class.fa-check]='!!command.lineByLine')
+                                    span(translate) Send line by line
+                                .dropdown-divider
+                                a.dropdown-item(
+                                    href='#',
+                                    (click)='setQuickCommandScope(command, "pane"); false',
+                                    [class.active]='!command.scope || command.scope === "pane"'
+                                )
+                                    i.fas.fa-fw([class.fa-check]='!command.scope || command.scope === "pane"')
+                                    span(translate) Send to this pane
+                                a.dropdown-item(
+                                    href='#',
+                                    (click)='setQuickCommandScope(command, "broadcast"); false',
+                                    [class.active]='command.scope === "broadcast"'
+                                )
+                                    i.fas.fa-fw([class.fa-check]='command.scope === "broadcast"')
+                                    span(translate) Send to broadcast sessions
+                                a.dropdown-item(
+                                    href='#',
+                                    (click)='setQuickCommandScope(command, "all"); false',
+                                    [class.active]='command.scope === "all"'
+                                )
+                                    i.fas.fa-fw([class.fa-check]='command.scope === "all"')
+                                    span(translate) Send to all tabs
+                    button.btn.btn-link.btn-sm(
+                        (click)='deleteQuickCommand(command)',
+                        [ngbTooltip]='"Delete"|translate'
+                    )
+                        i.fas.fa-fw.fa-trash-alt
+                small.text-muted.ps-1(*ngIf='quickCommandMeta(command)') {{ quickCommandMeta(command) }}
             .d-flex.gap-2.flex-wrap
                 button.btn.btn-secondary.btn-sm((click)='addQuickCommand()')
                     i.fas.fa-plus

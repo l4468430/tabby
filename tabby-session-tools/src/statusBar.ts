@@ -5,6 +5,7 @@ import { XTermFrontend } from 'tabby-terminal'
 
 import { formatDuration } from './duration'
 import { ENCODINGS } from './middleware/encodingMiddleware'
+import { quickCommandPreview } from './quick/quickSend'
 import { SessionToolsService } from './sessionTools.service'
 
 /** The status bar entries of the session tools: connection, log, encoding, broadcast, cursor, lock keys */
@@ -79,6 +80,55 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
                 },
             },
             {
+                id: 'repeat-send',
+                weight: 4,
+                text: () => {
+                    const current = tab()
+                    const own = current ? this.tools.repeatStateFor(current) : null
+                    if (own) {
+                        const progress = own.maxRuns > 0 ? `${own.sentCount}/${own.maxRuns}` : String(own.sentCount)
+                        const seconds = own.intervalMs / 1000
+                        const pause = own.waiting === 'output'
+                            ? ` · ${t(_('waiting'))}`
+                            : (own.waiting === 'alternate-screen' ? ` · ${t(_('paused'))}` : '')
+                        return `↻ ${progress} · ${seconds}s${pause}`
+                    }
+                    const others = this.tools.activeRepeatTabs()
+                    if (others.length) {
+                        return `↻ ${t(_('{count} repeating'), { count: others.length })}`
+                    }
+                    return null
+                },
+                'class': () => 'recording',
+                tooltip: () => {
+                    const current = tab()
+                    const own = current ? this.tools.repeatStateFor(current) : null
+                    if (own) {
+                        const cmd = quickCommandPreview(own.text, 50)
+                        if (own.waiting === 'alternate-screen') {
+                            return t(_('Repeat send paused (full-screen app active): {command} - click to stop'), { command: cmd })
+                        }
+                        if (own.waiting === 'output') {
+                            return t(_('Repeat send waiting for output to settle: {command} - click to stop'), { command: cmd })
+                        }
+                        return t(_('Repeating "{command}" every {seconds}s - click to stop'), { command: cmd, seconds: own.intervalMs / 1000 })
+                    }
+                    const others = this.tools.activeRepeatTabs()
+                    if (others.length === 1) {
+                        return t(_('Repeat send running in "{name}" - click to view'), { name: others[0].tab.profile.name })
+                    }
+                    return t(_('Repeat send running in {count} sessions - click to view'), { count: others.length })
+                },
+                click: () => {
+                    const current = tab()
+                    if (current && this.tools.repeatStateFor(current)) {
+                        this.tools.stopRepeatSend(current)
+                        return
+                    }
+                    this.pickActiveRepeatTab().catch(() => null)
+                },
+            },
+            {
                 id: 'cursor',
                 weight: 10,
                 text: () => {
@@ -124,6 +174,29 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
         ).catch(() => null)
         if (encoding) {
             await this.tools.setEncodingFor(current, encoding)
+        }
+    }
+
+    private async pickActiveRepeatTab (): Promise<void> {
+        const active = this.tools.activeRepeatTabs()
+        if (!active.length) {
+            return
+        }
+        if (active.length === 1) {
+            this.tools.focusTerminalTab(active[0].tab)
+            return
+        }
+        const chosen = await this.selector.show<typeof active[number]>(
+            this.translate.instant(_('Active repeat sends')),
+            active.map((item, index) => ({
+                name: `${item.tab.profile.name} — ${item.state.label}`,
+                description: `${item.state.sentCount}${item.state.maxRuns > 0 ? `/${item.state.maxRuns}` : ''} · ${item.state.intervalMs / 1000}s`,
+                result: item,
+                weight: index,
+            })),
+        ).catch(() => null)
+        if (chosen) {
+            this.tools.focusTerminalTab(chosen.tab)
         }
     }
 }

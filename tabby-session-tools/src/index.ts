@@ -18,6 +18,8 @@ import { SessionToolsProfileSectionComponent, SessionToolsProfileSectionProvider
 import { ComposeBarComponent } from './compose/composeBar.component'
 import { ComposeBarFooterProvider } from './compose/composeBarFooterProvider'
 import { QuickCommandsProvider, QuickCommandsToolbarButton } from './commands'
+import { QuickCommandModalComponent } from './quick/quickCommandModal.component'
+import { RepeatSendModalComponent } from './repeat/repeatSendModal.component'
 import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { SessionToolsStatusBar } from './statusBar'
@@ -53,6 +55,8 @@ import { SessionToolsService } from './sessionTools.service'
         SessionToolsProfileSectionComponent,
         ComposeBarComponent,
         HotkeyPresetModalComponent,
+        QuickCommandModalComponent,
+        RepeatSendModalComponent,
         LogViewerTabComponent,
     ],
 })

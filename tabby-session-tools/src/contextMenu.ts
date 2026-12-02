@@ -6,6 +6,7 @@ import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { ENCODINGS } from './middleware/encodingMiddleware'
 import { groupQuickCommands } from './quick/placeholders'
+import { cleanCapturedCommand, quickCommandPreview } from './quick/quickSend'
 import { SessionToolsService } from './sessionTools.service'
 import type { QuickCommand } from './api'
 
@@ -89,10 +90,24 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
             })),
         })
         const commands = this.tools.quickCommandsFor(tab)
-        if (commands.length) {
+        items.push({
+            label: this.translate.instant(_('Quick commands')),
+            submenu: this.quickCommandMenu(commands, tab),
+        })
+        const repeat = this.tools.repeatStateFor(tab)
+        if (repeat) {
+            const seconds = repeat.intervalMs / 1000
+            const progress = repeat.maxRuns > 0 ? `${repeat.sentCount}/${repeat.maxRuns}` : String(repeat.sentCount)
             items.push({
-                label: this.translate.instant(_('Quick commands')),
-                submenu: this.quickCommandMenu(commands, tab),
+                label: this.translate.instant(_('Stop repeat send')),
+                sublabel: `${repeat.label} · ${progress} · ${seconds}s`,
+                click: () => this.tools.stopRepeatSend(tab),
+            })
+        } else {
+            items.push({
+                label: this.translate.instant(_('Repeat send…')),
+                enabled: !!tab.session?.open,
+                click: () => { this.tools.openRepeatSend(tab).catch(() => null) },
             })
         }
         return items
@@ -132,11 +147,11 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
         this.app.openNewTabRaw({ type: SettingsTabComponent, inputs: { activeTab: 'session-tools' } })
     }
 
-    /** Commands without a group first, then one submenu per group */
+    /** Commands without a group first, then one submenu per group, followed by save actions */
     private quickCommandMenu (commands: QuickCommand[], tab: BaseTerminalTabComponent<any>): MenuItemOptions[] {
         const entry = (command: QuickCommand): MenuItemOptions => ({
             label: command.name,
-            sublabel: command.command,
+            sublabel: quickCommandPreview(command.command),
             click: () => this.tools.sendQuickCommand(command, tab).catch(() => null),
         })
         const separator = { type: 'separator' as const }
@@ -148,6 +163,22 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 items.push(...bucket.commands.map(entry))
             }
         }
-        return items[0]?.type === 'separator' ? items.slice(1) : items
+        const cleaned = items[0]?.type === 'separator' ? items.slice(1) : items
+        if (cleaned.length) {
+            cleaned.push(separator)
+        }
+        const selection = cleanCapturedCommand(tab.frontend?.getSelection() ?? '')
+        cleaned.push({
+            label: this.translate.instant(selection ? _('Save selection as quick command…') : _('Save as quick command…')),
+            click: () => {
+                this.tools.openSaveQuickCommand(tab, selection ? { command: selection } : undefined).catch(() => null)
+            },
+        })
+        cleaned.push({
+            label: this.translate.instant(_('Save from command history…')),
+            enabled: this.tools.commandHistory().entries().length > 0,
+            click: () => { this.tools.saveFromCommandHistory(tab).catch(() => null) },
+        })
+        return cleaned
     }
 }

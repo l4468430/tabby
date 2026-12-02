@@ -14,6 +14,7 @@ import {
 import { SettingsTabComponent } from 'tabby-settings'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
+import { quickCommandPreview } from './quick/quickSend'
 import { SessionToolsService } from './sessionTools.service'
 
 /** The terminal pane a command should act on: the focused one inside a split */
@@ -34,7 +35,7 @@ export class QuickCommandsProvider extends CommandProvider {
         return (pane ? this.tools.quickCommandsFor(pane) : this.tools.quickCommands()).map(command => ({
             id: `session-tools:quick-command:${command.name}`,
             label: this.tools.quickCommandLabel(command),
-            sublabel: command.command,
+            sublabel: quickCommandPreview(command.command),
             run: async () => this.tools.sendQuickCommand(command, pane),
         }))
     }

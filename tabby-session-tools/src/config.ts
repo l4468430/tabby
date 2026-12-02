@@ -85,6 +85,8 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 'toggle-compose-bar': [],
                 'focus-compose-bar': [],
                 'quick-commands': [],
+                'save-quick-command': [],
+                'repeat-send': [],
                 'toggle-highlight': [],
                 'toggle-timestamp': [],
                 'view-current-log': [],

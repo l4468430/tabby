@@ -40,6 +40,16 @@ import { CommandEntry, CommandHistory, CommandRecorder } from './history/command
 import { CommandSuggester, SuggesterHost } from './suggest/commandSuggester'
 import type { Screen } from './suggest/suggest'
 import { fillPlaceholders, findPlaceholders } from './quick/placeholders'
+import {
+    cleanCapturedCommand,
+    quickCommandDelays,
+    quickCommandPayloads,
+    quickCommandPreview,
+    suggestedQuickCommandName,
+} from './quick/quickSend'
+import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
+import { RepeatSendConfig, RepeatSender, RepeatSendState, RepeatStopReason } from './repeat/repeatSender'
+import { RepeatSendModalComponent, RepeatSendModalResult } from './repeat/repeatSendModal.component'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
 import { MemoryStorage } from './compose/composeHistory'
@@ -93,6 +103,13 @@ interface TabState {
     /** Collects the line being typed, for the command history */
     recorder: CommandRecorder
     inputSubscription: Subscription | null
+    sessionClosedSubscription: Subscription | null
+    /** Delayed line-by-line writes waiting to be sent to this tab */
+    pendingSendTimers: Set<ReturnType<typeof setTimeout>>
+    /** Active per-session repeated send timer, if any */
+    repeatSender: RepeatSender | null
+    /** > 0 while automated repeated input is being pushed, so it does not pollute command history */
+    suppressRecording: number
     /** Set when logging was started or stopped by hand; overrides the automatic rule on reconnect */
     manualOverride: 'on' | 'off' | null
     /** The log was paused by hand; a session that reconnects is still not recorded until it is resumed */
@@ -111,6 +128,7 @@ interface TabState {
 /** The part of the compose bar other code needs */
 export interface ComposeBarHandle {
     focus: () => void
+    text: string
 }
 
 /** @hidden */
@@ -215,7 +233,7 @@ export class SessionToolsService {
         }
         const state = this.states.get(tab)
         if (state) {
-            this.disconnectSession(state)
+            this.disconnectSession(tab, state)
             this.states.delete(tab)
         }
         this.composeBars.delete(tab)
@@ -355,37 +373,30 @@ export class SessionToolsService {
     }
 
     /**
-     * Sends a quick command to a terminal pane, or to the one the user is working in.
-     * `${name}` placeholders in the command are asked for first; what was entered is remembered.
+     * Sends a quick command to a terminal pane (or to broadcast / all tabs according to its scope).
+     * `${name}` placeholders in the command are asked for once before sending; what was entered is remembered.
      */
     async sendQuickCommand (command: QuickCommand, target: BaseTerminalTabComponent<any>|null = this.getFocusedTerminalTab()): Promise<void> {
         if (!target) {
             this.notifications.notice(this.translate.instant(_('Open a terminal before running a quick command')))
             return
         }
-        let text = command.command
-        const placeholders = findPlaceholders(text)
-        if (placeholders.length) {
-            const values = this.rememberedInputs()
-            for (const placeholder of placeholders) {
-                if (values.has(placeholder.name)) {
-                    continue
-                }
-                const value = await this.askForPlaceholder(placeholder)
-                if (value === null) {
-                    // cancelled: nothing is sent
-                    return
-                }
-                values.set(placeholder.name, value)
-            }
-            this.rememberInputs(placeholders, values)
-            text = fillPlaceholders(text, Object.fromEntries(values))
+        const text = await this.resolveCommandPlaceholders(command.command)
+        if (text === null) {
+            return
         }
-        if (!target.session?.open) {
+        const targets = this.targetsFor(command.scope ?? 'pane', target).filter(tab => tab.session?.open)
+        if (!targets.length) {
             this.notifications.notice(this.translate.instant(_('Open a terminal before running a quick command')))
             return
         }
-        target.sendInput(text + (command.addNewLine ? '\r' : ''))
+        const lineByLine = !!command.lineByLine
+        const payloads = quickCommandPayloads(text, command.addNewLine, lineByLine)
+        if (!payloads.length) {
+            return
+        }
+        const delays = quickCommandDelays(payloads, lineByLine, command.lineDelayMs)
+        this.deliverPayloads(targets, payloads, delays)
     }
 
     /** Lets the user pick a quick command from a list */
@@ -399,11 +410,297 @@ export class SessionToolsService {
         }
         const command = await this.selector.show<QuickCommand>(
             this.translate.instant(_('Quick commands')),
-            commands.map((item, index) => ({ name: this.quickCommandLabel(item), description: item.command, result: item, weight: index })),
+            commands.map((item, index) => ({ name: this.quickCommandLabel(item), description: quickCommandPreview(item.command), result: item, weight: index })),
         ).catch(() => null)
         if (command) {
             await this.sendQuickCommand(command, target)
         }
+    }
+
+    /** Distinct quick command group names currently in use, for autocomplete in the edit modal */
+    existingQuickCommandGroups (tab?: Pick<BaseTerminalTabComponent<any>, 'profile'> | null): string[] {
+        const list = tab ? this.quickCommandsFor(tab) : this.quickCommands()
+        const groups = new Set<string>()
+        for (const item of list) {
+            const group = item.group?.trim()
+            if (group) {
+                groups.add(group)
+            }
+        }
+        return [...groups]
+    }
+
+    /** Whether a tab's profile is a user-saved profile that can hold per-profile quick commands */
+    hasSavedProfile (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        return this.config.store.profiles.some((x: Profile) => x.id === tab.profile.id)
+    }
+
+    /** Best-effort text captured from a tab for "Save as quick command": selection, typed line, compose draft, or latest history */
+    capturedCommandFor (tab: BaseTerminalTabComponent<any> | null): string {
+        if (tab) {
+            const selected = cleanCapturedCommand(tab.frontend?.getSelection() ?? '')
+            if (selected) {
+                return selected
+            }
+            const state = this.states.get(tab)
+            const screenLine = state?.suggester?.currentLine(this.bufferScreenFor(tab))
+            if (screenLine) {
+                const cleaned = cleanCapturedCommand(screenLine)
+                if (cleaned) {
+                    return cleaned
+                }
+            }
+            if (state && !state.recorder.dirty) {
+                const pending = cleanCapturedCommand(state.recorder.current)
+                if (pending) {
+                    return pending
+                }
+            }
+            const draft = cleanCapturedCommand(this.composeBars.get(tab)?.text ?? '')
+            if (draft) {
+                return draft
+            }
+        }
+        const entries = this.commandHistory().entries()
+        const match = tab ? entries.find(entry => entry.session === tab.profile.name) ?? entries.at(0) : entries.at(0)
+        return match ? cleanCapturedCommand(match.command) : ''
+    }
+
+    /** Opens the quick command dialog pre-filled with a captured or provided command, and saves it on confirmation */
+    async openSaveQuickCommand (
+        tab: BaseTerminalTabComponent<any> | null = this.getFocusedTerminalTab(),
+        initial?: Partial<QuickCommand>,
+    ): Promise<QuickCommand | null> {
+        const initialCommand = initial?.command ?? this.capturedCommandFor(tab)
+        const modal = this.ngbModal.open(QuickCommandModalComponent)
+        const instance = modal.componentInstance as QuickCommandModalComponent
+        instance.title = _('Save as quick command')
+        instance.command = {
+            name: initial?.name ?? suggestedQuickCommandName(initialCommand),
+            command: initialCommand,
+            addNewLine: initial?.addNewLine !== false,
+            group: initial?.group,
+            lineByLine: initial?.lineByLine,
+            lineDelayMs: initial?.lineDelayMs,
+            scope: initial?.scope,
+        }
+        instance.existingGroups = this.existingQuickCommandGroups(tab)
+        instance.allowDestination = !!tab
+        instance.canSaveToProfile = !!tab && this.hasSavedProfile(tab)
+        instance.profileName = tab?.profile.name ?? ''
+        instance.destination = 'global'
+
+        const result: QuickCommandModalResult | null = await modal.result.catch(() => null)
+        if (!result) {
+            return null
+        }
+        await this.addQuickCommand(result.command, result.destination === 'profile' ? tab : null)
+        return result.command
+    }
+
+    /** Lets the user pick an entry from command history and save it as a quick command */
+    async saveFromCommandHistory (tab: BaseTerminalTabComponent<any> | null = this.getFocusedTerminalTab()): Promise<QuickCommand | null> {
+        const entries = this.commandHistory().entries()
+        if (!entries.length) {
+            this.notifications.notice(this.translate.instant(_('No commands in history yet')))
+            return null
+        }
+        const chosen = await this.selector.show<CommandEntry>(
+            this.translate.instant(_('Save from command history')),
+            entries.map((item, index) => ({
+                name: item.command,
+                description: `${formatTimestamp('YYYY-MM-DD HH:mm:ss', new Date(item.at))} · ${item.session}`,
+                result: item,
+                weight: index,
+            })),
+        ).catch(() => null)
+        if (!chosen) {
+            return null
+        }
+        return this.openSaveQuickCommand(tab, { command: chosen.command })
+    }
+
+    /** Persists a new quick command globally or onto a saved profile */
+    async addQuickCommand (command: QuickCommand, profileTab: BaseTerminalTabComponent<any> | null = null): Promise<void> {
+        if (profileTab) {
+            const stored = this.config.store.profiles.find((x: Profile) => x.id === profileTab.profile.id)
+            if (stored) {
+                const current: SessionToolsProfileSettings = {
+                    ...DEFAULT_PROFILE_SETTINGS,
+                    ...(getProfileSettings(profileTab.profile) ?? {}),
+                }
+                const nextCommands = [...current.quickCommands, { ...command }]
+                setProfileSettings(profileTab.profile, { ...current, quickCommands: nextCommands })
+                stored.extensions = JSON.parse(JSON.stringify(profileTab.profile.extensions ?? null))
+                await this.config.save()
+                this.notifications.notice(this.translate.instant(_('Saved quick command "{name}"'), { name: command.name }))
+                return
+            }
+        }
+        this.tools.quickCommands = [...this.tools.quickCommands, { ...command }]
+        await this.config.save()
+        this.notifications.notice(this.translate.instant(_('Saved quick command "{name}"'), { name: command.name }))
+    }
+
+    /** Current running repeat-send state for a tab, or null when idle */
+    repeatStateFor (tab: BaseTerminalTabComponent<any>): RepeatSendState | null {
+        const state = this.states.get(tab)?.repeatSender?.state
+        return state?.running ? state : null
+    }
+
+    /** All terminal tabs currently running a repeat-send timer */
+    activeRepeatTabs (): { tab: BaseTerminalTabComponent<any>, state: RepeatSendState }[] {
+        const active: { tab: BaseTerminalTabComponent<any>, state: RepeatSendState }[] = []
+        for (const [tab, state] of this.states) {
+            const repeat = state.repeatSender?.state
+            if (repeat?.running) {
+                active.push({ tab, state: repeat })
+            }
+        }
+        return active
+    }
+
+    /** Activates and focuses a terminal tab (even inside a split tab) */
+    focusTerminalTab (tab: BaseTerminalTabComponent<any>): void {
+        const top = tab.parent instanceof SplitTabComponent ? tab.parent : tab
+        this.app.selectTab(top)
+        if (tab.parent instanceof SplitTabComponent) {
+            tab.parent.focus(tab)
+        }
+    }
+
+    /** Opens the repeat-send configuration dialog for one terminal tab and starts it on confirmation */
+    async openRepeatSend (tab: BaseTerminalTabComponent<any> | null = this.getFocusedTerminalTab()): Promise<boolean> {
+        if (!tab?.session?.open) {
+            this.notifications.notice(this.translate.instant(_('Open a terminal before starting repeated send')))
+            return false
+        }
+        const modal = this.ngbModal.open(RepeatSendModalComponent)
+        const instance = modal.componentInstance as RepeatSendModalComponent
+        instance.sessionName = tab.profile.name
+        instance.quickCommands = this.quickCommandsFor(tab)
+        instance.initialText = cleanCapturedCommand(tab.frontend?.getSelection() ?? '')
+
+        const result: RepeatSendModalResult | null = await modal.result.catch(() => null)
+        if (!result) {
+            return false
+        }
+        const text = await this.resolveCommandPlaceholders(result.text)
+        if (text === null) {
+            return false
+        }
+        return this.startRepeatSend(tab, { ...result, text })
+    }
+
+    /** Starts a per-session repeated send timer on a single tab; replaces any existing one on that tab */
+    startRepeatSend (tab: BaseTerminalTabComponent<any>, config: RepeatSendConfig): boolean {
+        if (!tab.session?.open) {
+            this.notifications.notice(this.translate.instant(_('Open a terminal before starting repeated send')))
+            return false
+        }
+        const state = this.stateFor(tab)
+        if (state.repeatSender) {
+            const prev = state.repeatSender
+            state.repeatSender = null
+            prev.stop('manual')
+        }
+        const sender = new RepeatSender(config, {
+            isOpen: () => !!tab.session?.open,
+            isAlternateScreen: () => tab.alternateScreenActive,
+            lastOutputAt: () => state.middleware?.lastOutputAt ?? 0,
+            send: payload => this.sendWithoutRecording(tab, state, payload),
+            now: () => Date.now(),
+            setTimer: (callback, delayMs) => setTimeout(callback, delayMs),
+            clearTimer: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
+            onStateChange: snapshot => {
+                if (!snapshot.running && state.repeatSender === sender) {
+                    state.repeatSender = null
+                    this.notifyRepeatEnded(tab, snapshot.stopReason)
+                }
+            },
+        })
+        state.repeatSender = sender
+        sender.start()
+        return sender.state.running || sender.state.stopReason === 'completed'
+    }
+
+    /** Stops the repeated send timer running on a tab, if any */
+    stopRepeatSend (tab: BaseTerminalTabComponent<any>, reason: RepeatStopReason = 'manual'): void {
+        const state = this.states.get(tab)
+        const sender = state?.repeatSender
+        if (!state || !sender) {
+            return
+        }
+        state.repeatSender = null
+        sender.stop(reason)
+        this.notifyRepeatEnded(tab, reason)
+    }
+
+    private notifyRepeatEnded (tab: BaseTerminalTabComponent<any>, reason: RepeatStopReason | null): void {
+        if (reason === 'disconnected') {
+            this.notifications.notice(this.translate.instant(_('Repeated send stopped because "{name}" disconnected'), { name: tab.profile.name }))
+        } else if (reason === 'completed') {
+            this.notifications.notice(this.translate.instant(_('Repeated send finished on "{name}"'), { name: tab.profile.name }))
+        } else if (reason === 'manual') {
+            this.notifications.notice(this.translate.instant(_('Stopped repeated send on "{name}"'), { name: tab.profile.name }))
+        }
+    }
+
+    private sendWithoutRecording (tab: BaseTerminalTabComponent<any>, state: TabState, payload: string): void {
+        state.suppressRecording++
+        try {
+            tab.sendInput(payload)
+        } finally {
+            state.suppressRecording--
+        }
+    }
+
+    private deliverPayloads (targets: BaseTerminalTabComponent<any>[], payloads: string[], delays: number[]): void {
+        for (const target of targets) {
+            const state = this.stateFor(target)
+            payloads.forEach((payload, index) => {
+                const delay = delays[index] ?? 0
+                if (delay > 0) {
+                    const timer = setTimeout(() => {
+                        state.pendingSendTimers.delete(timer)
+                        if (target.session?.open) {
+                            target.sendInput(payload)
+                        }
+                    }, delay)
+                    state.pendingSendTimers.add(timer)
+                } else if (target.session?.open) {
+                    target.sendInput(payload)
+                }
+            })
+        }
+    }
+
+    private clearPendingSendTimers (state: TabState): void {
+        for (const timer of state.pendingSendTimers) {
+            clearTimeout(timer)
+        }
+        state.pendingSendTimers.clear()
+    }
+
+    /** Resolves `${name}` / `${name:default}` placeholders once; returns null if the user cancels */
+    private async resolveCommandPlaceholders (text: string): Promise<string | null> {
+        const placeholders = findPlaceholders(text)
+        if (!placeholders.length) {
+            return text
+        }
+        const values = this.rememberedInputs()
+        for (const placeholder of placeholders) {
+            if (values.has(placeholder.name)) {
+                continue
+            }
+            const value = await this.askForPlaceholder(placeholder)
+            if (value === null) {
+                return null
+            }
+            values.set(placeholder.name, value)
+        }
+        this.rememberInputs(placeholders, values)
+        return fillPlaceholders(text, Object.fromEntries(values))
     }
 
     /** Asks for a placeholder's value with a dialog; null when the dialog is dismissed */
@@ -709,14 +1006,32 @@ export class SessionToolsService {
     private stateFor (tab: BaseTerminalTabComponent<any>): TabState {
         let state = this.states.get(tab)
         if (!state) {
-            state = { middleware: null, encoding: null, openedAt: null, recorder: new CommandRecorder(), inputSubscription: null, manualOverride: null, loggingPaused: false, errorReported: false, suggester: null, suggesterSubscriptions: [], suggestRestTimer: null, suggestLastChange: 0, suggestRefreshQueued: false }
+            state = {
+                middleware: null,
+                encoding: null,
+                openedAt: null,
+                recorder: new CommandRecorder(),
+                inputSubscription: null,
+                sessionClosedSubscription: null,
+                pendingSendTimers: new Set(),
+                repeatSender: null,
+                suppressRecording: 0,
+                manualOverride: null,
+                loggingPaused: false,
+                errorReported: false,
+                suggester: null,
+                suggesterSubscriptions: [],
+                suggestRestTimer: null,
+                suggestLastChange: 0,
+                suggestRefreshQueued: false,
+            }
             this.states.set(tab, state)
         }
         return state
     }
 
     private connectSession (tab: BaseTerminalTabComponent<any>, state: TabState): void {
-        this.disconnectSession(state)
+        this.disconnectSession(tab, state)
         const session: BaseSession|null = tab.session
         if (!session) {
             return
@@ -736,12 +1051,19 @@ export class SessionToolsService {
             if (this.logSettingsFor(tab).logInput) {
                 middleware.writeInput(data)
             }
+            if (state.suppressRecording > 0) {
+                return
+            }
             const typed = data.toString('utf8')
             const line = state.recorder.feed(typed)
             state.suggester?.typed(typed)
             if (line && this.tools.commandHistory.enabled) {
                 this.commandHistory().add({ command: line, at: Date.now(), session: tab.profile.name })
             }
+        })
+        state.sessionClosedSubscription = session.closed$.subscribe(() => {
+            this.clearPendingSendTimers(state)
+            this.stopRepeatSend(tab, 'disconnected')
         })
         this.startSuggesting(tab, state)
 
@@ -750,9 +1072,15 @@ export class SessionToolsService {
         }
     }
 
-    private disconnectSession (state: TabState): void {
+    private disconnectSession (tab: BaseTerminalTabComponent<any>, state: TabState): void {
         state.inputSubscription?.unsubscribe()
         state.inputSubscription = null
+        state.sessionClosedSubscription?.unsubscribe()
+        state.sessionClosedSubscription = null
+        this.clearPendingSendTimers(state)
+        if (state.repeatSender) {
+            this.stopRepeatSend(tab, 'disconnected')
+        }
         this.stopSuggesting(state)
         // also closes the log file, in case the session was not destroyed
         state.middleware?.close()
@@ -896,6 +1224,21 @@ export class SessionToolsService {
         }
     }
 
+    /** Active buffer view without focus/selection guards, for on-demand reads such as saving the current line */
+    private bufferScreenFor (tab: BaseTerminalTabComponent<any>): Screen | null {
+        if (!(tab.frontend instanceof XTermFrontend) || !tab.session?.open || tab.alternateScreenActive) {
+            return null
+        }
+        const xterm = tab.frontend.xterm
+        const buffer = xterm.buffer.active
+        return {
+            cursorX: buffer.cursorX,
+            cursorRow: buffer.baseY + buffer.cursorY,
+            cols: xterm.cols,
+            getLine: row => buffer.getLine(row),
+        }
+    }
+
     private startLoggingInState (tab: BaseTerminalTabComponent<any>, state: TabState): void {
         const middleware = state.middleware
         if (!middleware || middleware.logging) {
@@ -1011,6 +1354,20 @@ export class SessionToolsService {
             case 'session-tools.quick-commands':
                 this.showQuickCommands().catch(() => null)
                 break
+            case 'session-tools.save-quick-command':
+                this.openSaveQuickCommand(this.getFocusedTerminalTab()).catch(() => null)
+                break
+            case 'session-tools.repeat-send': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    if (this.repeatStateFor(tab)) {
+                        this.stopRepeatSend(tab)
+                    } else {
+                        this.openRepeatSend(tab).catch(() => null)
+                    }
+                }
+                break
+            }
             case 'session-tools.command-history':
                 this.showCommandHistory().catch(() => null)
                 break

@@ -80,6 +80,12 @@ export interface QuickCommand {
     addNewLine: boolean
     /** Groups commands in the menus; commands without one sit at the top */
     group?: string
+    /** Send a multi-line command one non-empty line at a time instead of as a whole */
+    lineByLine?: boolean
+    /** Milliseconds to wait between lines when sending line by line */
+    lineDelayMs?: number
+    /** Where the command goes: the current pane, the broadcast sessions, or every tab */
+    scope?: ComposeSendScope
 }
 
 export interface CommandHistoryConfig {

@@ -148,6 +148,21 @@ export function readInput (line: ShownLine, prompt: string[] | null, rowBelow: S
 }
 
 /**
+ * The text after a learned prompt on the current logical line, even if the cursor was moved back
+ * into the middle of the line. Used on demand (e.g. "save current line as quick command").
+ */
+export function readLineAfterPrompt (line: ShownLine, prompt: string[] | null): string | null {
+    if (!prompt || line.cursor < prompt.length || line.cells.length > MAX_LINE_CELLS) {
+        return null
+    }
+    if (!prompt.every((cell, index) => line.cells[index] === cell)) {
+        return null
+    }
+    const text = line.cells.slice(prompt.length).join('').trimEnd()
+    return text.trim() ? text : null
+}
+
+/**
  * The rest of the first command in the history that goes on from what is typed: the commands of
  * the same session before those of the others, a match in case before one out of case. Null when
  * none does, or when what is typed is a command whole.

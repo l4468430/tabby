@@ -1,0 +1,76 @@
+.modal-header
+    h4.modal-title(translate) Repeat send
+
+.modal-body((keydown)='onFormKeydown($event)')
+    .alert.alert-info.py-2.mb-3
+        strong(translate) Target session:
+        |  {{ sessionName }}
+        br
+        small(translate) Runs only in this tab. Stops automatically if the session closes, or when you click it in the status bar.
+
+    .mb-3(*ngIf='quickCommands.length')
+        label.form-label(translate) Fill from a quick command
+        select.form-control([(ngModel)]='selectedCommandIndex', (ngModelChange)='onPickQuickCommand()')
+            option([ngValue]='-1', translate) — Custom command —
+            option(*ngFor='let cmd of quickCommands; let i = index', [ngValue]='i') {{ cmd.group ? (cmd.group + ' › ' + cmd.name) : cmd.name }}
+
+    .mb-3
+        label.form-label(translate) Command
+        textarea.form-control.font-monospace(
+            #commandInput,
+            rows='3',
+            spellcheck='false',
+            [(ngModel)]='text',
+            [placeholder]='"Command to send repeatedly"|translate'
+        )
+
+    .row.g-3.mb-3
+        .col-sm-6
+            label.form-label(translate) Interval (seconds)
+            input.form-control(
+                type='number',
+                [min]='minIntervalSeconds',
+                step='0.5',
+                [(ngModel)]='intervalSeconds'
+            )
+            small.form-text.text-muted(translate) Minimum 0.5 seconds.
+
+        .col-sm-6
+            label.form-label(translate) Repeat count
+            input.form-control(
+                type='number',
+                min='0',
+                step='1',
+                [(ngModel)]='maxRuns'
+            )
+            small.form-text.text-muted(translate) 0 means keep repeating until stopped.
+
+    .mb-2.form-check
+        input.form-check-input#repeat-immediate(type='checkbox', [(ngModel)]='sendImmediately')
+        label.form-check-label(for='repeat-immediate', translate) Send the first time immediately
+
+    .mb-2.form-check
+        input.form-check-input#repeat-wait-quiet(type='checkbox', [(ngModel)]='waitForQuiet')
+        label.form-check-label(for='repeat-wait-quiet', translate) Wait for session output to settle before the next send
+
+    .mb-2.form-check
+        input.form-check-input#repeat-add-newline(type='checkbox', [(ngModel)]='addNewLine')
+        label.form-check-label(for='repeat-add-newline', translate) Send with a line break
+
+    .mb-2.form-check(*ngIf='multiLine || lineByLine')
+        input.form-check-input#repeat-line-by-line(type='checkbox', [(ngModel)]='lineByLine')
+        label.form-check-label(for='repeat-line-by-line', translate) Send multi-line commands one line at a time
+
+    .mb-2.ms-4(*ngIf='lineByLine')
+        label.form-label(translate) Delay between lines (ms)
+        input.form-control(
+            type='number',
+            min='0',
+            step='50',
+            style='max-width: 10rem',
+            [(ngModel)]='lineDelayMs'
+        )
+
+.modal-footer
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
+    button.btn.btn-primary((click)='start()', [disabled]='!canStart', translate) Start

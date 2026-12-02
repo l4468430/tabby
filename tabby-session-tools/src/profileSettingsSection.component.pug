@@ -74,9 +74,11 @@ mixin choice(field, label)
         label.w-100.mb-1(translate) Quick commands of this profile
         small.w-100.text-muted.mb-1(translate) Offered next to the global ones in the menus.
         .d-flex.flex-column.gap-2.w-100(*ngIf='ownCommands.length')
-            .input-group(*ngFor='let command of ownCommands')
-                input.form-control(type='text', placeholder='Name', [(ngModel)]='command.name', (ngModelChange)='commit()')
-                input.form-control(type='text', placeholder='Command', [(ngModel)]='command.command', (ngModelChange)='commit()')
+            .input-group.align-items-start(*ngFor='let command of ownCommands')
+                input.form-control(type='text', [placeholder]='"Name"|translate', [(ngModel)]='command.name', (ngModelChange)='commit()')
+                textarea.form-control.font-monospace([rows]='commandRows(command)', spellcheck='false', [placeholder]='"Command"|translate', [(ngModel)]='command.command', (ngModelChange)='commit()')
+                button.btn.btn-link.btn-sm((click)='editCommand(command)', [ngbTooltip]='"Edit multi-line options and send target"|translate')
+                    i.fas.fa-pen
                 button.btn.btn-link.btn-sm((click)='removeCommand(command)', [ngbTooltip]='"Delete"|translate')
                     i.fas.fa-trash-alt
         button.btn.btn-secondary.btn-sm.align-self-start((click)='addCommand()', translate) New command

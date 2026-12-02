@@ -1,5 +1,5 @@
 import type { CommandEntry } from '../history/commandHistory'
-import { fitRow, logicalLine, pickSuggestion, promptOf, readInput, type Screen } from './suggest'
+import { fitRow, logicalLine, pickSuggestion, promptOf, readInput, readLineAfterPrompt, type Screen } from './suggest'
 
 /** What the suggester needs from the terminal it works for */
 export interface SuggesterHost {
@@ -145,5 +145,14 @@ export class CommandSuggester {
         this.disposed = true
         this.shown = null
         this.host.show(null, () => undefined)
+    }
+
+    /** Reads whatever is currently typed after the learned prompt on the given screen, if recognizable */
+    currentLine (screen: Screen | null): string | null {
+        if (this.disposed || !screen) {
+            return null
+        }
+        const line = logicalLine(screen)
+        return line ? readLineAfterPrompt(line, this.prompt) : null
     }
 }

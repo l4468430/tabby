@@ -137,6 +137,21 @@ export class ComposeBarComponent implements OnInit, OnDestroy {
         setTimeout(() => this.onInput())
     }
 
+    /** Saves the current draft as a quick command, keeping the bar's line-by-line and scope settings */
+    saveAsQuickCommand (): void {
+        if (!this.text.trim()) {
+            return
+        }
+        const compose = this.tools.tools.compose
+        this.tools.openSaveQuickCommand(this.tab, {
+            command: this.text,
+            addNewLine: true,
+            lineByLine: compose.lineByLine || undefined,
+            lineDelayMs: compose.lineByLine ? compose.lineDelayMs : undefined,
+            scope: this.scope !== 'pane' ? this.scope : undefined,
+        }).catch(() => null)
+    }
+
     onKeydown (event: KeyboardEvent): void {
         // Enter that merely confirms an input method's candidate must not send anything
         if (event.isComposing) {

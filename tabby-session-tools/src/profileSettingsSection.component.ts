@@ -1,4 +1,6 @@
 import { Component, Injectable, OnInit, Type } from '@angular/core'
+import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { ConfigService } from 'tabby-core'
 import { ProfileSettingsSectionComponent, ProfileSettingsSectionProvider } from 'tabby-settings'
 
@@ -11,6 +13,7 @@ import {
     setProfileSettings,
 } from './api'
 import { DEFAULT_ENCODING, ENCODINGS, normalizeEncoding } from './middleware/encodingMiddleware'
+import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
 
 /** The "Session tools" section of the profile editing dialog */
 @Component({
@@ -25,7 +28,10 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
     /** The encodings other than UTF-8, which is what an empty setting means and is offered as that */
     encodings = ENCODINGS.filter(info => info.id !== DEFAULT_ENCODING)
 
-    constructor (config: ConfigService) {
+    constructor (
+        private config: ConfigService,
+        private ngbModal: NgbModal,
+    ) {
         const log = getSessionToolsConfig(config).log
         this.globalDirectory = log.directory
         this.globalPattern = log.fileNamePattern
@@ -56,6 +62,31 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
     removeCommand (command: QuickCommand): void {
         this.ownCommands = this.ownCommands.filter(x => x !== command)
         this.commit()
+    }
+
+    commandRows (command: QuickCommand): number {
+        const lines = command.command.split(/\r\n?|\n/).length
+        return Math.min(3, Math.max(1, lines))
+    }
+
+    async editCommand (command: QuickCommand): Promise<void> {
+        const modal = this.ngbModal.open(QuickCommandModalComponent)
+        const instance = modal.componentInstance as QuickCommandModalComponent
+        instance.title = _('Edit quick command')
+        instance.command = { ...command }
+        const all = [...getSessionToolsConfig(this.config).quickCommands, ...this.ownCommands]
+        instance.existingGroups = [...new Set(all.map(item => item.group?.trim()).filter((g): g is string => !!g))]
+        instance.allowDestination = false
+
+        const result: QuickCommandModalResult | null = await modal.result.catch(() => null)
+        if (!result) {
+            return
+        }
+        const index = this.ownCommands.indexOf(command)
+        if (index !== -1) {
+            this.ownCommands = this.ownCommands.map((item, i) => (i === index ? result.command : item))
+            this.commit()
+        }
     }
 }
 

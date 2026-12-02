@@ -49,4 +49,12 @@
                 span.ms-1.badge.badge-secondary {{ broadcastCount }}
             button.dropdown-item((click)='setScope("all")', [class.active]='scope === "all"', translate) Send to all tabs
 
+    button.btn.btn-sm.btn-link.compose-save-quick(
+        (click)='saveAsQuickCommand()',
+        [disabled]='!text.trim()',
+        [ngbTooltip]='"Save as quick command"|translate',
+        placement='top'
+    )
+        i.fas.fa-bookmark
+
     button.btn.btn-sm.btn-primary.compose-send((click)='send()', translate) Send

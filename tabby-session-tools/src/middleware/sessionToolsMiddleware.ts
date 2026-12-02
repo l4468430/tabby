@@ -12,6 +12,8 @@ export class SessionToolsMiddleware extends SessionMiddleware {
     private logger: OutputLogger | null = null
     private processor: LineProcessor | null = null
     private decoder = new StringDecoder('utf8')
+    /** When the session last printed anything (Date.now()); 0 before the first output */
+    lastOutputAt = 0
 
     /** Whether a log file is currently being written */
     get logging (): boolean {
@@ -33,6 +35,7 @@ export class SessionToolsMiddleware extends SessionMiddleware {
     }
 
     feedFromSession (data: Buffer): void {
+        this.lastOutputAt = Date.now()
         this.logger?.writeOutput(data)
         if (this.processor) {
             this.processor.push(this.decoder.write(data))

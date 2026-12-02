@@ -1,0 +1,78 @@
+.modal-header
+    h4.modal-title {{ title | translate }}
+
+.modal-body((keydown)='onFormKeydown($event)')
+    .mb-3
+        label.form-label(translate) Name
+        input.form-control(
+            #nameInput,
+            type='text',
+            [(ngModel)]='name',
+            (keyup.enter)='save()',
+            [placeholder]='"Name"|translate'
+        )
+
+    .mb-3
+        label.form-label(translate) Command
+        textarea.form-control.font-monospace(
+            rows='4',
+            spellcheck='false',
+            [(ngModel)]='commandText',
+            [placeholder]='"Command (multi-line supported)"|translate'
+        )
+        small.form-text.text-muted
+            span(translate) Supports multiple lines and placeholders such as
+            code.ms-1 &#36;&#123;name&#125;
+            |  / 
+            code &#36;&#123;name:default&#125;
+            | . 
+            span(translate) Press Ctrl+Enter to save.
+
+    .row.g-3.mb-3
+        .col-sm-6
+            label.form-label(translate) Group
+            input.form-control(
+                type='text',
+                list='session-tools-quick-groups',
+                [(ngModel)]='group',
+                (keyup.enter)='save()',
+                [placeholder]='"Optional group name"|translate'
+            )
+            datalist#session-tools-quick-groups
+                option(*ngFor='let item of existingGroups', [value]='item')
+
+        .col-sm-6
+            label.form-label(translate) Send to
+            select.form-control([(ngModel)]='scope')
+                option(value='pane', translate) Current pane
+                option(value='broadcast', translate) Broadcast sessions
+                option(value='all', translate) All open tabs
+
+    .mb-2.form-check
+        input.form-check-input#quick-add-newline(type='checkbox', [(ngModel)]='addNewLine')
+        label.form-check-label(for='quick-add-newline', translate) Send with a line break
+
+    .mb-2.form-check
+        input.form-check-input#quick-line-by-line(type='checkbox', [(ngModel)]='lineByLine')
+        label.form-check-label(for='quick-line-by-line', translate) Send multi-line commands one line at a time
+
+    .mb-3.ms-4(*ngIf='lineByLine')
+        label.form-label(translate) Delay between lines (ms)
+        input.form-control(
+            type='number',
+            min='0',
+            step='50',
+            style='max-width: 10rem',
+            [(ngModel)]='lineDelayMs'
+        )
+
+    .mb-2(*ngIf='allowDestination')
+        label.form-label(translate) Save to
+        select.form-control([(ngModel)]='destination', [disabled]='!canSaveToProfile')
+            option(value='global', translate) Global quick commands
+            option(value='profile', *ngIf='canSaveToProfile') {{ 'This profile' | translate }} ({{ profileName }})
+        small.form-text.text-muted(*ngIf='!canSaveToProfile', translate) Unsaved sessions can only save to global quick commands.
+
+.modal-footer
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
+    button.btn.btn-primary((click)='save()', [disabled]='!canSave', translate) Save

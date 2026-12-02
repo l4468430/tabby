@@ -1,16 +1,19 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Component, HostBinding } from '@angular/core'
+import { Component, HostBinding, OnDestroy } from '@angular/core'
+import { Subscription } from 'rxjs'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { AppService, ConfigService, NotificationsService, PlatformService, PromptModalComponent, TranslateService } from 'tabby-core'
 import { SettingsTabComponent } from 'tabby-settings'
 
-import { getSessionToolsConfig, type HighlightRule, type QuickCommand, type SessionToolsConfig } from '../api'
+import { getSessionToolsConfig, type ComposeSendScope, type HighlightRule, type QuickCommand, type SessionToolsConfig } from '../api'
 import { ComposeHistoryService } from '../compose/composeHistory.service'
 import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
 import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
 import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
+import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand } from '../quick/quickSend'
+import { QuickCommandModalComponent, QuickCommandModalResult } from '../quick/quickCommandModal.component'
 import { SessionToolsService } from '../sessionTools.service'
 import { downloadJson, uploadJson } from './jsonTransfer'
 import { applySettings } from './applySettings'
@@ -45,7 +48,7 @@ const SAMPLE_CONTEXT: LogFileNameContext = {
 @Component({
     templateUrl: './sessionToolsSettingsTab.component.pug',
 })
-export class SessionToolsSettingsTabComponent {
+export class SessionToolsSettingsTabComponent implements OnDestroy {
     @HostBinding('class.content-box') true = true
     cfg: SessionToolsConfig
 
@@ -67,6 +70,9 @@ export class SessionToolsSettingsTabComponent {
     /** How many commands the history holds right now */
     commandHistoryCount = 0
 
+    private configSubscription: Subscription
+    private committingQuickCommands = false
+
     constructor (
         public config: ConfigService,
         private platform: PlatformService,
@@ -84,6 +90,15 @@ export class SessionToolsSettingsTabComponent {
             this.autoStartTypes[type] = this.cfg.log.autoStartTypes.includes(type)
         }
         this.readCommandHistoryCount()
+        this.configSubscription = this.config.changed$.subscribe(() => {
+            if (!this.committingQuickCommands) {
+                this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
+            }
+        })
+    }
+
+    ngOnDestroy (): void {
+        this.configSubscription.unsubscribe()
     }
 
     readCommandHistoryCount (): void {
@@ -253,13 +268,9 @@ export class SessionToolsSettingsTabComponent {
         }
         const commands: QuickCommand[] = []
         for (const item of Array.isArray(data) ? data : []) {
-            if (item && typeof item === 'object' && typeof item.command === 'string' && item.command) {
-                commands.push({
-                    name: typeof item.name === 'string' && item.name ? item.name : item.command,
-                    command: item.command,
-                    addNewLine: item.addNewLine !== false,
-                    group: typeof item.group === 'string' && item.group ? item.group : undefined,
-                })
+            const normalized = normalizeQuickCommand(item)
+            if (normalized) {
+                commands.push(normalized)
             }
         }
         if (!commands.length) {
@@ -293,8 +304,13 @@ export class SessionToolsSettingsTabComponent {
     }
 
     commitQuickCommands (): void {
-        this.cfg.quickCommands = this.quickCommands
-        this.save()
+        this.committingQuickCommands = true
+        try {
+            this.cfg.quickCommands = this.quickCommands
+            this.save()
+        } finally {
+            this.committingQuickCommands = false
+        }
     }
 
     addQuickCommand (): void {
@@ -310,6 +326,71 @@ export class SessionToolsSettingsTabComponent {
     setAddNewLine (command: QuickCommand, addNewLine: boolean): void {
         command.addNewLine = addNewLine
         this.commitQuickCommands()
+    }
+
+    setQuickCommandScope (command: QuickCommand, scope: ComposeSendScope): void {
+        if (scope === 'pane') {
+            Reflect.deleteProperty(command, 'scope')
+        } else {
+            command.scope = scope
+        }
+        this.commitQuickCommands()
+    }
+
+    toggleQuickLineByLine (command: QuickCommand): void {
+        if (command.lineByLine) {
+            Reflect.deleteProperty(command, 'lineByLine')
+            Reflect.deleteProperty(command, 'lineDelayMs')
+        } else {
+            command.lineByLine = true
+            command.lineDelayMs ??= DEFAULT_QUICK_LINE_DELAY_MS
+        }
+        this.commitQuickCommands()
+    }
+
+    quickCommandRows (command: QuickCommand): number {
+        const lines = command.command.split(/\r\n?|\n/).length
+        return Math.min(3, Math.max(1, lines))
+    }
+
+    quickCommandMeta (command: QuickCommand): string {
+        const parts: string[] = []
+        if (isMultiLineCommand(command.command)) {
+            const count = command.command.replace(/\r\n?/g, '\n').split('\n').length
+            parts.push(this.translate.instant(_('{count} lines'), { count }))
+        }
+        if (command.lineByLine) {
+            const delay = command.lineDelayMs ?? DEFAULT_QUICK_LINE_DELAY_MS
+            parts.push(this.translate.instant(_('Line by line · {ms} ms'), { ms: delay }))
+        }
+        if (command.scope === 'broadcast') {
+            parts.push(this.translate.instant(_('Broadcast sessions')))
+        } else if (command.scope === 'all') {
+            parts.push(this.translate.instant(_('All open tabs')))
+        }
+        if (!command.addNewLine) {
+            parts.push(this.translate.instant(_('No line break')))
+        }
+        return parts.join(' · ')
+    }
+
+    async editQuickCommand (command: QuickCommand): Promise<void> {
+        const modal = this.ngbModal.open(QuickCommandModalComponent)
+        const instance = modal.componentInstance as QuickCommandModalComponent
+        instance.title = _('Edit quick command')
+        instance.command = { ...command }
+        instance.existingGroups = [...new Set(this.quickCommands.map(item => item.group?.trim()).filter((g): g is string => !!g))]
+        instance.allowDestination = false
+
+        const result: QuickCommandModalResult | null = await modal.result.catch(() => null)
+        if (!result) {
+            return
+        }
+        const index = this.quickCommands.indexOf(command)
+        if (index !== -1) {
+            this.quickCommands = this.quickCommands.map((item, i) => (i === index ? result.command : item))
+            this.commitQuickCommands()
+        }
     }
 
     setAutoStart (type: string, enabled: boolean): void {

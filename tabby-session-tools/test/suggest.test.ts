@@ -318,3 +318,17 @@ test('after the suggester is disposed, a look at the screen queued before is not
     h.suggester.refresh()
     assert.equal(h.state.screenReads, 0)
 })
+
+test('currentLine reads the typed text after the learned prompt even when the cursor is in the middle', () => {
+    const h = harness()
+    assert.equal(h.suggester.currentLine(show([row(`${PROMPT}ls -la`)], PROMPT.length + 6)), null)
+    atPrompt(h)
+    // cursor at end
+    assert.equal(h.suggester.currentLine(show([row(`${PROMPT}git commit -m hi`)], PROMPT.length + 16)), 'git commit -m hi')
+    // cursor in the middle of the command
+    assert.equal(h.suggester.currentLine(show([row(`${PROMPT}git commit -m hi`)], PROMPT.length + 4)), 'git commit -m hi')
+    // empty input at prompt
+    assert.equal(h.suggester.currentLine(show([row(PROMPT)], PROMPT.length)), null)
+    // prompt does not match
+    assert.equal(h.suggester.currentLine(show([row('other> ls')], 9)), null)
+})
