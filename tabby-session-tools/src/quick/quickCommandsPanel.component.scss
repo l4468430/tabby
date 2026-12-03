@@ -1,0 +1,221 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+    box-sizing: border-box;
+    color: var(--bs-body-color, #e6e6e6);
+    background: var(--theme-bg-more, #1e1e1e);
+}
+
+:host(.host-floating) {
+    position: fixed;
+    z-index: 1030;
+    border: 1px solid var(--theme-bg-more-2, rgba(255, 255, 255, 0.14));
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+}
+
+:host(.host-docked) {
+    position: relative;
+    flex: 0 0 auto;
+    height: 100%;
+    z-index: 20;
+    border-left: 1px solid var(--theme-bg-more-2, rgba(255, 255, 255, 0.12));
+    overflow: hidden;
+}
+
+.qcp-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    position: relative;
+}
+
+.qcp-titlebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    background: var(--theme-bg-more-2, #252526);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+
+    &.draggable {
+        cursor: grab;
+
+        &:active {
+            cursor: grabbing;
+        }
+    }
+}
+
+.qcp-title {
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.qcp-icon-btn {
+    padding: 2px 5px;
+    line-height: 1;
+    color: inherit;
+    opacity: 0.72;
+    text-decoration: none;
+
+    &:hover {
+        opacity: 1;
+    }
+}
+
+.qcp-compact-stop {
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.qcp-actions {
+    padding: 6px 8px 4px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.qcp-action-btn {
+    white-space: nowrap;
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.qcp-icon-action {
+    padding: 2px 7px;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.qcp-search-row {
+    padding: 4px 8px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+
+    input {
+        min-width: 0;
+    }
+}
+
+.qcp-group-select {
+    width: auto;
+    max-width: 8rem;
+    flex-shrink: 0;
+}
+
+.qcp-list {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.qcp-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 6px 8px;
+    background: rgba(255, 255, 255, 0.03);
+    color: inherit;
+    cursor: pointer;
+    transition: background 0.1s ease, border-color 0.1s ease;
+
+    &:hover, &.active {
+        background: rgba(13, 110, 253, 0.24);
+        border-color: rgba(13, 110, 253, 0.55);
+    }
+}
+
+.qcp-item-name {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.qcp-item-group {
+    font-size: 10px;
+    font-weight: 500;
+    flex-shrink: 0;
+}
+
+.qcp-item-preview {
+    font-size: 11px;
+    opacity: 0.68;
+    margin-top: 2px;
+}
+
+.qcp-empty {
+    padding: 18px 10px;
+    text-align: center;
+}
+
+.qcp-dock-collapsed {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 100%;
+    padding: 8px 2px;
+    background: var(--theme-bg-more-2, #252526);
+}
+
+.qcp-mini-stop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 4px 4px;
+    font-size: 10px;
+    line-height: 1.2;
+}
+
+.qcp-mini-count {
+    margin-top: 2px;
+    font-weight: 700;
+}
+
+.qcp-resize-se {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+
+    &::after {
+        content: '';
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 7px;
+        height: 7px;
+        border-right: 2px solid rgba(255, 255, 255, 0.28);
+        border-bottom: 2px solid rgba(255, 255, 255, 0.28);
+    }
+}
+
+.qcp-resize-w {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    cursor: ew-resize;
+    z-index: 5;
+
+    &:hover {
+        background: rgba(13, 110, 253, 0.45);
+    }
+}

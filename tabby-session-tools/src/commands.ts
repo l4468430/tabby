@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import {
-    AppService,
     BaseTabComponent,
     Command,
     CommandContext,
@@ -11,10 +10,10 @@ import {
     ToolbarButtonProvider,
     TranslateService,
 } from 'tabby-core'
-import { SettingsTabComponent } from 'tabby-settings'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
 
 import { quickCommandPreview } from './quick/quickSend'
+import { QuickCommandsPanelService } from './quick/quickCommandsPanel.service'
 import { SessionToolsService } from './sessionTools.service'
 
 /** The terminal pane a command should act on: the focused one inside a split */
@@ -45,8 +44,7 @@ export class QuickCommandsProvider extends CommandProvider {
 @Injectable()
 export class QuickCommandsToolbarButton extends ToolbarButtonProvider {
     constructor (
-        private tools: SessionToolsService,
-        private app: AppService,
+        private panel: QuickCommandsPanelService,
         private translate: TranslateService,
     ) {
         super()
@@ -57,24 +55,7 @@ export class QuickCommandsToolbarButton extends ToolbarButtonProvider {
             icon: require('./icons/bolt.svg'),
             title: this.translate.instant(_('Quick commands')),
             weight: 9,
-            // The toolbar takes a click and nothing else: the list of commands opens as with the
-            // hotkey, rebuilt each time, so that it has the commands as they are set up now.
-            click: () => this.showQuickCommands(),
+            click: () => this.panel.toggle(),
         }]
-    }
-
-    /** Shows the quick commands of the terminal being worked in, to pick one from; the settings, when none are set up */
-    private async showQuickCommands (): Promise<void> {
-        const pane = terminalPaneIn(this.app.activeTab ?? undefined)
-        const commands = pane ? this.tools.quickCommandsFor(pane) : this.tools.quickCommands()
-        if (commands.length) {
-            await this.tools.showQuickCommands()
-        } else {
-            this.openSettings()
-        }
-    }
-
-    private openSettings (): void {
-        this.app.openNewTabRaw({ type: SettingsTabComponent, inputs: { activeTab: 'session-tools' } })
     }
 }

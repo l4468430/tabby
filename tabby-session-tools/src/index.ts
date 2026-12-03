@@ -22,6 +22,8 @@ import { PlaceholderModalComponent } from './quick/placeholderModal.component'
 import { QuickCommandBarComponent } from './quick/quickCommandBar.component'
 import { QuickCommandBarFooterProvider } from './quick/quickCommandBarFooterProvider'
 import { QuickCommandModalComponent } from './quick/quickCommandModal.component'
+import { QuickCommandsPanelComponent } from './quick/quickCommandsPanel.component'
+import { QuickCommandsPanelService } from './quick/quickCommandsPanel.service'
 import { RepeatSendModalComponent } from './repeat/repeatSendModal.component'
 import { AiApproveModalComponent } from './ai/aiApproveModal.component'
 import { HotkeyPresetModalComponent } from './hotkeyPresetModal.component'
@@ -52,6 +54,7 @@ import { SessionToolsService } from './sessionTools.service'
         { provide: TerminalTabFooterProvider, useClass: ComposeBarFooterProvider, multi: true },
         { provide: CommandProvider, useClass: QuickCommandsProvider, multi: true },
         { provide: ToolbarButtonProvider, useClass: QuickCommandsToolbarButton, multi: true },
+        QuickCommandsPanelService,
         { provide: LOG_VIEWER_SOURCE, useExisting: SessionToolsService },
         { provide: StatusBarItemProvider, useClass: SessionToolsStatusBar, multi: true },
         { provide: TabTooltipProvider, useClass: SessionToolsTabTooltip, multi: true },
@@ -64,14 +67,16 @@ import { SessionToolsService } from './sessionTools.service'
         PlaceholderModalComponent,
         QuickCommandBarComponent,
         QuickCommandModalComponent,
+        QuickCommandsPanelComponent,
         RepeatSendModalComponent,
         AiApproveModalComponent,
         LogViewerTabComponent,
     ],
 })
 export default class SessionToolsModule { // eslint-disable-line @typescript-eslint/no-extraneous-class
-    // Eagerly instantiate AiBridgeService so the local MCP server starts automatically on boot when enabled in config.
-    constructor (aiBridge: AiBridgeService) {
+    // Eagerly instantiate AiBridgeService (cold-boot autostart) and QuickCommandsPanelService (hotkey listener).
+    constructor (aiBridge: AiBridgeService, _quickPanel: QuickCommandsPanelService) {
+        void _quickPanel
         aiBridge.syncServer().catch(() => null)
     }
 }

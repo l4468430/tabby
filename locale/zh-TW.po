@@ -4227,3 +4227,107 @@ msgstr "這樣的預留位置會在執行時詢問取值。每個設定檔也可
 #: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
 msgid "Restart server"
 msgstr "重新啟動服務"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Record"
+msgstr "錄製"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Stop"
+msgstr "停止"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Rec"
+msgstr "錄製"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Recording ({count})"
+msgstr "錄製中 ({count})"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Record commands"
+msgstr "錄製命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Recording commands on \"{name}\""
+msgstr "正在「{name}」上錄製命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Start recording commands in this terminal"
+msgstr "開始在目前終端錄製命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Open a terminal before recording commands"
+msgstr "請先開啟一個終端再錄製命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Stop recording and save as quick command"
+msgstr "停止錄製並儲存為快捷命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Not currently recording commands"
+msgstr "目前未在錄製命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Discard recording"
+msgstr "放棄錄製"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "No commands were recorded"
+msgstr "未錄製到任何命令"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Command recording discarded"
+msgstr "已放棄命令錄製"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Start or stop recording commands"
+msgstr "開始或停止錄製命令"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Stop recording commands ({count})"
+msgstr "停止錄製命令 ({count})"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Recording commands ({count} captured) - click to stop and save"
+msgstr "正在錄製命令（已記錄 {count} 條）- 點擊停止並儲存"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Recording commands in \"{name}\" - click to view"
+msgstr "正在「{name}」中錄製命令 - 點擊檢視"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "Recording commands in {count} sessions - click to view"
+msgstr "正在 {count} 個工作階段中錄製命令 - 點擊檢視"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Dock to right side"
+msgstr "停靠到右側"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Float as overlay"
+msgstr "切換為自由懸浮"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Collapse quick commands"
+msgstr "收合快捷命令面板"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Expand quick commands"
+msgstr "展開快捷命令面板"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Filter quick commands…"
+msgstr "搜尋快捷命令…"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "No matching quick commands"
+msgstr "沒有符合的快捷命令"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "No quick commands yet. Click Record or + to create one."
+msgstr "還沒有快捷命令，可點擊上方「錄製」或「+」建立。"
+
+#: tabby-terminal/src/components/findDialog.component.pug
+msgid "Recent searches"
+msgstr "最近的搜尋"

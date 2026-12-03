@@ -1,0 +1,160 @@
+.qcp-shell(*ngIf='visible')
+    .qcp-resize-w(*ngIf='layout.mode === "docked" && !layout.collapsed', (pointerdown)='startDockResize($event)')
+
+    .qcp-dock-collapsed(*ngIf='layout.mode === "docked" && layout.collapsed')
+        button.btn.btn-sm.btn-link.qcp-icon-btn(
+            type='button',
+            (click)='toggleCollapse()',
+            [ngbTooltip]='"Expand quick commands"|translate',
+            placement='left'
+        )
+            i.fas.fa-bolt.text-warning
+        button.btn.btn-sm.btn-danger.qcp-mini-stop(
+            *ngIf='recordingTab',
+            type='button',
+            (click)='stopRecording()',
+            [ngbTooltip]='"Stop recording and save as quick command"|translate',
+            placement='left'
+        )
+            i.fas.fa-stop
+            span.qcp-mini-count {{ recordedCount }}
+        button.btn.btn-sm.btn-link.qcp-icon-btn.mt-auto(
+            type='button',
+            (click)='toggleMode()',
+            [ngbTooltip]='"Float as overlay"|translate',
+            placement='left'
+        )
+            i.fas.fa-window-restore
+        button.btn.btn-sm.btn-link.qcp-icon-btn(
+            type='button',
+            (click)='close()',
+            [ngbTooltip]='"Close"|translate',
+            placement='left'
+        )
+            i.fas.fa-times
+
+    ng-container(*ngIf='!(layout.mode === "docked" && layout.collapsed)')
+        .qcp-titlebar(
+            [class.draggable]='layout.mode === "floating"',
+            (pointerdown)='startDrag($event)',
+            (dblclick)='toggleCollapse()'
+        )
+            .qcp-title.d-flex.align-items-center.gap-1.text-truncate
+                i.fas.fa-bolt.text-warning
+                span.qcp-title-text(translate) Quick commands
+                span.badge.bg-danger.ms-1(*ngIf='layout.collapsed && recordingTab') {{ recordedCount }}
+            .qcp-win-controls.d-flex.align-items-center.gap-1((pointerdown)='$event.stopPropagation()')
+                button.btn.btn-sm.btn-danger.qcp-compact-stop(
+                    *ngIf='layout.collapsed && recordingTab',
+                    type='button',
+                    (click)='stopRecording()',
+                    [ngbTooltip]='"Stop recording and save as quick command"|translate',
+                    placement='bottom'
+                )
+                    i.fas.fa-stop
+                button.btn.btn-sm.btn-link.qcp-icon-btn(
+                    type='button',
+                    (click)='toggleMode()',
+                    [ngbTooltip]='(layout.mode === "floating" ? "Dock to right side" : "Float as overlay")|translate',
+                    placement='bottom'
+                )
+                    i.fas([ngClass]='layout.mode === "floating" ? "fa-columns" : "fa-window-restore"')
+                button.btn.btn-sm.btn-link.qcp-icon-btn(
+                    type='button',
+                    (click)='toggleCollapse()',
+                    [ngbTooltip]='(layout.collapsed ? "Expand quick commands" : "Collapse quick commands")|translate',
+                    placement='bottom'
+                )
+                    i.fas([ngClass]='layout.collapsed ? "fa-chevron-down" : "fa-minus"')
+                button.btn.btn-sm.btn-link.qcp-icon-btn(
+                    type='button',
+                    (click)='close()',
+                    [ngbTooltip]='"Close"|translate',
+                    placement='bottom'
+                )
+                    i.fas.fa-times
+
+        ng-container(*ngIf='!layout.collapsed')
+            .qcp-actions.d-flex.align-items-center.gap-1
+                button.btn.btn-sm.btn-outline-danger.qcp-action-btn(
+                    *ngIf='!recordingTab',
+                    type='button',
+                    [disabled]='!canRecord',
+                    [ngbTooltip]='(canRecord ? "Start recording commands in this terminal" : "Open a terminal before recording commands")|translate',
+                    placement='bottom',
+                    (click)='startRecording()'
+                )
+                    i.fas.fa-circle.me-1
+                    span(translate) Record
+                button.btn.btn-sm.btn-danger.qcp-action-btn(
+                    *ngIf='recordingTab',
+                    type='button',
+                    disabled
+                )
+                    i.fas.fa-circle.me-1
+                    span {{ 'Recording ({count})' | translate:{ count: recordedCount } }}
+                button.btn.btn-sm.qcp-action-btn(
+                    type='button',
+                    [ngClass]='recordingTab ? "btn-danger" : "btn-secondary"',
+                    [disabled]='!recordingTab',
+                    [ngbTooltip]='(recordingTab ? "Stop recording and save as quick command" : "Not currently recording commands")|translate',
+                    placement='bottom',
+                    (click)='stopRecording()'
+                )
+                    i.fas.fa-stop.me-1
+                    span(translate) Stop
+                button.btn.btn-sm.btn-secondary.qcp-icon-action(
+                    *ngIf='recordingTab',
+                    type='button',
+                    [ngbTooltip]='"Discard recording"|translate',
+                    placement='bottom',
+                    (click)='discardRecording()'
+                )
+                    i.fas.fa-times
+                button.btn.btn-sm.btn-secondary.qcp-icon-action.ms-auto(
+                    type='button',
+                    [ngbTooltip]='"Save as quick command"|translate',
+                    placement='bottom',
+                    (click)='addCommand()'
+                )
+                    i.fas.fa-plus
+
+            .qcp-search-row.d-flex.align-items-center.gap-1
+                input.form-control.form-control-sm.flex-grow-1(
+                    #filterInput,
+                    type='text',
+                    [(ngModel)]='filter',
+                    (ngModelChange)='onFilterChange()',
+                    (keydown)='onSearchKeydown($event)',
+                    [placeholder]='"Filter quick commands…"|translate'
+                )
+                select.form-control.form-control-sm.qcp-group-select(
+                    *ngIf='groups.length',
+                    [(ngModel)]='selectedGroup',
+                    (ngModelChange)='onFilterChange()',
+                    [ngbTooltip]='"Filter quick commands by group"|translate',
+                    placement='bottom'
+                )
+                    option(value='', translate) All groups
+                    option([value]='ungroupedFilter', *ngIf='hasUngrouped', translate) Ungrouped
+                    option(*ngFor='let group of groups', [value]='group') {{ group }}
+
+            .qcp-list
+                button.qcp-item(
+                    *ngFor='let cmd of filteredCommands; let i = index; trackBy: trackByIndex',
+                    type='button',
+                    [class.active]='i === selectedIndex',
+                    (click)='run(cmd)',
+                    [ngbTooltip]='preview(cmd, 160)',
+                    placement='left'
+                )
+                    .qcp-item-top.d-flex.align-items-center.gap-1
+                        span.qcp-item-name.text-truncate {{ cmd.name }}
+                        span.badge.bg-secondary.qcp-item-group.ms-auto(*ngIf='cmd.group?.trim()') {{ cmd.group }}
+                    .qcp-item-preview.text-truncate.font-monospace {{ preview(cmd, 80) }}
+
+                .qcp-empty.text-muted.small(*ngIf='!filteredCommands.length')
+                    span(*ngIf='allCommands.length', translate) No matching quick commands
+                    span(*ngIf='!allCommands.length', translate) No quick commands yet. Click Record or + to create one.
+
+            .qcp-resize-se(*ngIf='layout.mode === "floating"', (pointerdown)='startFloatResize($event)')

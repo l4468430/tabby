@@ -43,10 +43,10 @@ import {
     cleanCapturedCommand,
     quickCommandDelays,
     quickCommandPayloads,
-    quickCommandPreview,
     suggestedQuickCommandName,
 } from './quick/quickSend'
 import { PlaceholderModalComponent, PlaceholderModalResult } from './quick/placeholderModal.component'
+import { isLikelyPasswordPrompt, MacroRecorder } from './quick/macroRecorder'
 import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
 import { RepeatSendConfig, RepeatSender, RepeatSendState, RepeatStopReason } from './repeat/repeatSender'
 import { RepeatSendModalComponent, RepeatSendModalResult } from './repeat/repeatSendModal.component'
@@ -104,6 +104,8 @@ interface TabState {
     openedAt: number | null
     /** Collects the line being typed, for the command history */
     recorder: CommandRecorder
+    /** Records a sequence of submitted commands on demand to save as a quick command */
+    macroRecorder: MacroRecorder | null
     inputSubscription: Subscription | null
     sessionClosedSubscription: Subscription | null
     /** Delayed line-by-line writes waiting to be sent to this tab */
@@ -147,6 +149,8 @@ export class SessionToolsService {
     capsLock = false
     numLock = false
     private loggingChanged = new Subject<BaseTerminalTabComponent<any>>()
+    private commandRecordingChanged = new Subject<BaseTerminalTabComponent<any>>()
+    private quickCommandsRequested = new Subject<void>()
     private broadcastTabs = new Set<BaseTerminalTabComponent<any>>()
     private broadcastChanged = new Subject<void>()
     private logger: Logger
@@ -154,6 +158,16 @@ export class SessionToolsService {
     /** Emits a tab whenever logging for it starts or stops */
     get loggingChanged$ (): Observable<BaseTerminalTabComponent<any>> {
         return this.loggingChanged.asObservable()
+    }
+
+    /** Emits a tab whenever command recording for it starts, captures a command, or stops */
+    get commandRecordingChanged$ (): Observable<BaseTerminalTabComponent<any>> {
+        return this.commandRecordingChanged.asObservable()
+    }
+
+    /** Emits when the user asks to open or focus the quick commands panel (e.g. via hotkey) */
+    get quickCommandsRequested$ (): Observable<void> {
+        return this.quickCommandsRequested.asObservable()
     }
 
     /** Emits whenever sessions are added to or removed from the broadcast set */
@@ -442,22 +456,98 @@ export class SessionToolsService {
         this.deliverPayloads(targets, payloads, delays)
     }
 
-    /** Lets the user pick a quick command from a list */
-    async showQuickCommands (): Promise<void> {
-        // pick the pane now: the list takes the focus while it is open
-        const target = this.getFocusedTerminalTab()
-        const commands = target ? this.quickCommandsFor(target) : this.quickCommands()
-        if (!commands.length) {
-            this.notifications.notice(this.translate.instant(_('No quick commands configured yet')))
+    /** Opens or focuses the non-blocking floating/dockable quick commands panel */
+    showQuickCommands (): void {
+        this.quickCommandsRequested.next()
+    }
+
+    /** Whether command macro recording is active on a tab */
+    isRecordingCommands (tab: BaseTerminalTabComponent<any>): boolean {
+        return this.states.get(tab)?.macroRecorder?.active ?? false
+    }
+
+    /** Number of commands captured so far in a tab's active recording */
+    recordedCommandCount (tab: BaseTerminalTabComponent<any>): number {
+        return this.states.get(tab)?.macroRecorder?.count ?? 0
+    }
+
+    /** All terminal tabs currently recording commands */
+    activeRecordingTabs (): { tab: BaseTerminalTabComponent<any>, count: number }[] {
+        const active: { tab: BaseTerminalTabComponent<any>, count: number }[] = []
+        for (const [tab, state] of this.states) {
+            if (state.macroRecorder?.active) {
+                active.push({ tab, count: state.macroRecorder.count })
+            }
+        }
+        return active
+    }
+
+    /** Starts recording submitted commands on a terminal tab so they can be saved as a quick command */
+    startCommandRecording (tab: BaseTerminalTabComponent<any> | null = this.getFocusedTerminalTab()): boolean {
+        if (!tab?.session?.open) {
+            this.notifications.notice(this.translate.instant(_('Open a terminal before recording commands')))
+            return false
+        }
+        const state = this.stateFor(tab)
+        state.macroRecorder ??= new MacroRecorder({
+            readScreenLine: () => state.suggester?.currentLine(this.bufferScreenFor(tab)) ?? null,
+            isPasswordPrompt: () => {
+                if (!(tab.frontend instanceof XTermFrontend)) {
+                    return false
+                }
+                const buf = tab.frontend.xterm.buffer.active
+                const lineText = buf.getLine(buf.baseY + buf.cursorY)?.translateToString(true) ?? ''
+                return isLikelyPasswordPrompt(lineText)
+            },
+            isAlternateScreen: () => tab.alternateScreenActive,
+        })
+        state.macroRecorder.start()
+        this.commandRecordingChanged.next(tab)
+        this.notifications.notice(this.translate.instant(_('Recording commands on "{name}"'), { name: tab.profile.name }))
+        tab.frontend?.focus()
+        return true
+    }
+
+    /** Stops command recording and opens the Save as Quick Command dialog with the captured lines */
+    async stopCommandRecording (tab: BaseTerminalTabComponent<any> | null = this.getFocusedTerminalTab()): Promise<QuickCommand | null> {
+        let target = tab && this.isRecordingCommands(tab) ? tab : null
+        if (!target) {
+            const active = this.activeRecordingTabs()
+            if (active.length === 1) {
+                target = active[0].tab
+            }
+        }
+        if (!target) {
+            this.notifications.notice(this.translate.instant(_('Not currently recording commands')))
+            return null
+        }
+        const state = this.states.get(target)
+        const result = state?.macroRecorder?.stop()
+        this.commandRecordingChanged.next(target)
+        if (!result?.commands.length) {
+            this.notifications.notice(this.translate.instant(_('No commands were recorded')))
+            return null
+        }
+        return this.openSaveQuickCommand(target, {
+            name: suggestedQuickCommandName(result.commands[0]),
+            command: result.commandText,
+            addNewLine: true,
+            lineByLine: result.lineByLine,
+            lineDelayMs: result.lineDelayMs,
+        })
+    }
+
+    /** Stops command recording and discards captured commands without opening the save dialog */
+    discardCommandRecording (tab: BaseTerminalTabComponent<any> | null = this.getFocusedTerminalTab()): void {
+        const target = tab && this.isRecordingCommands(tab)
+            ? tab
+            : (this.activeRecordingTabs()[0]?.tab ?? null)
+        if (!target) {
             return
         }
-        const command = await this.selector.show<QuickCommand>(
-            this.translate.instant(_('Quick commands')),
-            commands.map((item, index) => ({ name: this.quickCommandLabel(item), description: quickCommandPreview(item.command), result: item, weight: index })),
-        ).catch(() => null)
-        if (command) {
-            await this.sendQuickCommand(command, target)
-        }
+        this.states.get(target)?.macroRecorder?.discard()
+        this.commandRecordingChanged.next(target)
+        this.notifications.notice(this.translate.instant(_('Command recording discarded')))
     }
 
     /** Distinct quick command group names currently in use, for autocomplete in the edit modal */
@@ -1069,6 +1159,7 @@ export class SessionToolsService {
                 encoding: null,
                 openedAt: null,
                 recorder: new CommandRecorder(),
+                macroRecorder: null,
                 inputSubscription: null,
                 sessionClosedSubscription: null,
                 pendingSendTimers: new Set(),
@@ -1116,6 +1207,9 @@ export class SessionToolsService {
             }
             const typed = data.toString('utf8')
             const line = state.recorder.feed(typed)
+            if (state.macroRecorder?.feed(typed).length) {
+                this.commandRecordingChanged.next(tab)
+            }
             state.suggester?.typed(typed)
             if (line && this.tools.commandHistory.enabled) {
                 this.commandHistory().add({ command: line, at: Date.now(), session: tab.profile.name })
@@ -1470,11 +1564,20 @@ export class SessionToolsService {
                 break
             }
             case 'session-tools.quick-commands':
-                this.showQuickCommands().catch(() => null)
+                this.showQuickCommands()
                 break
             case 'session-tools.save-quick-command':
                 this.openSaveQuickCommand(this.getFocusedTerminalTab()).catch(() => null)
                 break
+            case 'session-tools.toggle-command-recording': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab && this.isRecordingCommands(tab)) {
+                    this.stopCommandRecording(tab).catch(() => null)
+                } else if (tab) {
+                    this.startCommandRecording(tab)
+                }
+                break
+            }
             case 'session-tools.repeat-send': {
                 const tab = this.getFocusedTerminalTab()
                 if (tab) {
