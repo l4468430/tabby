@@ -1,6 +1,6 @@
 .status-bar.d-flex.align-items-center
     span.status-bar-item(
-        *ngFor='let item of items',
+        *ngFor='let item of items; trackBy: trackByKey',
         [class.clickable]='item.click',
         [ngbTooltip]='item.tooltip?.()',
         [ngClass]='item.class?.()',
