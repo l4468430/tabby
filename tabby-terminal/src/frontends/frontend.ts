@@ -7,6 +7,8 @@ export interface SearchOptions {
     wholeWord?: boolean
     caseSensitive?: boolean
     incremental?: true
+    /** Whether searching past the end wraps around to the other end (default: true) */
+    wrapAround?: boolean
 }
 
 /** Where a search stands, as the frontend reports it to the find dialog */
@@ -15,6 +17,8 @@ export interface SearchState {
     resultCount: number
     /** Whether more matches were found than are kept */
     capped?: boolean
+    /** True when matches exist in the buffer but none remain in the searched direction without wrapping */
+    noMore?: boolean
 }
 
 /** A completion shown in gray after the cursor, the way Fish and Warp show what was typed before */

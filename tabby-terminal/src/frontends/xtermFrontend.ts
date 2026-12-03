@@ -17,7 +17,7 @@ import { ImageAddon } from '@xterm/addon-image'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
-import { nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchMatch } from '../search'
+import { nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchMatch, type SearchPosition } from '../search'
 import { disposeWebglAddon } from './webglAddon'
 import './xterm.css'
 
@@ -896,13 +896,47 @@ export class XTermFrontend extends Frontend {
             this.paintMatches(term, searchOptions)
             return { resultCount: 0 }
         }
+        // With nothing selected, the search starts from what is in view rather than from the top
+        // of the buffer: a search that jumped to the first line ever printed is of no use to
+        // someone who scrolled back to read a passage. A selection, wherever it is, is where the
+        // search goes on from: it is the match the last search landed on, which output that has
+        // come in since may well have pushed out of view.
         const selected = this.xterm.getSelectionPosition() ?? null
-        this.searchIndex = way === 'next'
-            ? nextMatchIndex(this.searchMatches, selected, sameText)
-            : previousMatchIndex(this.searchMatches, selected, sameText)
+        const origin = selected ? undefined : this.searchOrigin(way)
+        const wrapAround = searchOptions?.wrapAround ?? true
+        const nextIndex = way === 'next'
+            ? nextMatchIndex(this.searchMatches, selected, sameText, origin, wrapAround)
+            : previousMatchIndex(this.searchMatches, selected, sameText, origin, wrapAround)
+        if (nextIndex < 0) {
+            // Past the last match, with no going round: the match the search stands on is shown
+            // again, brought back into view should output have pushed it out, so that it is
+            // plain where the search stopped
+            if (this.searchIndex >= 0 && this.searchIndex < this.searchMatches.length) {
+                this.selectMatch(this.searchMatches[this.searchIndex])
+            }
+            this.paintMatches(term, searchOptions)
+            return {
+                resultIndex: this.searchIndex >= 0 && this.searchIndex < this.searchMatches.length ? this.searchIndex : undefined,
+                resultCount: this.searchMatches.length,
+                capped: this.searchCapped,
+                noMore: true,
+            }
+        }
+        this.searchIndex = nextIndex
         this.selectMatch(this.searchMatches[this.searchIndex])
         this.paintMatches(term, searchOptions)
         return { resultIndex: this.searchIndex, resultCount: this.searchMatches.length, capped: this.searchCapped }
+    }
+
+    /**
+     * Where a search with nothing selected starts: the top row in view for a search onwards, the
+     * bottom one for a search backwards, so that the first match landed on is one the user can
+     * already see, or the next one after it.
+     */
+    private searchOrigin (way: 'next' | 'previous'): SearchPosition {
+        const buffer = this.xterm.buffer.active
+        const row = way === 'next' ? buffer.viewportY : Math.min(buffer.viewportY + this.xterm.rows - 1, buffer.length - 1)
+        return { x: 0, y: Math.max(0, row) }
     }
 
     /** Makes the matches of the search over the buffer, unless those made before still hold */
@@ -919,7 +953,12 @@ export class XTermFrontend extends Frontend {
         this.paintRuler()
     }
 
-    /** Selects a match, marks it as the current one, and scrolls it into view if it is not */
+    /**
+     * Selects a match, marks it as the current one, and scrolls it into view if it is not.
+     * Going to a match is a scroll of the user's, like a turn of the wheel: the view leaves the
+     * bottom, and output that comes in from then on must not pull it back there, or the match
+     * would be out of sight at once on a terminal that keeps printing.
+     */
     private selectMatch (match: SearchMatch): void {
         this.clearActiveMatch()
         const buffer = this.xterm.buffer.active
@@ -937,7 +976,10 @@ export class XTermFrontend extends Frontend {
             this.activeDecoration = decoration
         }
         if (match.row < buffer.viewportY || match.row >= buffer.viewportY + this.xterm.rows) {
+            this.pinnedToBottom = false
             this.xterm.scrollLines(match.row - buffer.viewportY - Math.floor(this.xterm.rows / 2))
+        } else {
+            this.updatePinnedState()
         }
     }
 

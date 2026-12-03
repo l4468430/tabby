@@ -1,11 +1,12 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, HostListener, Input, OnInit, Output, ViewChild } from '@angular/core'
+import { AfterViewInit, Component, ElementRef, EventEmitter, HostBinding, HostListener, Input, OnDestroy, OnInit, Output, ViewChild } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { AppService, BaseTabComponent, ConfigService, NotificationsService, SplitTabComponent, TranslateService } from 'tabby-core'
 
-import { FindDirection, FindOptions, FindState, initialQuery, pastLastResult, resultCounter, tabsToSearch } from '../find'
+import { FindDirection, FindOptions, FindState, initialQuery, resultCounter, tabsToSearch } from '../find'
+import { FindDialogPosition, draggedDialogPosition, loadDialogPosition, saveDialogPosition } from '../findDialogPosition'
 import { FindDialogService } from '../findDialog.service'
 import { BaseTerminalTabComponent } from '../api/baseTerminalTab.component'
-import { Frontend, SearchOptions } from '../frontends/frontend'
+import { Frontend, SearchOptions, SearchState } from '../frontends/frontend'
 
 let nextDialog = 0
 
@@ -15,13 +16,16 @@ let nextDialog = 0
  * into as well. It is modal: the keyboard stays in it, and the terminal and the rest of the window
  * wait for it to be closed. That can be turned off, whereupon the terminal can keep being used
  * while it is open.
+ *
+ * The dialog can be dragged by its title bar to wherever it is in the way least, and stays there
+ * between runs.
  */
 @Component({
     selector: 'terminal-find-dialog',
     templateUrl: './findDialog.component.pug',
     styleUrls: ['./findDialog.component.scss'],
 })
-export class FindDialogComponent implements OnInit, AfterViewInit {
+export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
     /** The tab whose terminal is searched */
     @Input() tab: BaseTerminalTabComponent<any>
     @Output() close = new EventEmitter<void>()
@@ -37,10 +41,18 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
         { value: 'up', label: 'Up' },
     ]
 
+    /** Where the dialog stands, once it was dragged; null where it opens by default */
+    position: FindDialogPosition | null = null
+
+    /** Whether the title bar is being dragged */
+    dragging = false
+
     @ViewChild('input') input?: ElementRef<HTMLInputElement>
 
     /** Set once the dialog is on its way out, when the terminal is to take the focus after all */
     private closing = false
+    /** Takes the pointer tracking of a drag down */
+    private stopDrag: (() => void) | null = null
 
     constructor (
         public find: FindDialogService,
@@ -60,6 +72,7 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
     }
 
     ngOnInit (): void {
+        this.position = loadDialogPosition(window.localStorage, window.innerWidth, window.innerHeight)
         // A search that came from another tab goes on from where it stands, and keeps its text; a
         // fresh dialog starts out with what is selected in the terminal, else the last search.
         // Done here rather than once the view is there: what the view shows must not change behind
@@ -70,6 +83,76 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
         if (!handover) {
             this.find.query = initialQuery(this.tab.frontend?.getSelection() ?? '', this.find.history)
         }
+    }
+
+    ngOnDestroy (): void {
+        this.stopDrag?.()
+    }
+
+    /** Where the dialog is put: its left and top once it was dragged, else the default place from the style sheet */
+    @HostBinding('style.left.px') get hostLeft (): number | null {
+        return this.position?.left ?? null
+    }
+
+    @HostBinding('style.top.px') get hostTop (): number | null {
+        return this.position?.top ?? null
+    }
+
+    /** The default place is measured from the right; a dragged dialog stands where it was put */
+    @HostBinding('style.right') get hostRight (): string | null {
+        return this.position ? 'auto' : null
+    }
+
+    /** The drag takes the pointer wherever it goes over the window, so the dialog follows it exactly */
+    @HostBinding('class.dragging') get hostDragging (): boolean {
+        return this.dragging
+    }
+
+    /**
+     * Starts a drag of the dialog by its title bar. The close button is left out: it is a click
+     * of its own, and must not move the dialog.
+     */
+    startDrag (event: MouseEvent): void {
+        if (event.button !== 0) {
+            return
+        }
+        if ((event.target as HTMLElement).closest('button, a, input')) {
+            return
+        }
+        event.preventDefault()
+        const host = this.host.nativeElement
+        const rect = host.getBoundingClientRect()
+        const start: FindDialogPosition = { left: rect.left, top: rect.top }
+        const startX = event.clientX
+        const startY = event.clientY
+        const headerHeight = (host.querySelector('.find-dialog-header') ?? host).getBoundingClientRect().height
+        this.dragging = true
+        this.stopDrag?.()
+        const onMove = (move: PointerEvent) => {
+            this.position = draggedDialogPosition(
+                start,
+                move.clientX - startX,
+                move.clientY - startY,
+                window.innerWidth,
+                window.innerHeight,
+                rect.width,
+                headerHeight,
+            )
+        }
+        const onUp = () => {
+            this.stopDrag?.()
+            saveDialogPosition(window.localStorage, this.position ?? start)
+        }
+        this.stopDrag = () => {
+            window.removeEventListener('pointermove', onMove)
+            window.removeEventListener('pointerup', onUp)
+            window.removeEventListener('pointercancel', onUp)
+            this.stopDrag = null
+            this.dragging = false
+        }
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
     }
 
     ngAfterViewInit (): void {
@@ -177,23 +260,26 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
             return
         }
         this.find.remember(term)
-        const searchOptions: SearchOptions = { regex: this.options.regex, caseSensitive: this.options.caseSensitive }
+        const searchOptions: SearchOptions = {
+            regex: this.options.regex,
+            caseSensitive: this.options.caseSensitive,
+            wrapAround: this.options.wrapAround,
+        }
         try {
-            let found: FindState | null = null
-            // without going round, a search from the last result would only come back to the first one
-            if (this.options.wrapAround || !pastLastResult(direction, this.state)) {
-                found = this.searchIn(frontend, term, direction, searchOptions)
-            }
-            if (!found?.resultCount && this.options.allTabs) {
-                found = this.searchOtherTabs(term, direction, searchOptions)
-            }
-            if (found?.resultCount) {
-                this.state = found
+            const local = this.searchIn(frontend, term, direction, searchOptions)
+            if (local.resultCount && !local.noMore) {
+                this.state = local
                 return
             }
-            // nothing was found here; where the search stood is kept when it was not moved at all
-            this.state = found ?? this.state
-            this.notifications.notice(this.translate.instant(pastLastResult(direction, this.state) ? _('No more matches') : _('Not found')))
+            if (this.options.allTabs) {
+                const other = this.searchOtherTabs(term, direction, { ...searchOptions, wrapAround: true })
+                if (other?.resultCount) {
+                    this.state = other
+                    return
+                }
+            }
+            this.state = local
+            this.notifications.notice(this.translate.instant(local.noMore ? _('No more matches') : _('Not found')))
         } catch {
             // a pattern that does not compile is the only thing expected to throw here
             this.notifications.notice(this.translate.instant(_('Invalid regular expression')))
@@ -209,7 +295,7 @@ export class FindDialogComponent implements OnInit, AfterViewInit {
         this.tab.frontend?.focus()
     }
 
-    private searchIn (frontend: Frontend, term: string, direction: FindDirection, searchOptions: SearchOptions): FindState {
+    private searchIn (frontend: Frontend, term: string, direction: FindDirection, searchOptions: SearchOptions): SearchState {
         return direction === 'down' ? frontend.findNext(term, searchOptions) : frontend.findPrevious(term, searchOptions)
     }
 

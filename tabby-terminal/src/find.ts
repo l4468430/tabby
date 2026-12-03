@@ -30,19 +30,6 @@ export interface FindState {
     capped?: boolean
 }
 
-/**
- * Whether a search in `direction` from the match that `state` stands on would be past the last
- * result, so that it could find anything only by going round. That is not known when there is no
- * match to stand on, or when more matches than are kept were found.
- */
-export function pastLastResult (direction: FindDirection, state: FindState): boolean {
-    const index = state.resultIndex ?? -1
-    if (state.resultCount < 1 || index < 0 || state.capped) {
-        return false
-    }
-    return direction === 'down' ? index >= state.resultCount - 1 : index <= 0
-}
-
 /** How the dialog shows where a search stands: "3 / 12", with a plus when more matches were found than are kept */
 export function resultCounter (state: FindState): string {
     const index = state.resultIndex ?? -1

@@ -1,22 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { FIND_HISTORY_LIMIT, initialQuery, pastLastResult, rememberQuery, resultCounter, tabsToSearch } from '../src/find'
-
-test('a search is past the last result only from the last one downwards, or the first one upwards', () => {
-    const state = { resultIndex: 2, resultCount: 5 }
-    assert.equal(pastLastResult('down', state), false)
-    assert.equal(pastLastResult('up', state), false)
-    assert.equal(pastLastResult('down', { resultIndex: 4, resultCount: 5 }), true)
-    assert.equal(pastLastResult('up', { resultIndex: 0, resultCount: 5 }), true)
-})
-
-test('it is not known to be past anything when no match is being stood on, or too many were found to count', () => {
-    for (const unknown of [{ resultCount: 0 }, { resultCount: 5, resultIndex: -1 }, { resultCount: 5 }]) {
-        assert.equal(pastLastResult('down', unknown), false)
-        assert.equal(pastLastResult('up', unknown), false)
-    }
-})
+import { FIND_HISTORY_LIMIT, initialQuery, rememberQuery, resultCounter, tabsToSearch } from '../src/find'
 
 test('a search through all tabs starts with the current one, then goes right and round', () => {
     const tabs = ['a', 'b', 'c', 'd']
@@ -66,5 +51,4 @@ test('the counter shows where the search stands, with a plus when more matches w
     assert.equal(resultCounter({ resultIndex: 2, resultCount: 12 }), '3 / 12')
     assert.equal(resultCounter({ resultIndex: 5, resultCount: 20000, capped: true }), '6 / 20000+')
     assert.equal(resultCounter({ resultCount: 0 }), '0')
-    assert.equal(pastLastResult('down', { resultIndex: 19999, resultCount: 20000, capped: true }), false, 'the last kept match is not known to be the last')
 })

@@ -128,3 +128,61 @@ test('going on with the same text starts after the match stood on, so that it is
     // a match that only ends after the selection starts is not one that ends before it
     assert.equal(previousMatchIndex(MATCHES, { start: { x: 1, y: 3 }, end: { x: 4, y: 3 } }, true), 1)
 })
+
+// --- with nothing selected, the search starts from what is in view -------------------------------
+
+const SPREAD: SearchMatch[] = [
+    { row: 2, col: 0, width: 1 },
+    { row: 40, col: 0, width: 1 },
+    { row: 80, col: 0, width: 1 },
+    { row: 200, col: 0, width: 1 },
+    { row: 230, col: 0, width: 1 },
+    { row: 400, col: 0, width: 1 },
+]
+
+test('onwards from the view lands on the first match at or below the top row in view, not at the top of the buffer', () => {
+    // the view shows rows 100..126: the next match is the one on row 200
+    assert.equal(nextMatchIndex(SPREAD, null, true, { x: 0, y: 100 }), 3)
+    // a match on the very top row in view counts
+    assert.equal(nextMatchIndex(SPREAD, null, true, { x: 0, y: 200 }), 3)
+    assert.equal(nextMatchIndex(SPREAD, null, true, { x: 0, y: 201 }), 4)
+    // nothing below the view, at the bottom of the buffer: round to the first
+    assert.equal(nextMatchIndex(SPREAD, null, true, { x: 0, y: 401 }), 0)
+})
+
+test('backwards from the view lands on the last match on or above the bottom row in view, not at the end of the buffer', () => {
+    // the view shows rows 100..126: there is no match in it, so the one before it, on row 80
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 126 }), 2)
+    // the view shows rows 200..226: the match on row 230 is below it, so the one on row 200 is the last in view
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 226 }), 3)
+    // the view shows rows 184..210: the match on row 200 is in it
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 210 }), 3)
+    // the view shows rows 205..231: the match on row 230 is in it, and is the lowest
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 231 }), 4)
+    // a match on the very bottom row in view counts, wherever on the row it starts
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 200 }), 3)
+    // nothing above the view, at the top of the buffer: round to the last
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 1 }), 5)
+})
+
+test('without an origin the old behaviour stands: the first, and the last', () => {
+    assert.equal(nextMatchIndex(SPREAD, null, true), 0)
+    assert.equal(previousMatchIndex(SPREAD, null, true), 5)
+    // an origin is ignored once there is a selection to go on from
+    assert.equal(nextMatchIndex(SPREAD, selected(SPREAD[2]), true, { x: 0, y: 100 }), 3)
+    assert.equal(previousMatchIndex(SPREAD, selected(SPREAD[2]), true, { x: 0, y: 226 }), 1)
+})
+
+test('when wrapAround is false, searching past the end returns -1 instead of jumping to the opposite end', () => {
+    // view at the bottom of the buffer, no match below: returns -1 instead of jumping to row 2
+    assert.equal(nextMatchIndex(SPREAD, null, true, { x: 0, y: 401 }, false), -1)
+    // standing on the last match, searching down without wrapAround: returns -1
+    assert.equal(nextMatchIndex(SPREAD, selected(SPREAD[5]), true, undefined, false), -1)
+    // view at the top of the buffer, no match above: returns -1 instead of jumping to row 400
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 1 }, false), -1)
+    // standing on the first match, searching up without wrapAround: returns -1
+    assert.equal(previousMatchIndex(SPREAD, selected(SPREAD[0]), true, undefined, false), -1)
+    // when a match IS available in the requested direction, wrapAround=false still finds it
+    assert.equal(nextMatchIndex(SPREAD, null, true, { x: 0, y: 100 }, false), 3)
+    assert.equal(previousMatchIndex(SPREAD, null, true, { x: 0, y: 126 }, false), 2)
+})

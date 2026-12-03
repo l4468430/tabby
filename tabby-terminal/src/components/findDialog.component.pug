@@ -1,4 +1,7 @@
-.find-dialog-header
+.find-dialog-header(
+    (pointerdown)='startDrag($event)',
+    [class.draggable]='true',
+)
     span(translate) Find
     button.btn.btn-sm.btn-link.find-dialog-close(
         type='button',
@@ -20,11 +23,12 @@
                 [(ngModel)]='find.query',
                 (keydown)='onKeydown($event)',
             )
-            div(ngbDropdown)
-                button.btn.btn-sm.btn-secondary(
+            div.find-history(ngbDropdown)
+                button.btn.btn-sm.btn-secondary.find-history-toggle(
                     type='button',
                     ngbDropdownToggle,
                     [disabled]='find.history.length === 0',
+                    [ngbTooltip]='"Recent searches"|translate',
                 )
                     i.fas.fa-caret-down
                 div(ngbDropdownMenu)

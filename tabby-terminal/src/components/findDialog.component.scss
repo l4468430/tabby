@@ -11,6 +11,12 @@
     border-radius: 6px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
     font-size: 13px;
+
+    // While it is dragged, the dialog must not select text on the way, nor show a text cursor
+    &.dragging {
+        user-select: none;
+        cursor: grabbing;
+    }
 }
 
 .find-dialog-header {
@@ -20,6 +26,11 @@
     padding: 0.2rem 0.4rem 0.2rem 0.75rem;
     font-weight: 600;
     border-bottom: 1px solid var(--theme-fg-less-2);
+    cursor: grab;
+
+    &:active {
+        cursor: grabbing;
+    }
 }
 
 .find-dialog-close {
@@ -50,7 +61,71 @@
         border-color: var(--theme-fg-less);
     }
 
-    .btn-secondary {
+    // The dropdown is wrapped in a div of its own, which keeps Bootstrap from sizing the button
+    // in it like the text box: the wrapper becomes the group's last part, and the button fills it
+    .find-history {
+        display: flex;
+        width: 2.1rem;
+        flex: 0 0 auto;
+
+        // The list opens over the options below; it must cover them, not let them show through
+        .dropdown-menu {
+            min-width: 100%;
+            background: var(--theme-bg);
+            border: 1px solid var(--theme-fg);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .6);
+
+            .dropdown-item {
+                color: var(--theme-fg);
+                white-space: nowrap;
+
+                &:hover, &:focus {
+                    background: var(--theme-primary);
+                    color: #fff;
+                }
+            }
+        }
+    }
+
+    .find-history-toggle {
+        flex: 1 1 auto;
+        width: 100%;
+        // Bootstrap paints a button from these variables, so they are what is set. The text box
+        // is dark; the button is set off from it by a lighter shade, and the caret is made clear,
+        // so that the button reads as the list of the searches made before
+        --bs-btn-bg: var(--theme-bg-less-2);
+        --bs-btn-border-color: var(--theme-fg);
+        --bs-btn-color: var(--theme-fg);
+        --bs-btn-hover-bg: var(--theme-primary);
+        --bs-btn-hover-border-color: var(--theme-primary);
+        // the theme's accent is always saturated enough for white to read on it
+        --bs-btn-hover-color: #fff;
+        --bs-btn-active-bg: var(--theme-primary);
+        --bs-btn-active-border-color: var(--theme-primary);
+        --bs-btn-active-color: #fff;
+        --bs-btn-focus-box-shadow: 0 0 0 0.15rem color-mix(in srgb, var(--theme-primary) 40%, transparent);
+        border-radius: 0 4px 4px 0;
+        border-left: none;
+        // a Bootstrap dropdown toggle hides its caret; here the caret is the button's whole content
+        &::after {
+            display: none;
+        }
+
+        i {
+            font-size: 1.05rem;
+            line-height: 1;
+        }
+
+        &:disabled {
+            // nothing to list yet: the button recedes, but stays where it is
+            --bs-btn-bg: var(--theme-bg-more-2);
+            --bs-btn-border-color: var(--theme-fg-more-2);
+            --bs-btn-color: var(--theme-fg-more-2);
+        }
+    }
+
+    // the Cancel button at the bottom
+    .btn-secondary:not(.find-history-toggle) {
         background: var(--theme-bg-more-2);
         border-color: var(--theme-fg-less);
         color: var(--theme-fg);

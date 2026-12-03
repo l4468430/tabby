@@ -173,33 +173,58 @@ function lastEndingAtOrBefore (matches: SearchMatch[], x: number, y: number): nu
 
 /**
  * The match a search onwards lands on: from the end of the selection when the search goes on with
- * the same text, else from its start; with no selection, the first of all; and past the last, the
- * first again.
+ * the same text, else from its start. With no selection, the search starts from `origin`, the top
+ * of what is in view, so that it goes on from what the user is looking at rather than from the
+ * top of the buffer; without an origin, the first of all. Past the last, wraps to the first when
+ * `wrapAround` is true, else returns -1.
  */
-export function nextMatchIndex (matches: SearchMatch[], selection: SearchSelection | null, sameText: boolean): number {
+export function nextMatchIndex (
+    matches: SearchMatch[],
+    selection: SearchSelection | null,
+    sameText: boolean,
+    origin?: SearchPosition,
+    wrapAround = true,
+): number {
     if (!matches.length) {
         return -1
     }
     if (!selection) {
-        return 0
+        if (!origin) {
+            return 0
+        }
+        const index = firstFrom(matches, origin.x, origin.y)
+        return index < matches.length ? index : (wrapAround ? 0 : -1)
     }
     const from = sameText ? selection.end : selection.start
     const index = firstFrom(matches, from.x, from.y)
-    return index < matches.length ? index : 0
+    return index < matches.length ? index : (wrapAround ? 0 : -1)
 }
 
 /**
  * The match a search backwards lands on: the last one that ends before the selection when the
  * search goes on with the same text. A new text is looked for forwards from the start of the
  * selection first, on the same row, and the last match ending at or before the end of the
- * selection otherwise; with no selection, the last of all; and before the first, the last again.
+ * selection otherwise. With no selection, the last match on or above `origin`, the bottom of what
+ * is in view, so that the search goes back from what the user is looking at; the last of all
+ * without an origin. Before the first, wraps to the last when `wrapAround` is true, else -1.
  */
-export function previousMatchIndex (matches: SearchMatch[], selection: SearchSelection | null, sameText: boolean): number {
+export function previousMatchIndex (
+    matches: SearchMatch[],
+    selection: SearchSelection | null,
+    sameText: boolean,
+    origin?: SearchPosition,
+    wrapAround = true,
+): number {
     if (!matches.length) {
         return -1
     }
     if (!selection) {
-        return matches.length - 1
+        if (!origin) {
+            return matches.length - 1
+        }
+        // a match that starts on the bottom row counts, however far on it the row is scrolled to
+        const index = lastEndingAtOrBefore(matches, Number.MAX_SAFE_INTEGER, origin.y)
+        return index >= 0 ? index : (wrapAround ? matches.length - 1 : -1)
     }
     if (!sameText) {
         const forwards = firstFrom(matches, selection.start.x, selection.start.y)
@@ -209,5 +234,5 @@ export function previousMatchIndex (matches: SearchMatch[], selection: SearchSel
     }
     const from = sameText ? selection.start : selection.end
     const index = lastEndingAtOrBefore(matches, from.x, from.y)
-    return index >= 0 ? index : matches.length - 1
+    return index >= 0 ? index : (wrapAround ? matches.length - 1 : -1)
 }
