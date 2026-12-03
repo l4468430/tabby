@@ -24,11 +24,11 @@
             }
         }
 
-        .recording {
+        &.recording {
             color: var(--theme-danger, #e53935);
         }
 
-        .active {
+        &.active {
             color: var(--theme-primary, #3f8cff);
         }
     }

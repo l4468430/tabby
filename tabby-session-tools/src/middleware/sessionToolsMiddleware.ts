@@ -12,6 +12,7 @@ export class SessionToolsMiddleware extends SessionMiddleware {
     private logger: OutputLogger | null = null
     private processor: LineProcessor | null = null
     private decoder = new StringDecoder('utf8')
+    private outputListeners = new Set<(data: Buffer) => void>()
     /** When the session last printed anything (Date.now()); 0 before the first output */
     lastOutputAt = 0
 
@@ -34,9 +35,22 @@ export class SessionToolsMiddleware extends SessionMiddleware {
         return this.processor !== null
     }
 
+    /** Registers a passive listener notified on every chunk from the session; returns an unsubscribe callback */
+    addOutputListener (listener: (data: Buffer) => void): () => void {
+        this.outputListeners.add(listener)
+        return () => { this.outputListeners.delete(listener) }
+    }
+
     feedFromSession (data: Buffer): void {
         this.lastOutputAt = Date.now()
         this.logger?.writeOutput(data)
+        for (const listener of this.outputListeners) {
+            try {
+                listener(data)
+            } catch {
+                // passive listeners must never break terminal output
+            }
+        }
         if (this.processor) {
             this.processor.push(this.decoder.write(data))
         } else {
@@ -105,6 +119,7 @@ export class SessionToolsMiddleware extends SessionMiddleware {
     }
 
     close (): void {
+        this.outputListeners.clear()
         this.setProcessor(null)
         this.stopLogging()
         super.close()

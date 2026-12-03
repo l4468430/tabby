@@ -1,0 +1,22 @@
+.modal-header
+    h4.modal-title(translate) Confirm AI command
+
+.modal-body
+    .alert.alert-danger.py-2.mb-3(*ngIf='highRisk')
+        strong(translate) High-risk command detected:
+        |  {{ riskReason }}
+
+    .mb-2
+        strong(translate) Target session:
+        |  {{ sessionName }}
+        span.ms-2.badge.bg-secondary {{ toolName }}
+
+    .mb-2
+        label.form-label(translate) Command to send
+        pre.p-2.rounded.border.font-monospace.mb-0(style='max-height: 12rem; overflow: auto; white-space: pre-wrap; word-break: break-all') {{ command }}
+
+    small.text-muted(translate) Unanswered requests are denied automatically after 60 seconds.
+
+.modal-footer
+    button.btn.btn-secondary(#denyBtn, (click)='deny()', translate) Deny
+    button.btn((click)='allow()', [class.btn-danger]='highRisk', [class.btn-primary]='!highRisk', translate) Allow once

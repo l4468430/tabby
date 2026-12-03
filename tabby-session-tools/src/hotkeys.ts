@@ -9,6 +9,7 @@ export class SessionToolsHotkeyProvider extends HotkeyProvider {
         { id: 'session-tools.toggle-logging', name: this.translate.instant(_('Toggle session log recording')) },
         { id: 'session-tools.toggle-log-pause', name: this.translate.instant(_('Pause or resume the session log')) },
         { id: 'session-tools.toggle-compose-bar', name: this.translate.instant(_('Show or hide the compose bar')) },
+        { id: 'session-tools.toggle-quick-command-bar', name: this.translate.instant(_('Show or hide the quick command bar')) },
         { id: 'session-tools.focus-compose-bar', name: this.translate.instant(_('Focus the compose bar')) },
         { id: 'session-tools.quick-commands', name: this.translate.instant(_('Quick commands')) },
         { id: 'session-tools.save-quick-command', name: this.translate.instant(_('Save as quick command')) },

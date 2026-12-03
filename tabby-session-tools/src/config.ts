@@ -61,6 +61,22 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 ],
             },
             quickCommands: [],
+            quickCommandBar: {
+                enabled: false,
+            },
+            triggers: {
+                enabled: false,
+                rules: [],
+            },
+            aiBridge: {
+                enabled: false,
+                port: 18423,
+                requireAuth: true,
+                token: '',
+                defaultAccess: 'off',
+                approvalMode: 'dangerous',
+                maxOutputChars: 16384,
+            },
             commandHistory: {
                 enabled: true,
                 limit: 1000,
@@ -83,6 +99,7 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 __nonStructural: true,
                 'toggle-logging': [],
                 'toggle-compose-bar': [],
+                'toggle-quick-command-bar': [],
                 'focus-compose-bar': [],
                 'quick-commands': [],
                 'save-quick-command': [],

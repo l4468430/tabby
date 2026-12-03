@@ -129,6 +129,72 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
                 },
             },
             {
+                id: 'ai-bridge',
+                weight: 5,
+                text: () => {
+                    const current = tab()
+                    if (current) {
+                        if (this.tools.aiBridge.isBusy(current)) {
+                            return `AI · ${t(_('running'))}`
+                        }
+                        const access = this.tools.aiBridge.accessFor(current)
+                        if (access === 'write') {
+                            return `AI · ${t(_('execute'))}`
+                        }
+                        if (access === 'read') {
+                            return `AI · ${t(_('read-only'))}`
+                        }
+                    }
+                    const others = this.tools.aiBridge.authorizedTabs()
+                    if (others.length) {
+                        return `AI · ${others.length}`
+                    }
+                    return null
+                },
+                'class': () => {
+                    const current = tab()
+                    if (current) {
+                        if (this.tools.aiBridge.isBusy(current) || this.tools.aiBridge.accessFor(current) === 'write') {
+                            return 'recording'
+                        }
+                        if (this.tools.aiBridge.accessFor(current) === 'read') {
+                            return 'active'
+                        }
+                    }
+                    const others = this.tools.aiBridge.authorizedTabs()
+                    return others.some(item => item.busy || item.access === 'write') ? 'recording' : 'active'
+                },
+                tooltip: () => {
+                    const current = tab()
+                    if (current) {
+                        const summary = this.tools.aiBridge.activeRunSummary(current)
+                        if (summary) {
+                            return t(_('AI running ({summary}) - click to abort'), { summary })
+                        }
+                        const access = this.tools.aiBridge.accessFor(current)
+                        if (access === 'write') {
+                            return t(_('AI can read and execute commands in this session - click to revoke'))
+                        }
+                        if (access === 'read') {
+                            return t(_('AI can read this session - click to revoke'))
+                        }
+                    }
+                    const others = this.tools.aiBridge.authorizedTabs()
+                    if (others.length === 1) {
+                        return t(_('AI access enabled in "{name}" - click to view'), { name: others[0].tab.profile.name })
+                    }
+                    return t(_('AI access enabled in {count} sessions - click to view'), { count: others.length })
+                },
+                click: () => {
+                    const current = tab()
+                    if (current && (this.tools.aiBridge.isBusy(current) || this.tools.aiBridge.accessFor(current) !== 'off')) {
+                        this.tools.aiBridge.emergencyStop(current)
+                        return
+                    }
+                    this.pickAuthorizedAiTab().catch(() => null)
+                },
+            },
+            {
                 id: 'cursor',
                 weight: 10,
                 text: () => {
@@ -191,6 +257,29 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
             active.map((item, index) => ({
                 name: `${item.tab.profile.name} — ${item.state.label}`,
                 description: `${item.state.sentCount}${item.state.maxRuns > 0 ? `/${item.state.maxRuns}` : ''} · ${item.state.intervalMs / 1000}s`,
+                result: item,
+                weight: index,
+            })),
+        ).catch(() => null)
+        if (chosen) {
+            this.tools.focusTerminalTab(chosen.tab)
+        }
+    }
+
+    private async pickAuthorizedAiTab (): Promise<void> {
+        const active = this.tools.aiBridge.authorizedTabs()
+        if (!active.length) {
+            return
+        }
+        if (active.length === 1) {
+            this.tools.focusTerminalTab(active[0].tab)
+            return
+        }
+        const chosen = await this.selector.show<typeof active[number]>(
+            this.translate.instant(_('AI-authorized sessions')),
+            active.map((item, index) => ({
+                name: item.tab.profile.name,
+                description: item.busy ? this.translate.instant(_('running')) : item.access,
                 result: item,
                 weight: index,
             })),

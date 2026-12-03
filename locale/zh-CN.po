@@ -3879,3 +3879,359 @@ msgstr "有 {count} 个会话正在重复定时发送 — 点击查看"
 #: tabby-session-tools/src/statusBar.ts
 msgid "Active repeat sends"
 msgstr "正在运行的定时发送"
+
+#: tabby-session-tools/src/quick/placeholderModal.component.pug
+msgid "Remember this value for next time"
+msgstr "记住这个值，下次不再询问"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Clear saved placeholders"
+msgstr "清除已记住的占位符值"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Cleared saved placeholder values"
+msgstr "已清除记住的占位符值"
+
+#: tabby-serial/src/components/serialTab.component.pug
+msgid "Display incoming data as hexadecimal dump"
+msgstr "以十六进制格式显示收到的数据"
+
+#: tabby-session-tools/src/hotkeys.ts
+msgid "Show or hide the quick command bar"
+msgstr "显示或隐藏快捷命令栏"
+
+#: tabby-session-tools/src/contextMenu.ts
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Quick command bar"
+msgstr "快捷命令栏"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Show a compact bar of quick command buttons under every terminal pane. Can also be toggled per session from the right-click menu."
+msgstr "在每个终端窗格下方显示一行快捷命令按钮，也可以在右键菜单里按会话单独开关。"
+
+#: tabby-session-tools/src/quick/quickCommandBar.component.pug
+msgid "Filter quick commands by group"
+msgstr "按分组筛选快捷命令"
+
+#: tabby-session-tools/src/quick/quickCommandBar.component.pug
+msgid "All groups"
+msgstr "全部分组"
+
+#: tabby-session-tools/src/quick/quickCommandBar.component.pug
+msgid "No quick commands yet"
+msgstr "还没有快捷命令"
+
+#: tabby-session-tools/src/contextMenu.ts
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+#: tabby-session-tools/src/profileSettingsSection.component.pug
+msgid "Output triggers"
+msgstr "输出触发器"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Auto-respond or notify on terminal output"
+msgstr "根据终端输出自动应答或提醒"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Matches plain output (including prompts without line breaks) and automatically sends a response or shows a notice. Skips automatic sending while full-screen apps are active."
+msgstr "匹配去色后的终端输出（包括不带换行的提示符），命中后自动发送回复或弹出通知；全屏程序激活时自动跳过发送。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Output pattern (e.g. login:)"
+msgstr "匹配输出内容（如 login:）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Notify"
+msgstr "通知"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Response (supports \\r \\n \\t)"
+msgstr "自动回复（支持 \\r \\n \\t）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Notification message"
+msgstr "通知内容"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Cooldown between fires (ms)"
+msgstr "触发冷却时间（毫秒）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Fire only once per connection"
+msgstr "每次连接仅触发一次"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "New trigger"
+msgstr "新建触发器"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Trigger rules exported"
+msgstr "触发器规则已导出"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "The file has no trigger rules"
+msgstr "文件里没有触发器规则"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Imported {count} trigger rules"
+msgstr "已导入 {count} 条触发器规则"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "AI access"
+msgstr "AI 访问权限"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Read-only"
+msgstr "只读"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Read & execute"
+msgstr "只读与执行"
+
+#: tabby-session-tools/src/contextMenu.ts
+msgid "Abort AI action"
+msgstr "中止 AI 当前操作"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts
+msgid "Aborted AI action on \"{name}\""
+msgstr "已中止「{name}」上的 AI 操作"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts
+msgid "Revoked AI access on \"{name}\""
+msgstr "已撤销「{name}」的 AI 访问权限"
+
+#: tabby-session-tools/src/ai/aiApproveModal.component.pug
+msgid "Confirm AI command"
+msgstr "确认执行 AI 命令"
+
+#: tabby-session-tools/src/ai/aiApproveModal.component.pug
+msgid "High-risk command detected:"
+msgstr "检测到高危命令："
+
+#: tabby-session-tools/src/ai/aiApproveModal.component.pug
+msgid "Command to send"
+msgstr "即将发送的命令"
+
+#: tabby-session-tools/src/ai/aiApproveModal.component.pug
+msgid "Unanswered requests are denied automatically after 60 seconds."
+msgstr "60 秒内未响应将自动拒绝。"
+
+#: tabby-session-tools/src/ai/aiApproveModal.component.pug
+msgid "Deny"
+msgstr "拒绝"
+
+#: tabby-session-tools/src/ai/aiApproveModal.component.pug
+msgid "Allow once"
+msgstr "允许本次"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "running"
+msgstr "执行中"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "execute"
+msgstr "可执行"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "read-only"
+msgstr "只读"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "AI running ({summary}) - click to abort"
+msgstr "AI 正在执行（{summary}）— 点击立即中止"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "AI can read and execute commands in this session - click to revoke"
+msgstr "AI 可读取并在此会话中执行命令 — 点击撤销权限"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "AI can read this session - click to revoke"
+msgstr "AI 可读取此会话输出 — 点击撤销权限"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "AI access enabled in \"{name}\" - click to view"
+msgstr "「{name}」已开启 AI 访问 — 点击切换查看"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "AI access enabled in {count} sessions - click to view"
+msgstr "有 {count} 个会话已开启 AI 访问 — 点击查看"
+
+#: tabby-session-tools/src/statusBar.ts
+msgid "AI-authorized sessions"
+msgstr "已授权给 AI 的会话"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "AI terminal bridge (MCP)"
+msgstr "AI 终端桥接（MCP）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Enable local MCP server"
+msgstr "启用本机 MCP 服务"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Starts a local MCP server on 127.0.0.1 so external AI clients can read terminal output or run commands according to the access and confirmation settings below."
+msgstr "仅在 127.0.0.1 启动本机 MCP 服务，让外部 AI 客户端按下方配置的权限与确认策略读取终端输出或执行命令。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Server status"
+msgstr "服务状态"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Running"
+msgstr "运行中"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Stopped"
+msgstr "已停止"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Local TCP port on 127.0.0.1 (default 18423)"
+msgstr "127.0.0.1 本地监听端口（默认 18423）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Command confirmation policy"
+msgstr "命令执行确认策略"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Applies to sessions explicitly authorized for \"Read & execute\"."
+msgstr "仅对已手动授权为「只读与执行」的会话生效。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "High-risk commands only"
+msgstr "仅高危命令确认"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Ask before every command"
+msgstr "每次执行命令都弹窗确认"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Maximum output per tool call (characters)"
+msgstr "单次工具调用最大返回字符数"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Bearer token"
+msgstr "访问令牌（Bearer Token）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Required in the Authorization header of every MCP request."
+msgstr "每次 MCP 请求都必须在 Authorization 请求头中携带此令牌。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Copy token"
+msgstr "复制令牌"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Regenerate"
+msgstr "重新生成"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Copy MCP config JSON"
+msgstr "复制 MCP 客户端配置"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "AI audit log"
+msgstr "AI 操作审计记录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Recent read and execution requests from MCP clients (kept in memory only)."
+msgstr "记录近期 MCP 客户端的读取与执行请求（仅存于内存）。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Show audit log"
+msgstr "查看审计记录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Hide audit log"
+msgstr "收起审计记录"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Time"
+msgstr "时间"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Session"
+msgstr "会话"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Tool"
+msgstr "工具"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Details"
+msgstr "详情"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "No AI activity recorded yet."
+msgstr "暂无 AI 操作记录。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "AI bearer token copied"
+msgstr "已复制 AI 访问令牌"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "Generated a new AI bearer token"
+msgstr "已生成新的 AI 访问令牌"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts
+msgid "MCP client config copied"
+msgstr "已复制 MCP 客户端配置"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Default session access"
+msgstr "默认会话访问权限"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Access level given to terminal tabs automatically. Individual tabs can still be changed or revoked from their right-click menu or status bar."
+msgstr "自动赋予各终端标签页的默认访问权限。单个标签页仍可在右键菜单或状态栏里单独修改或撤销。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Off (manual per tab)"
+msgstr "关闭（手动逐个授权）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Read-only (all tabs)"
+msgstr "所有终端默认只读"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Full access (all tabs)"
+msgstr "所有终端默认完全访问"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Applies to sessions with \"Read & execute\" access."
+msgstr "对具有「只读与执行」权限的会话生效。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Never ask (auto-run)"
+msgstr "从不确认（完全自动）"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Require Bearer token authentication"
+msgstr "要求 Bearer Token 鉴权"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Turn off only on a trusted machine if your MCP client cannot send custom Authorization headers. The server still binds to 127.0.0.1 only and rejects browser cross-origin requests."
+msgstr "仅在受信任本机或客户端不支持自定义 Authorization 请求头时关闭。关闭后仍仅监听 127.0.0.1 并拦截浏览器跨站请求。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Client connection"
+msgstr "客户端连接信息"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Authentication is disabled; any local process on this machine can connect directly without a token."
+msgstr "已关闭鉴权，本机任意进程均可免令牌直接连接本地 MCP 地址。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Texts you send often. They appear in the command palette, in the toolbar menu, in the quick command bar and in the right-click menu of a terminal. Placeholders such as"
+msgstr "经常发送的命令。它们会出现在命令面板、工具栏菜单、快捷命令栏和终端右键菜单里。像"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "or"
+msgstr "或"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "ask for a value when run. A profile can also have its own commands in its settings."
+msgstr "这样的占位符会在运行时询问取值。每个配置文件也可以在自己的设置里单独定义命令。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug
+msgid "Restart server"
+msgstr "重启服务"

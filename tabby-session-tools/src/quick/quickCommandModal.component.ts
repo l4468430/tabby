@@ -65,6 +65,9 @@ export class QuickCommandModalComponent implements OnInit {
     }
 
     onFormKeydown (event: KeyboardEvent): void {
+        if (event.isComposing) {
+            return
+        }
         if (event.key === 'Escape') {
             event.preventDefault()
             this.cancel()
@@ -72,6 +75,14 @@ export class QuickCommandModalComponent implements OnInit {
             event.preventDefault()
             this.save()
         }
+    }
+
+    onSingleLineEnter (event: KeyboardEvent): void {
+        if (event.isComposing) {
+            return
+        }
+        event.preventDefault()
+        this.save()
     }
 
     save (): void {

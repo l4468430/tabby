@@ -6,7 +6,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import { AppService, ConfigService, NotificationsService, PlatformService, PromptModalComponent, TranslateService } from 'tabby-core'
 import { SettingsTabComponent } from 'tabby-settings'
 
-import { getSessionToolsConfig, type ComposeSendScope, type HighlightRule, type QuickCommand, type SessionToolsConfig } from '../api'
+import { getSessionToolsConfig, type ComposeSendScope, type HighlightRule, type QuickCommand, type SessionToolsConfig, type TriggerRule } from '../api'
 import { ComposeHistoryService } from '../compose/composeHistory.service'
 import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
 import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
@@ -14,6 +14,8 @@ import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
 import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand } from '../quick/quickSend'
 import { QuickCommandModalComponent, QuickCommandModalResult } from '../quick/quickCommandModal.component'
+import { DEFAULT_TRIGGER_COOLDOWN_MS, normalizeTriggerRule } from '../triggers/triggerEngine'
+import { AiAuditEntry, AiBridgeService } from '../ai/aiBridge.service'
 import { SessionToolsService } from '../sessionTools.service'
 import { downloadJson, uploadJson } from './jsonTransfer'
 import { applySettings } from './applySettings'
@@ -64,14 +66,22 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     /** The quick commands, edited here and written to the config as a whole */
     quickCommands: QuickCommand[]
 
+    /** The output trigger rules, edited here and written to the config as a whole */
+    triggerRules: TriggerRule[]
+
     /** Whether an applied Xshell scheme can still be undone */
     presetUndoable = hasPresetBackup()
 
     /** How many commands the history holds right now */
     commandHistoryCount = 0
 
+    /** Whether the AI bridge bearer token is revealed in plain text */
+    showAiToken = false
+
+    /** Whether the AI audit log table is expanded */
+    showAiAudit = false
+
     private configSubscription: Subscription
-    private committingQuickCommands = false
 
     constructor (
         public config: ConfigService,
@@ -82,19 +92,28 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         private notifications: NotificationsService,
         private translate: TranslateService,
         private sessionTools: SessionToolsService,
+        public aiBridge: AiBridgeService,
     ) {
         this.cfg = getSessionToolsConfig(config)
         this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
+        this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule }))
         for (const type of KNOWN_SESSION_TYPES) {
             this.autoStartTypes[type] = this.cfg.log.autoStartTypes.includes(type)
         }
         this.readCommandHistoryCount()
         this.configSubscription = this.config.changed$.subscribe(() => {
-            if (!this.committingQuickCommands) {
-                this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
+            // Only replace local edit buffers when changed from outside (e.g. "Save as quick command" from a terminal),
+            // never on our own async config.save() echo, otherwise inputs would be recreated and lose focus mid-typing.
+            const latestQuick = this.cfg.quickCommands
+            if (JSON.stringify(latestQuick) !== JSON.stringify(this.quickCommands)) {
+                this.quickCommands = latestQuick.map(command => ({ ...command }))
             }
         })
+    }
+
+    trackByIndex (index: number): number {
+        return index
     }
 
     ngOnDestroy (): void {
@@ -142,6 +161,7 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.config.save()
         this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
+        this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule }))
         this.notifications.notice(this.translate.instant(_('Imported {count} settings'), { count: changed }))
     }
 
@@ -304,13 +324,8 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     }
 
     commitQuickCommands (): void {
-        this.committingQuickCommands = true
-        try {
-            this.cfg.quickCommands = this.quickCommands
-            this.save()
-        } finally {
-            this.committingQuickCommands = false
-        }
+        this.cfg.quickCommands = this.quickCommands.map(command => ({ ...command }))
+        this.save()
     }
 
     addQuickCommand (): void {
@@ -318,9 +333,77 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.commitQuickCommands()
     }
 
+    clearRememberedPlaceholders (): void {
+        this.sessionTools.clearRememberedInputs()
+        this.notifications.notice(this.translate.instant(_('Cleared saved placeholder values')))
+    }
+
+    get rememberedPlaceholderCount (): number {
+        return this.sessionTools.rememberedInputCount()
+    }
+
     deleteQuickCommand (command: QuickCommand): void {
         this.quickCommands = this.quickCommands.filter(x => x !== command)
         this.commitQuickCommands()
+    }
+
+    commitTriggerRules (): void {
+        this.cfg.triggers.rules = this.triggerRules
+        this.save()
+    }
+
+    addTriggerRule (): void {
+        this.triggerRules = [...this.triggerRules, {
+            enabled: true,
+            name: '',
+            pattern: '',
+            isRegex: false,
+            caseSensitive: false,
+            action: 'send',
+            response: '',
+            addNewLine: true,
+            cooldownMs: DEFAULT_TRIGGER_COOLDOWN_MS,
+            once: false,
+        }]
+        this.commitTriggerRules()
+    }
+
+    deleteTriggerRule (rule: TriggerRule): void {
+        this.triggerRules = this.triggerRules.filter(x => x !== rule)
+        this.commitTriggerRules()
+    }
+
+    toggleTriggerFlag (rule: TriggerRule, flag: 'isRegex' | 'caseSensitive' | 'addNewLine' | 'once'): void {
+        rule[flag] = !rule[flag]
+        this.commitTriggerRules()
+    }
+
+    async exportTriggerRules (): Promise<void> {
+        if (await downloadJson(this.platform, 'tabby-triggers.json', this.triggerRules)) {
+            this.notifications.notice(this.translate.instant(_('Trigger rules exported')))
+        }
+    }
+
+    async importTriggerRules (): Promise<void> {
+        const data = await this.readImported('tabby-triggers.json', this.translate.instant(_('Output triggers')))
+        if (!data) {
+            return
+        }
+        const rules: TriggerRule[] = []
+        for (const item of Array.isArray(data) ? data : []) {
+            const normalized = normalizeTriggerRule(item)
+            if (normalized) {
+                rules.push(normalized)
+            }
+        }
+        if (!rules.length) {
+            this.notifications.error(this.translate.instant(_('The file has no trigger rules')))
+            return
+        }
+        this.triggerRules = rules
+        this.cfg.triggers.enabled = true
+        this.commitTriggerRules()
+        this.notifications.notice(this.translate.instant(_('Imported {count} trigger rules'), { count: rules.length }))
     }
 
     setAddNewLine (command: QuickCommand, addNewLine: boolean): void {
@@ -375,7 +458,7 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     }
 
     async editQuickCommand (command: QuickCommand): Promise<void> {
-        const modal = this.ngbModal.open(QuickCommandModalComponent)
+        const modal = this.ngbModal.open(QuickCommandModalComponent, { scrollable: true })
         const instance = modal.componentInstance as QuickCommandModalComponent
         instance.title = _('Edit quick command')
         instance.command = { ...command }
@@ -418,5 +501,35 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
 
     get timestampPreview (): string {
         return formatTimestamp(this.cfg.timestamp.format, SAMPLE_CONTEXT.date)
+    }
+
+    copyAiToken (): void {
+        if (!this.aiBridge.token) {
+            return
+        }
+        this.platform.setClipboard({ text: this.aiBridge.token })
+        this.notifications.notice(this.translate.instant(_('AI bearer token copied')))
+    }
+
+    async regenerateAiToken (): Promise<void> {
+        await this.aiBridge.regenerateToken()
+        this.notifications.notice(this.translate.instant(_('Generated a new AI bearer token')))
+    }
+
+    copyAiClientConfig (): void {
+        this.platform.setClipboard({ text: this.aiBridge.clientConfigSnippet() })
+        this.notifications.notice(this.translate.instant(_('MCP client config copied')))
+    }
+
+    get aiAuditEntries (): readonly AiAuditEntry[] {
+        return this.aiBridge.auditEntries()
+    }
+
+    formatAuditTime (ts: number): string {
+        return formatTimestamp('HH:mm:ss', new Date(ts))
+    }
+
+    clearAiAudit (): void {
+        this.aiBridge.clearAuditLog()
     }
 }

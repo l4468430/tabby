@@ -88,6 +88,31 @@ export function cleanCapturedCommand (text: string): string {
     return kept.join('\n')
 }
 
+/** Distinct non-empty group names of a quick command list, in order of appearance */
+export function quickCommandGroups (commands: readonly Pick<QuickCommand, 'group'>[]): string[] {
+    const seen = new Set<string>()
+    for (const command of commands) {
+        const group = command.group?.trim()
+        if (group) {
+            seen.add(group)
+        }
+    }
+    return [...seen]
+}
+
+/** Filters quick commands for the quick command bar: `''` returns all; `'__ungrouped__'` only ungrouped; otherwise that group */
+export const UNGROUPED_FILTER = '__ungrouped__'
+
+export function filterQuickCommandsByGroup<T extends Pick<QuickCommand, 'group'>> (commands: readonly T[], selectedGroup: string): T[] {
+    if (!selectedGroup) {
+        return [...commands]
+    }
+    if (selectedGroup === UNGROUPED_FILTER) {
+        return commands.filter(command => !command.group?.trim())
+    }
+    return commands.filter(command => command.group?.trim() === selectedGroup)
+}
+
 /** Validates and normalizes an imported quick command entry; returns null when unusable */
 export function normalizeQuickCommand (raw: unknown): QuickCommand | null {
     if (!raw || typeof raw !== 'object') {

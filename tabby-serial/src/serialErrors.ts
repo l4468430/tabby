@@ -28,13 +28,13 @@ function describe (error: unknown): string {
  */
 export function classifySerialOpenError (error: unknown): SerialOpenFailure {
     const text = describe(error).toLowerCase()
-    if (/enoent|no such file/.test(text)) {
+    if (/enoent|no such file|file not found|cannot find the file|system cannot find/.test(text)) {
         return 'missing'
     }
     if (/ebusy|resource busy|device is busy|already open|cannot lock port/.test(text)) {
         return 'busy'
     }
-    if (/eacces|eperm|permission denied|operation not permitted/.test(text)) {
+    if (/eacces|eperm|permission denied|operation not permitted|access is denied|access denied/.test(text)) {
         return 'denied'
     }
     if (/eio|input\/output error/.test(text)) {

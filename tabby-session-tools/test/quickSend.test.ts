@@ -4,12 +4,15 @@ import { test } from 'node:test'
 import {
     cleanCapturedCommand,
     DEFAULT_QUICK_LINE_DELAY_MS,
+    filterQuickCommandsByGroup,
     isMultiLineCommand,
     normalizeQuickCommand,
     quickCommandDelays,
+    quickCommandGroups,
     quickCommandPayloads,
     quickCommandPreview,
     suggestedQuickCommandName,
+    UNGROUPED_FILTER,
 } from '../src/quick/quickSend'
 
 test('single-line quick command honors addNewLine regardless of lineByLine', () => {
@@ -90,4 +93,18 @@ test('normalizeQuickCommand preserves and validates optional multi-line and scop
     )
     assert.equal(normalizeQuickCommand({ name: 'empty', command: '' }), null)
     assert.equal(normalizeQuickCommand(null), null)
+})
+
+test('quickCommandGroups and filterQuickCommandsByGroup filter by all, ungrouped, or group name', () => {
+    const list = [
+        { name: 'a', group: undefined },
+        { name: 'b', group: 'Ops' },
+        { name: 'c', group: ' Dev ' },
+        { name: 'd', group: 'Ops' },
+    ]
+    assert.deepEqual(quickCommandGroups(list), ['Ops', 'Dev'])
+    assert.deepEqual(filterQuickCommandsByGroup(list, '').map(x => x.name), ['a', 'b', 'c', 'd'])
+    assert.deepEqual(filterQuickCommandsByGroup(list, UNGROUPED_FILTER).map(x => x.name), ['a'])
+    assert.deepEqual(filterQuickCommandsByGroup(list, 'Ops').map(x => x.name), ['b', 'd'])
+    assert.deepEqual(filterQuickCommandsByGroup(list, 'Dev').map(x => x.name), ['c'])
 })

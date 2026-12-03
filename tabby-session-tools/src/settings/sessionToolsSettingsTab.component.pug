@@ -220,7 +220,7 @@ div.mt-4
             .title(translate) Rules
             .description(translate) A rule colors every occurrence of its keyword. Where matches overlap, the one that starts first wins.
         .d-flex.flex-column.gap-2.w-100
-            .input-group.rule-row(*ngFor='let rule of rules')
+            .input-group.rule-row(*ngFor='let rule of rules; trackBy: trackByIndex')
                 .input-group-text
                     input.form-check-input.m-0(
                         type='checkbox',
@@ -247,59 +247,58 @@ div.mt-4
                     (ngModelChange)='commitRules()',
                     [title]='"Background color"|translate'
                 )
-                .input-group-text.p-0.border-0
-                    .hover-reveal(ngbDropdown)
-                        button.btn.btn-link.btn-sm(ngbDropdownToggle)
-                            i.fas.fa-fw.fa-cog
-                        .dropdown-menu-right(ngbDropdownMenu)
-                            a.dropdown-item(
-                                href='#',
-                                (click)='setRegex(rule, false)',
-                                [class.active]='!rule.isRegex'
-                            )
-                                i.fas.fa-fw([class.fa-check]='!rule.isRegex')
-                                span(translate) Exact match
-                            a.dropdown-item(
-                                href='#',
-                                (click)='setRegex(rule, true)',
-                                [class.active]='rule.isRegex'
-                            )
-                                i.fas.fa-fw([class.fa-check]='rule.isRegex')
-                                span(translate) Regex
-                            a.dropdown-item(
-                                href='#',
-                                (click)="toggleFlag(rule, 'caseSensitive')",
-                                [class.active]='rule.caseSensitive'
-                            )
-                                i.fas.fa-fw([class.fa-check]='rule.caseSensitive')
-                                span(translate) Case sensitive
-                            a.dropdown-item(
-                                href='#',
-                                (click)="toggleFlag(rule, 'bold')",
-                                [class.active]='rule.bold'
-                            )
-                                i.fas.fa-fw([class.fa-check]='rule.bold')
-                                span(translate) Bold
-                            a.dropdown-item(
-                                href='#',
-                                (click)="toggleFlag(rule, 'wholeWord')",
-                                [class.active]='rule.wholeWord'
-                            )
-                                i.fas.fa-fw([class.fa-check]='rule.wholeWord')
-                                span(translate) Whole word
-                            a.dropdown-item(
-                                href='#',
-                                (click)='setRuleGroup(rule)'
-                            )
-                                i.fas.fa-fw.fa-folder
-                                span {{ rule.group ? ('Group: ' + rule.group) : ('Group…'|translate) }}
-                            a.dropdown-item(
-                                href='#',
-                                (click)='toggleBackground(rule)',
-                                [class.active]='rule.background'
-                            )
-                                i.fas.fa-fw([class.fa-check]='rule.background')
-                                span(translate) Background color
+                .d-flex(ngbDropdown, container='body')
+                    button.btn.btn-link.btn-sm(ngbDropdownToggle, [ngbTooltip]='"Options"|translate')
+                        i.fas.fa-fw.fa-cog
+                    .dropdown-menu-right(ngbDropdownMenu)
+                        a.dropdown-item(
+                            href='#',
+                            (click)='setRegex(rule, false); false',
+                            [class.active]='!rule.isRegex'
+                        )
+                            i.fas.fa-fw([class.fa-check]='!rule.isRegex')
+                            span(translate) Exact match
+                        a.dropdown-item(
+                            href='#',
+                            (click)='setRegex(rule, true); false',
+                            [class.active]='rule.isRegex'
+                        )
+                            i.fas.fa-fw([class.fa-check]='rule.isRegex')
+                            span(translate) Regex
+                        a.dropdown-item(
+                            href='#',
+                            (click)="toggleFlag(rule, 'caseSensitive'); false",
+                            [class.active]='rule.caseSensitive'
+                        )
+                            i.fas.fa-fw([class.fa-check]='rule.caseSensitive')
+                            span(translate) Case sensitive
+                        a.dropdown-item(
+                            href='#',
+                            (click)="toggleFlag(rule, 'bold'); false",
+                            [class.active]='rule.bold'
+                        )
+                            i.fas.fa-fw([class.fa-check]='rule.bold')
+                            span(translate) Bold
+                        a.dropdown-item(
+                            href='#',
+                            (click)="toggleFlag(rule, 'wholeWord'); false",
+                            [class.active]='rule.wholeWord'
+                        )
+                            i.fas.fa-fw([class.fa-check]='rule.wholeWord')
+                            span(translate) Whole word
+                        a.dropdown-item(
+                            href='#',
+                            (click)='setRuleGroup(rule); false'
+                        )
+                            i.fas.fa-fw.fa-folder
+                            span {{ rule.group ? ('Group: ' + rule.group) : ('Group…'|translate) }}
+                        a.dropdown-item(
+                            href='#',
+                            (click)='toggleBackground(rule); false',
+                            [class.active]='rule.background'
+                        )
+                            i.fas.fa-fw([class.fa-check]='rule.background')
+                            span(translate) Background color
                 button.btn.btn-link.btn-sm(
                     (click)='deleteRule(rule)',
                     [ngbTooltip]='"Delete"|translate'
@@ -319,12 +318,26 @@ div.mt-4
 div.mt-4
     h3(translate) Quick commands
 
+    .form-line
+        .header
+            .title(translate) Quick command bar
+            .description(translate) Show a compact bar of quick command buttons under every terminal pane. Can also be toggled per session from the right-click menu.
+        toggle(
+            [(ngModel)]='cfg.quickCommandBar.enabled',
+            (ngModelChange)='save()'
+        )
+
     .form-line.flex-wrap
         .header.w-100
             .title(translate) Commands
-            .description(translate) Texts you send often. They appear in the command palette, in a toolbar menu and in the right-click menu of a terminal, and are sent to the terminal you are working in. A placeholder such as &#36;&#123;name&#125; asks for its value when the command runs and remembers what you entered; a default value written after a colon inside the braces is offered to start with. A profile can have its own commands in its settings.
+            .description
+                span(translate) Texts you send often. They appear in the command palette, in the toolbar menu, in the quick command bar and in the right-click menu of a terminal. Placeholders such as
+                code.mx-1 &#36;&#123;name&#125;
+                span(translate) or
+                code.mx-1 &#36;&#123;name:default&#125;
+                span(translate) ask for a value when run. A profile can also have its own commands in its settings.
         .d-flex.flex-column.gap-2.w-100
-            .d-flex.flex-column.gap-1(*ngFor='let command of quickCommands')
+            .d-flex.flex-column.gap-1(*ngFor='let command of quickCommands; trackBy: trackByIndex')
                 .input-group.align-items-start
                     input.form-control(
                         type='text',
@@ -352,55 +365,54 @@ div.mt-4
                         [ngbTooltip]='"Edit multi-line options and send target"|translate'
                     )
                         i.fas.fa-fw.fa-pen
-                    .input-group-text.p-0.border-0
-                        .hover-reveal(ngbDropdown)
-                            button.btn.btn-link.btn-sm(ngbDropdownToggle)
-                                i.fas.fa-fw.fa-cog
-                            .dropdown-menu-right(ngbDropdownMenu)
-                                a.dropdown-item(
-                                    href='#',
-                                    (click)='setAddNewLine(command, true); false',
-                                    [class.active]='command.addNewLine'
-                                )
-                                    i.fas.fa-fw([class.fa-check]='command.addNewLine')
-                                    span(translate) Send with a line break
-                                a.dropdown-item(
-                                    href='#',
-                                    (click)='setAddNewLine(command, false); false',
-                                    [class.active]='!command.addNewLine'
-                                )
-                                    i.fas.fa-fw([class.fa-check]='!command.addNewLine')
-                                    span(translate) Send without a line break
-                                .dropdown-divider
-                                a.dropdown-item(
-                                    href='#',
-                                    (click)='toggleQuickLineByLine(command); false',
-                                    [class.active]='!!command.lineByLine'
-                                )
-                                    i.fas.fa-fw([class.fa-check]='!!command.lineByLine')
-                                    span(translate) Send line by line
-                                .dropdown-divider
-                                a.dropdown-item(
-                                    href='#',
-                                    (click)='setQuickCommandScope(command, "pane"); false',
-                                    [class.active]='!command.scope || command.scope === "pane"'
-                                )
-                                    i.fas.fa-fw([class.fa-check]='!command.scope || command.scope === "pane"')
-                                    span(translate) Send to this pane
-                                a.dropdown-item(
-                                    href='#',
-                                    (click)='setQuickCommandScope(command, "broadcast"); false',
-                                    [class.active]='command.scope === "broadcast"'
-                                )
-                                    i.fas.fa-fw([class.fa-check]='command.scope === "broadcast"')
-                                    span(translate) Send to broadcast sessions
-                                a.dropdown-item(
-                                    href='#',
-                                    (click)='setQuickCommandScope(command, "all"); false',
-                                    [class.active]='command.scope === "all"'
-                                )
-                                    i.fas.fa-fw([class.fa-check]='command.scope === "all"')
-                                    span(translate) Send to all tabs
+                    .d-flex(ngbDropdown, container='body')
+                        button.btn.btn-link.btn-sm(ngbDropdownToggle, [ngbTooltip]='"Options"|translate')
+                            i.fas.fa-fw.fa-cog
+                        .dropdown-menu-right(ngbDropdownMenu)
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setAddNewLine(command, true); false',
+                                [class.active]='command.addNewLine'
+                            )
+                                i.fas.fa-fw([class.fa-check]='command.addNewLine')
+                                span(translate) Send with a line break
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setAddNewLine(command, false); false',
+                                [class.active]='!command.addNewLine'
+                            )
+                                i.fas.fa-fw([class.fa-check]='!command.addNewLine')
+                                span(translate) Send without a line break
+                            .dropdown-divider
+                            a.dropdown-item(
+                                href='#',
+                                (click)='toggleQuickLineByLine(command); false',
+                                [class.active]='!!command.lineByLine'
+                            )
+                                i.fas.fa-fw([class.fa-check]='!!command.lineByLine')
+                                span(translate) Send line by line
+                            .dropdown-divider
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setQuickCommandScope(command, "pane"); false',
+                                [class.active]='!command.scope || command.scope === "pane"'
+                            )
+                                i.fas.fa-fw([class.fa-check]='!command.scope || command.scope === "pane"')
+                                span(translate) Send to this pane
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setQuickCommandScope(command, "broadcast"); false',
+                                [class.active]='command.scope === "broadcast"'
+                            )
+                                i.fas.fa-fw([class.fa-check]='command.scope === "broadcast"')
+                                span(translate) Send to broadcast sessions
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setQuickCommandScope(command, "all"); false',
+                                [class.active]='command.scope === "all"'
+                            )
+                                i.fas.fa-fw([class.fa-check]='command.scope === "all"')
+                                span(translate) Send to all tabs
                     button.btn.btn-link.btn-sm(
                         (click)='deleteQuickCommand(command)',
                         [ngbTooltip]='"Delete"|translate'
@@ -415,6 +427,100 @@ div.mt-4
                     i.fas.fa-upload
                     span(translate) Export
                 button.btn.btn-outline-secondary.btn-sm((click)='importQuickCommands()')
+                    i.fas.fa-download
+                    span(translate) Import
+                button.btn.btn-outline-secondary.btn-sm(*ngIf='rememberedPlaceholderCount > 0', (click)='clearRememberedPlaceholders()')
+                    i.fas.fa-eraser
+                    span(translate) Clear saved placeholders
+                    span.ms-1 ({{ rememberedPlaceholderCount }})
+
+div.mt-4
+    h3(translate) Output triggers
+
+    .form-line
+        .header
+            .title(translate) Auto-respond or notify on terminal output
+            .description(translate) Matches plain output (including prompts without line breaks) and automatically sends a response or shows a notice. Skips automatic sending while full-screen apps are active.
+        toggle(
+            [(ngModel)]='cfg.triggers.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line.flex-wrap(*ngIf='cfg.triggers.enabled')
+        .d-flex.flex-column.gap-2.w-100
+            .d-flex.flex-column.gap-1.p-2.rounded.border(*ngFor='let rule of triggerRules; trackBy: trackByIndex')
+                .d-flex.align-items-center.gap-2
+                    input.form-check-input.mt-0(
+                        type='checkbox',
+                        [(ngModel)]='rule.enabled',
+                        (ngModelChange)='commitTriggerRules()'
+                    )
+                    input.form-control.form-control-sm(
+                        type='text',
+                        style='max-width: 11rem',
+                        [placeholder]='"Name"|translate',
+                        [(ngModel)]='rule.name',
+                        (ngModelChange)='commitTriggerRules()'
+                    )
+                    input.form-control.form-control-sm.font-monospace(
+                        type='text',
+                        [placeholder]='"Output pattern (e.g. login:)"|translate',
+                        [(ngModel)]='rule.pattern',
+                        (ngModelChange)='commitTriggerRules()'
+                    )
+                    .d-flex(ngbDropdown, container='body')
+                        button.btn.btn-link.btn-sm(ngbDropdownToggle, [ngbTooltip]='"Options"|translate')
+                            i.fas.fa-fw.fa-cog
+                        .dropdown-menu-right(ngbDropdownMenu)
+                            a.dropdown-item(href='#', (click)='toggleTriggerFlag(rule, "isRegex"); false', [class.active]='rule.isRegex')
+                                i.fas.fa-fw([class.fa-check]='rule.isRegex')
+                                span(translate) Regular expression
+                            a.dropdown-item(href='#', (click)='toggleTriggerFlag(rule, "caseSensitive"); false', [class.active]='rule.caseSensitive')
+                                i.fas.fa-fw([class.fa-check]='rule.caseSensitive')
+                                span(translate) Match case
+                            a.dropdown-item(href='#', (click)='toggleTriggerFlag(rule, "addNewLine"); false', [class.active]='rule.addNewLine')
+                                i.fas.fa-fw([class.fa-check]='rule.addNewLine')
+                                span(translate) Send with a line break
+                            a.dropdown-item(href='#', (click)='toggleTriggerFlag(rule, "once"); false', [class.active]='rule.once')
+                                i.fas.fa-fw([class.fa-check]='rule.once')
+                                span(translate) Fire only once per connection
+                    button.btn.btn-link.btn-sm(
+                        (click)='deleteTriggerRule(rule)',
+                        [ngbTooltip]='"Delete"|translate'
+                    )
+                        i.fas.fa-fw.fa-trash-alt
+                .d-flex.align-items-center.gap-2.ps-4
+                    select.form-control.form-control-sm(
+                        style='width: auto; min-width: 6.5rem',
+                        [(ngModel)]='rule.action',
+                        (ngModelChange)='commitTriggerRules()'
+                    )
+                        option(value='send', translate) Send
+                        option(value='notify', translate) Notify
+                    input.form-control.form-control-sm.font-monospace(
+                        type='text',
+                        [placeholder]='(rule.action === "send" ? "Response (supports \\\\r \\\\n \\\\t)" : "Notification message")|translate',
+                        [(ngModel)]='rule.response',
+                        (ngModelChange)='commitTriggerRules()'
+                    )
+                    input.form-control.form-control-sm(
+                        type='number',
+                        min='0',
+                        step='100',
+                        style='max-width: 6rem',
+                        [(ngModel)]='rule.cooldownMs',
+                        (ngModelChange)='commitTriggerRules()',
+                        [ngbTooltip]='"Cooldown between fires (ms)"|translate'
+                    )
+                    small.text-muted ms
+            .d-flex.gap-2.flex-wrap
+                button.btn.btn-secondary.btn-sm((click)='addTriggerRule()')
+                    i.fas.fa-plus
+                    span(translate) New trigger
+                button.btn.btn-outline-secondary.btn-sm(*ngIf='triggerRules.length', (click)='exportTriggerRules()')
+                    i.fas.fa-upload
+                    span(translate) Export
+                button.btn.btn-outline-secondary.btn-sm((click)='importTriggerRules()')
                     i.fas.fa-download
                     span(translate) Import
 
@@ -551,3 +657,133 @@ div.mt-4
             .title(translate) Shortcuts of the session tools
             .description(translate) Logging, the compose bar, highlighting, timestamps and quick commands each have a shortcut. None is bound by default; they are set on the Hotkeys tab like every other shortcut.
         button.btn.btn-secondary.align-self-start((click)='openHotkeys()', translate) Open the Hotkeys tab
+
+div.mt-4
+    h3(translate) AI terminal bridge (MCP)
+
+    .form-line
+        .header
+            .title(translate) Enable local MCP server
+            .description(translate) Starts a local MCP server on 127.0.0.1 so external AI clients can read terminal output or run commands according to the access and confirmation settings below.
+        toggle(
+            [(ngModel)]='cfg.aiBridge.enabled',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.aiBridge.enabled')
+        .header
+            .title(translate) Server status
+            .description(*ngIf='aiBridge.running') http://127.0.0.1:{{ aiBridge.listeningPort }}/mcp
+            .description.text-danger(*ngIf='!aiBridge.running && aiBridge.lastError') {{ aiBridge.lastError }}
+        .d-flex.align-items-center.gap-2
+            span.badge([class.bg-success]='aiBridge.running', [class.text-dark]='aiBridge.running', [class.bg-danger]='!aiBridge.running')
+                | {{ (aiBridge.running ? 'Running' : 'Stopped') | translate }}
+            button.btn.btn-outline-secondary.btn-sm((click)='aiBridge.restartServer()', [ngbTooltip]='"Restart server"|translate')
+                i.fas.fa-redo
+
+    .form-line(*ngIf='cfg.aiBridge.enabled')
+        .header
+            .title(translate) Port
+            .description(translate) Local TCP port on 127.0.0.1 (default 18423)
+        input.form-control(
+            type='number',
+            min='0',
+            max='65535',
+            style='max-width: 8rem',
+            [(ngModel)]='cfg.aiBridge.port',
+            (change)='save()'
+        )
+
+    .form-line(*ngIf='cfg.aiBridge.enabled')
+        .header
+            .title(translate) Default session access
+            .description(translate) Access level given to terminal tabs automatically. Individual tabs can still be changed or revoked from their right-click menu or status bar.
+        select.form-control(
+            style='width: auto; min-width: 14rem; max-width: 24rem',
+            [(ngModel)]='cfg.aiBridge.defaultAccess',
+            (ngModelChange)='save()'
+        )
+            option(value='off', translate) Off (manual per tab)
+            option(value='read', translate) Read-only (all tabs)
+            option(value='write', translate) Full access (all tabs)
+
+    .form-line(*ngIf='cfg.aiBridge.enabled')
+        .header
+            .title(translate) Command confirmation policy
+            .description(translate) Applies to sessions with "Read & execute" access.
+        select.form-control(
+            style='width: auto; min-width: 14rem; max-width: 24rem',
+            [(ngModel)]='cfg.aiBridge.approvalMode',
+            (ngModelChange)='save()'
+        )
+            option(value='dangerous', translate) High-risk commands only
+            option(value='always', translate) Ask before every command
+            option(value='never', translate) Never ask (auto-run)
+
+    .form-line(*ngIf='cfg.aiBridge.enabled')
+        .header
+            .title(translate) Require Bearer token authentication
+            .description(translate) Turn off only on a trusted machine if your MCP client cannot send custom Authorization headers. The server still binds to 127.0.0.1 only and rejects browser cross-origin requests.
+        toggle(
+            [(ngModel)]='cfg.aiBridge.requireAuth',
+            (ngModelChange)='save()'
+        )
+
+    .form-line(*ngIf='cfg.aiBridge.enabled')
+        .header
+            .title(translate) Maximum output per tool call (characters)
+        input.form-control(
+            type='number',
+            min='1024',
+            step='1024',
+            style='max-width: 9rem',
+            [(ngModel)]='cfg.aiBridge.maxOutputChars',
+            (change)='save()'
+        )
+
+    .form-line.flex-wrap(*ngIf='cfg.aiBridge.enabled')
+        .header.w-100
+            .title(translate) Client connection
+            .description(*ngIf='cfg.aiBridge.requireAuth', translate) Required in the Authorization header of every MCP request.
+            .description(*ngIf='!cfg.aiBridge.requireAuth', translate) Authentication is disabled; any local process on this machine can connect directly without a token.
+        .d-flex.gap-2.w-100.align-items-center.flex-wrap
+            input.form-control.font-monospace(
+                *ngIf='cfg.aiBridge.requireAuth',
+                style='max-width: 24rem',
+                [type]='showAiToken ? "text" : "password"',
+                [value]='aiBridge.token',
+                readonly
+            )
+            button.btn.btn-outline-secondary.btn-sm(*ngIf='cfg.aiBridge.requireAuth', (click)='showAiToken = !showAiToken')
+                i.fas([class.fa-eye]='!showAiToken', [class.fa-eye-slash]='showAiToken')
+            button.btn.btn-outline-secondary.btn-sm(*ngIf='cfg.aiBridge.requireAuth', (click)='copyAiToken()', translate) Copy token
+            button.btn.btn-outline-secondary.btn-sm(*ngIf='cfg.aiBridge.requireAuth', (click)='regenerateAiToken()', translate) Regenerate
+            button.btn.btn-secondary.btn-sm((click)='copyAiClientConfig()', translate) Copy MCP config JSON
+
+    .form-line.flex-wrap(*ngIf='cfg.aiBridge.enabled')
+        .header.w-100
+            .title(translate) AI audit log
+            .description(translate) Recent read and execution requests from MCP clients (kept in memory only).
+        .d-flex.gap-2.mb-2
+            button.btn.btn-outline-secondary.btn-sm((click)='showAiAudit = !showAiAudit')
+                span(*ngIf='!showAiAudit', translate) Show audit log
+                span(*ngIf='showAiAudit', translate) Hide audit log
+                span.ms-1 ({{ aiAuditEntries.length }})
+            button.btn.btn-outline-secondary.btn-sm(*ngIf='aiAuditEntries.length', (click)='clearAiAudit()', translate) Clear
+        .table-responsive.w-100(*ngIf='showAiAudit')
+            table.table.table-sm.font-monospace.small(*ngIf='aiAuditEntries.length')
+                thead
+                    tr
+                        th(translate) Time
+                        th(translate) Session
+                        th(translate) Tool
+                        th(translate) Details
+                        th(translate) Result
+                tbody
+                    tr(*ngFor='let entry of aiAuditEntries')
+                        td {{ formatAuditTime(entry.at) }}
+                        td {{ entry.session }}
+                        td {{ entry.tool }}
+                        td {{ entry.summary }}
+                        td {{ entry.outcome }}
+            p.text-muted.small(*ngIf='!aiAuditEntries.length', translate) No AI activity recorded yet.

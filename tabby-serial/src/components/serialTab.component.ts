@@ -7,6 +7,7 @@ import { Platform, SelectorService } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
 import { SerialOpenError } from '../serialErrors'
+import { SerialService } from '../services/serial.service'
 
 /** How often to look for a missing serial device while waiting for it */
 const DEVICE_POLL_INTERVAL = 2000
@@ -24,6 +25,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     /** The device was missing when the port was opened; it is looked for until it is back */
     waitingForDevice = false
     private devicePollTimer: ReturnType<typeof setInterval>|null = null
+    private checkingDevice = false
     /** The reconnect that is in progress, if any */
     private reconnecting: Promise<void>|null = null
 
@@ -31,6 +33,7 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     constructor (
         injector: Injector,
         private selector: SelectorService,
+        private serialService: SerialService,
     ) {
         super(injector)
         this.enableToolbar = true
@@ -130,7 +133,17 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         this.waitingForDevice = true
         this.write(colors.black.bgWhite(' Serial ') + ' ' + this.translate.instant(_('Waiting for {port} to appear…'), { port: this.profile.options.port }) + '\r\n')
         this.devicePollTimer = setInterval(async () => {
-            if (!this.deviceIsBack()) {
+            if (this.checkingDevice) {
+                return
+            }
+            this.checkingDevice = true
+            let back = false
+            try {
+                back = await this.deviceIsBack()
+            } finally {
+                this.checkingDevice = false
+            }
+            if (!back || !this.waitingForDevice) {
                 return
             }
             this.stopWaitingForDevice()
@@ -143,13 +156,22 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     }
 
     /**
-     * Whether the port can be opened now. The path is checked directly rather than against the list of
-     * serial ports, which only knows the standard /dev/ttyUSB*, /dev/ttyACM* names and so would never
-     * see a device that is reached through another name, such as /dev/serial/by-id/...
+     * Whether the port can be opened now. On POSIX the path is checked directly so symlinks like
+     * /dev/serial/by-id/... work; on Windows COM ports are not regular files, so listPorts() is checked.
      */
-    private deviceIsBack (): boolean {
+    private async deviceIsBack (): Promise<boolean> {
+        const port = this.profile.options.port
+        if (!port) {
+            return false
+        }
+        if (this.hostApp.platform === Platform.Windows) {
+            const normalize = (name: string) => name.replace(/^\\\\\.\\/, '').toUpperCase()
+            const target = normalize(port)
+            const ports = await this.serialService.listPorts()
+            return ports.some(item => normalize(item.name) === target)
+        }
         try {
-            accessSync(this.profile.options.port, constants.R_OK | constants.W_OK)
+            accessSync(port, constants.R_OK | constants.W_OK)
             return true
         } catch {
             return false
@@ -161,7 +183,15 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             clearInterval(this.devicePollTimer)
             this.devicePollTimer = null
         }
+        this.checkingDevice = false
         this.waitingForDevice = false
+    }
+
+    toggleHexOutput (): void {
+        if (!this.session) {
+            return
+        }
+        this.session.setHexOutput(!this.session.hexOutput)
     }
 
     toggleDTR (): void {

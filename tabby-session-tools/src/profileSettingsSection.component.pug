@@ -61,6 +61,8 @@ mixin choice(field, label)
                     option(*ngFor='let info of encodings', [value]='info.id') {{ info.label | translate }}
 
             +tri('composeBar', 'Compose bar')
+            +tri('quickCommandBar', 'Quick command bar')
+            +tri('triggers', 'Output triggers')
             +tri('highlight', 'Keyword highlighting')
             +tri('terminalTimestamp', 'Show a timestamp on every line in the terminal')
             +tri('autoReconnect', 'Auto reconnect')
@@ -74,7 +76,7 @@ mixin choice(field, label)
         label.w-100.mb-1(translate) Quick commands of this profile
         small.w-100.text-muted.mb-1(translate) Offered next to the global ones in the menus.
         .d-flex.flex-column.gap-2.w-100(*ngIf='ownCommands.length')
-            .input-group.align-items-start(*ngFor='let command of ownCommands')
+            .input-group.align-items-start(*ngFor='let command of ownCommands; trackBy: trackByIndex')
                 input.form-control(type='text', [placeholder]='"Name"|translate', [(ngModel)]='command.name', (ngModelChange)='commit()')
                 textarea.form-control.font-monospace([rows]='commandRows(command)', spellcheck='false', [placeholder]='"Command"|translate', [(ngModel)]='command.command', (ngModelChange)='commit()')
                 button.btn.btn-link.btn-sm((click)='editCommand(command)', [ngbTooltip]='"Edit multi-line options and send target"|translate')

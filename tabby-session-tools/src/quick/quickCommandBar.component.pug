@@ -1,0 +1,26 @@
+.d-flex.align-items-center.gap-1.quick-command-bar
+    select.form-control.form-control-sm.quick-bar-group(
+        *ngIf='groups.length',
+        [(ngModel)]='selectedGroup',
+        [ngbTooltip]='"Filter quick commands by group"|translate',
+        placement='top'
+    )
+        option(value='', translate) All groups
+        option([value]='ungroupedFilter', *ngIf='hasUngrouped', translate) Ungrouped
+        option(*ngFor='let group of groups', [value]='group') {{ group }}
+
+    .quick-bar-buttons.d-flex.align-items-center.gap-1
+        button.btn.btn-sm.btn-secondary.quick-bar-btn(
+            *ngFor='let command of visibleCommands',
+            (click)='run(command)',
+            [ngbTooltip]='preview(command)',
+            placement='top'
+        ) {{ command.name }}
+        span.text-muted.small.px-2(*ngIf='!visibleCommands.length', translate) No quick commands yet
+
+    button.btn.btn-sm.btn-link.quick-bar-add(
+        (click)='addCommand()',
+        [ngbTooltip]='"Save as quick command"|translate',
+        placement='top'
+    )
+        i.fas.fa-plus

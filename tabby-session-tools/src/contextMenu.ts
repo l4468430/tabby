@@ -70,6 +70,23 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                     this.tools.setComposeBarFor(tab, !this.tools.composeBarEnabledFor(tab)).catch(() => null)
                 },
             },
+            {
+                type: 'checkbox',
+                label: this.translate.instant(_('Quick command bar')),
+                sublabel: this.tools.quickCommandBarOverriddenFor(tab) ? this.translate.instant(_('Set for this session only')) : undefined,
+                checked: this.tools.quickCommandBarEnabledFor(tab),
+                click: () => {
+                    this.tools.setQuickCommandBarFor(tab, !this.tools.quickCommandBarEnabledFor(tab)).catch(() => null)
+                },
+            },
+            {
+                type: 'checkbox',
+                label: this.translate.instant(_('Output triggers')),
+                checked: this.tools.triggersEnabledFor(tab),
+                click: () => {
+                    this.tools.setTriggersFor(tab, !this.tools.triggersEnabledFor(tab)).catch(() => null)
+                },
+            },
         ]
         items.push({
             type: 'checkbox',
@@ -110,6 +127,42 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
                 click: () => { this.tools.openRepeatSend(tab).catch(() => null) },
             })
         }
+        const aiAccess = this.tools.aiBridge.accessFor(tab)
+        const aiBusy = this.tools.aiBridge.isBusy(tab)
+        const aiLabel = aiAccess === 'write'
+            ? this.translate.instant(_('Read & execute'))
+            : (aiAccess === 'read' ? this.translate.instant(_('Read-only')) : this.translate.instant(_('Off')))
+        const aiSubmenu: MenuItemOptions[] = [
+            {
+                type: 'radio',
+                label: this.translate.instant(_('Off')),
+                checked: aiAccess === 'off',
+                click: () => this.tools.aiBridge.setAccessFor(tab, 'off'),
+            },
+            {
+                type: 'radio',
+                label: this.translate.instant(_('Read-only')),
+                checked: aiAccess === 'read',
+                click: () => this.tools.aiBridge.setAccessFor(tab, 'read'),
+            },
+            {
+                type: 'radio',
+                label: this.translate.instant(_('Read & execute')),
+                checked: aiAccess === 'write',
+                click: () => this.tools.aiBridge.setAccessFor(tab, 'write'),
+            },
+        ]
+        if (aiBusy) {
+            aiSubmenu.push({ type: 'separator' }, {
+                label: this.translate.instant(_('Abort AI action')),
+                click: () => { this.tools.aiBridge.abortTab(tab) },
+            })
+        }
+        items.push({
+            label: this.translate.instant(_('AI access')),
+            sublabel: aiLabel,
+            submenu: aiSubmenu,
+        })
         return items
     }
 

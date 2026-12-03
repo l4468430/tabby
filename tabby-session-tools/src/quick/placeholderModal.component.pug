@@ -1,0 +1,16 @@
+.modal-body
+    label.form-label.mb-2 {{ prompt }}
+    input.form-control.mb-2(
+        #valueInput,
+        type='text',
+        [placeholder]='prompt',
+        [(ngModel)]='value',
+        (keydown)='onKeydown($event)'
+    )
+    .form-check
+        input.form-check-input#quick-placeholder-remember(type='checkbox', [(ngModel)]='remember')
+        label.form-check-label(for='quick-placeholder-remember', translate) Remember this value for next time
+
+.modal-footer
+    button.btn.btn-secondary((click)='cancel()', translate) Cancel
+    button.btn.btn-primary((click)='ok()', translate) OK

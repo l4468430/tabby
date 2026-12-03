@@ -116,12 +116,64 @@ export interface AutoReconnectConfig {
     maxAttempts: number
 }
 
+export interface QuickCommandBarConfig {
+    /** Show a row of quick command buttons under terminal panes */
+    enabled: boolean
+}
+
+export type TriggerAction = 'send' | 'notify'
+
+export interface TriggerRule {
+    enabled: boolean
+    name: string
+    pattern: string
+    isRegex: boolean
+    caseSensitive: boolean
+    action: TriggerAction
+    /** Text sent to the session (supports \r, \n, \t, \\) when action is 'send', or notification text when 'notify' */
+    response: string
+    /** Append a carriage return after sending response */
+    addNewLine: boolean
+    /** Minimum milliseconds between consecutive fires of this rule */
+    cooldownMs: number
+    /** Fire at most once per connection */
+    once: boolean
+}
+
+export interface TriggersConfig {
+    enabled: boolean
+    rules: TriggerRule[]
+}
+
+export type AiAccessLevel = 'off' | 'read' | 'write'
+export type AiApprovalMode = 'dangerous' | 'always' | 'never'
+
+export interface AiBridgeConfig {
+    /** Run the local MCP HTTP server bound to 127.0.0.1 */
+    enabled: boolean
+    /** Local TCP port on 127.0.0.1 (0 picks an ephemeral port) */
+    port: number
+    /** Require Authorization: Bearer token on MCP requests (recommended) */
+    requireAuth: boolean
+    /** Bearer token required on every MCP request when requireAuth is true */
+    token: string
+    /** Default AI access level for terminal tabs that have not been overridden individually */
+    defaultAccess: AiAccessLevel
+    /** Approval policy for run_command / send_input on write-authorized tabs */
+    approvalMode: AiApprovalMode
+    /** Maximum characters returned per MCP tool call before truncating */
+    maxOutputChars: number
+}
+
 export interface SessionToolsConfig {
     log: SessionLogConfig
     timestamp: TimestampConfig
     compose: ComposeBarConfig
     highlight: HighlightConfig
     quickCommands: QuickCommand[]
+    quickCommandBar: QuickCommandBarConfig
+    triggers: TriggersConfig
+    aiBridge: AiBridgeConfig
     autoReconnect: AutoReconnectConfig
     commandHistory: CommandHistoryConfig
     suggest: SuggestConfig
@@ -151,6 +203,8 @@ export interface SessionToolsProfileSettings {
     /** Notes shown under the tab's title */
     notes: string
     composeBar: TriState
+    quickCommandBar: TriState
+    triggers: TriState
     highlight: TriState
     terminalTimestamp: TriState
     autoReconnect: TriState
@@ -169,6 +223,8 @@ export const DEFAULT_PROFILE_SETTINGS: SessionToolsProfileSettings = {
     quickCommands: [],
     notes: '',
     composeBar: 'default',
+    quickCommandBar: 'default',
+    triggers: 'default',
     highlight: 'default',
     terminalTimestamp: 'default',
     autoReconnect: 'default',
@@ -281,6 +337,8 @@ export interface EffectiveSettings {
     /** Notes shown under the tab's title */
     notes: string
     composeBar: boolean
+    quickCommandBar: boolean
+    triggers: boolean
     highlight: boolean
     terminalTimestamp: boolean
     autoReconnect: boolean
@@ -309,6 +367,8 @@ export function resolveSettings (tools: SessionToolsConfig, profile: Pick<Profil
         quickCommands: quickCommandsFor(tools, profile),
         notes: overrides?.notes ?? '',
         composeBar: applyTriState(overrides?.composeBar, tools.compose.enabled),
+        quickCommandBar: applyTriState(overrides?.quickCommandBar, tools.quickCommandBar.enabled),
+        triggers: applyTriState(overrides?.triggers, tools.triggers.enabled),
         highlight: applyTriState(overrides?.highlight, tools.highlight.enabled),
         terminalTimestamp: applyTriState(overrides?.terminalTimestamp, tools.timestamp.inTerminal),
         autoReconnect: applyTriState(overrides?.autoReconnect, tools.autoReconnect.enabled),

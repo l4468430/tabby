@@ -64,13 +64,17 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
         this.commit()
     }
 
+    trackByIndex (index: number): number {
+        return index
+    }
+
     commandRows (command: QuickCommand): number {
         const lines = command.command.split(/\r\n?|\n/).length
         return Math.min(3, Math.max(1, lines))
     }
 
     async editCommand (command: QuickCommand): Promise<void> {
-        const modal = this.ngbModal.open(QuickCommandModalComponent)
+        const modal = this.ngbModal.open(QuickCommandModalComponent, { scrollable: true })
         const instance = modal.componentInstance as QuickCommandModalComponent
         instance.title = _('Edit quick command')
         instance.command = { ...command }

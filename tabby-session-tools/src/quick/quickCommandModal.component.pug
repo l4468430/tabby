@@ -8,7 +8,7 @@
             #nameInput,
             type='text',
             [(ngModel)]='name',
-            (keyup.enter)='save()',
+            (keydown.enter)='onSingleLineEnter($event)',
             [placeholder]='"Name"|translate'
         )
 
@@ -35,7 +35,7 @@
                 type='text',
                 list='session-tools-quick-groups',
                 [(ngModel)]='group',
-                (keyup.enter)='save()',
+                (keydown.enter)='onSingleLineEnter($event)',
                 [placeholder]='"Optional group name"|translate'
             )
             datalist#session-tools-quick-groups

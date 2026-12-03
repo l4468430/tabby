@@ -8,7 +8,6 @@ import {
     BaseTabComponent,
     ConfigService,
     HotkeysService,
-    PromptModalComponent,
     LogService,
     Logger,
     NotificationsService,
@@ -47,9 +46,12 @@ import {
     quickCommandPreview,
     suggestedQuickCommandName,
 } from './quick/quickSend'
+import { PlaceholderModalComponent, PlaceholderModalResult } from './quick/placeholderModal.component'
 import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
 import { RepeatSendConfig, RepeatSender, RepeatSendState, RepeatStopReason } from './repeat/repeatSender'
 import { RepeatSendModalComponent, RepeatSendModalResult } from './repeat/repeatSendModal.component'
+import { TriggerEngine } from './triggers/triggerEngine'
+import { AiBridgeService } from './ai/aiBridge.service'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
 import { MemoryStorage } from './compose/composeHistory'
@@ -108,6 +110,9 @@ interface TabState {
     pendingSendTimers: Set<ReturnType<typeof setTimeout>>
     /** Active per-session repeated send timer, if any */
     repeatSender: RepeatSender | null
+    /** Passive output trigger matcher for this tab */
+    triggerEngine: TriggerEngine | null
+    triggerUnsubscribe: (() => void) | null
     /** > 0 while automated repeated input is being pushed, so it does not pollute command history */
     suppressRecording: number
     /** Set when logging was started or stopped by hand; overrides the automatic rule on reconnect */
@@ -166,6 +171,7 @@ export class SessionToolsService {
         private selector: SelectorService,
         private multifocus: MultifocusService,
         private ngbModal: NgbModal,
+        public aiBridge: AiBridgeService,
         log: LogService,
     ) {
         this.logger = log.create('session-tools')
@@ -236,6 +242,7 @@ export class SessionToolsService {
             this.disconnectSession(tab, state)
             this.states.delete(tab)
         }
+        this.aiBridge.detachTab(tab)
         this.composeBars.delete(tab)
         this.broadcastTabs.delete(tab)
     }
@@ -253,6 +260,8 @@ export class SessionToolsService {
     /** The switches a hotkey or the context menu may flip on a profile */
     readonly profileSwitches = {
         composeBar: { global: () => this.tools.compose.enabled },
+        quickCommandBar: { global: () => this.tools.quickCommandBar.enabled },
+        triggers: { global: () => this.tools.triggers.enabled },
         highlight: { global: () => this.tools.highlight.enabled },
         terminalTimestamp: { global: () => this.tools.timestamp.inTerminal },
         suggest: { global: () => this.tools.suggest.enabled },
@@ -273,6 +282,40 @@ export class SessionToolsService {
 
     composeBarEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
         return this.switchValue(tab, 'composeBar')
+    }
+
+    quickCommandBarEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        return this.switchValue(tab, 'quickCommandBar')
+    }
+
+    quickCommandBarOverriddenFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        const override = getProfileSettings(tab.profile)?.quickCommandBar
+        return override === 'on' || override === 'off'
+    }
+
+    setQuickCommandBarFor (tab: BaseTerminalTabComponent<any>, enabled: boolean): Promise<void> {
+        return this.setSwitchFor(tab, 'quickCommandBar', enabled)
+    }
+
+    get quickCommandBarEnabled (): boolean {
+        return this.tools.quickCommandBar.enabled
+    }
+
+    setQuickCommandBarEnabled (enabled: boolean): void {
+        this.tools.quickCommandBar.enabled = enabled
+        this.config.save()
+    }
+
+    toggleQuickCommandBar (): void {
+        this.setQuickCommandBarEnabled(!this.quickCommandBarEnabled)
+    }
+
+    triggersEnabledFor (tab: Pick<BaseTerminalTabComponent<any>, 'profile'>): boolean {
+        return this.switchValue(tab, 'triggers')
+    }
+
+    setTriggersFor (tab: BaseTerminalTabComponent<any>, enabled: boolean): Promise<void> {
+        return this.setSwitchFor(tab, 'triggers', enabled)
     }
 
     /** The commands typed into terminals, newest first */
@@ -472,7 +515,7 @@ export class SessionToolsService {
         initial?: Partial<QuickCommand>,
     ): Promise<QuickCommand | null> {
         const initialCommand = initial?.command ?? this.capturedCommandFor(tab)
-        const modal = this.ngbModal.open(QuickCommandModalComponent)
+        const modal = this.ngbModal.open(QuickCommandModalComponent, { scrollable: true })
         const instance = modal.componentInstance as QuickCommandModalComponent
         instance.title = _('Save as quick command')
         instance.command = {
@@ -575,7 +618,7 @@ export class SessionToolsService {
             this.notifications.notice(this.translate.instant(_('Open a terminal before starting repeated send')))
             return false
         }
-        const modal = this.ngbModal.open(RepeatSendModalComponent)
+        const modal = this.ngbModal.open(RepeatSendModalComponent, { scrollable: true })
         const instance = modal.componentInstance as RepeatSendModalComponent
         instance.sessionName = tab.profile.name
         instance.quickCommands = this.quickCommandsFor(tab)
@@ -689,38 +732,53 @@ export class SessionToolsService {
             return text
         }
         const values = this.rememberedInputs()
+        const toRemember: { name: string }[] = []
         for (const placeholder of placeholders) {
             if (values.has(placeholder.name)) {
                 continue
             }
-            const value = await this.askForPlaceholder(placeholder)
-            if (value === null) {
+            const answer = await this.askForPlaceholder(placeholder)
+            if (answer === null) {
                 return null
             }
-            values.set(placeholder.name, value)
+            values.set(placeholder.name, answer.value)
+            if (answer.remember) {
+                toRemember.push(placeholder)
+            }
         }
-        this.rememberInputs(placeholders, values)
+        if (toRemember.length) {
+            this.rememberInputs(toRemember, values)
+        }
         return fillPlaceholders(text, Object.fromEntries(values))
     }
 
     /** Asks for a placeholder's value with a dialog; null when the dialog is dismissed */
-    private async askForPlaceholder (placeholder: { name: string; fallback: string | null }): Promise<string | null> {
+    private async askForPlaceholder (placeholder: { name: string; fallback: string | null }): Promise<PlaceholderModalResult | null> {
         const remembered = this.rememberedInputs().get(placeholder.name)
-        const modal = this.ngbModal.open(PromptModalComponent)
-        modal.componentInstance.prompt = this.translate.instant(_('Value for {name}'), { name: placeholder.name })
-        modal.componentInstance.value = remembered ?? placeholder.fallback ?? ''
-        modal.componentInstance.password = false
-        modal.componentInstance.remember = false
-        modal.componentInstance.showRememberCheckbox = false
-        const result: { value?: unknown } | null = await modal.result.catch(() => null)
-        return result ? String(result.value ?? '') : null
+        const modal = this.ngbModal.open(PlaceholderModalComponent)
+        const instance = modal.componentInstance as PlaceholderModalComponent
+        instance.prompt = this.translate.instant(_('Value for {name}'), { name: placeholder.name })
+        instance.value = remembered ?? placeholder.fallback ?? ''
+        instance.remember = true
+        const result: PlaceholderModalResult | null = await modal.result.catch(() => null)
+        return result ? { value: String(result.value), remember: result.remember } : null
+    }
+
+    /** How many quick command placeholder values are currently remembered */
+    rememberedInputCount (): number {
+        return this.rememberedInputs().size
+    }
+
+    /** Clears all remembered quick command placeholder values so they are asked again */
+    clearRememberedInputs (): void {
+        this.persistentStorage.remove(QUICK_INPUTS_KEY)
     }
 
     /** What was entered for placeholders so far, by name */
     private rememberedInputs (): Map<string, string> {
         const stored = new Map<string, string>()
         try {
-            const parsed = JSON.parse(window.localStorage.getItem(QUICK_INPUTS_KEY) ?? '{}')
+            const parsed = JSON.parse(this.persistentStorage.get(QUICK_INPUTS_KEY) ?? '{}')
             if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
                 for (const [name, value] of Object.entries(parsed)) {
                     if (typeof value === 'string') {
@@ -744,7 +802,7 @@ export class SessionToolsService {
                 stored.delete(placeholder.name)
             }
         }
-        window.localStorage.setItem(QUICK_INPUTS_KEY, JSON.stringify(Object.fromEntries(stored)))
+        this.persistentStorage.set(QUICK_INPUTS_KEY, JSON.stringify(Object.fromEntries(stored)))
     }
 
     isLogging (tab: BaseTerminalTabComponent<any>): boolean {
@@ -1015,6 +1073,8 @@ export class SessionToolsService {
                 sessionClosedSubscription: null,
                 pendingSendTimers: new Set(),
                 repeatSender: null,
+                triggerEngine: null,
+                triggerUnsubscribe: null,
                 suppressRecording: 0,
                 manualOverride: null,
                 loggingPaused: false,
@@ -1064,7 +1124,13 @@ export class SessionToolsService {
         state.sessionClosedSubscription = session.closed$.subscribe(() => {
             this.clearPendingSendTimers(state)
             this.stopRepeatSend(tab, 'disconnected')
+            this.aiBridge.detachSession(tab)
         })
+        this.aiBridge.attachSession(tab, middleware, {
+            sendWithoutRecording: payload => this.sendWithoutRecording(tab, state, payload),
+            isFocused: () => this.getFocusedTerminalTab() === tab,
+        })
+        this.configureTriggersFor(tab, state, true)
         this.startSuggesting(tab, state)
 
         if (state.manualOverride ? state.manualOverride === 'on' : this.logSettingsFor(tab).autoStart) {
@@ -1081,6 +1147,10 @@ export class SessionToolsService {
         if (state.repeatSender) {
             this.stopRepeatSend(tab, 'disconnected')
         }
+        this.aiBridge.detachSession(tab)
+        state.triggerUnsubscribe?.()
+        state.triggerUnsubscribe = null
+        state.triggerEngine = null
         this.stopSuggesting(state)
         // also closes the log file, in case the session was not destroyed
         state.middleware?.close()
@@ -1112,8 +1182,47 @@ export class SessionToolsService {
         for (const [tab, state] of this.states) {
             state.middleware?.configureProcessor(this.processorOptions(tab))
             state.encoding?.setEncoding(this.settingsFor(tab).encoding)
+            this.configureTriggersFor(tab, state, false)
             // the suggestions may have been switched on or off
             state.suggester?.refresh()
+        }
+    }
+
+    /** Attaches or updates the passive output trigger engine on a tab's middleware */
+    private configureTriggersFor (tab: BaseTerminalTabComponent<any>, state: TabState, resetState: boolean): void {
+        const middleware = state.middleware
+        const active = !!middleware && this.settingsFor(tab).triggers && this.tools.triggers.rules.some(rule => rule.enabled && rule.pattern)
+        if (!active) {
+            state.triggerUnsubscribe?.()
+            state.triggerUnsubscribe = null
+            state.triggerEngine = null
+            return
+        }
+        if (!state.triggerEngine) {
+            state.triggerEngine = new TriggerEngine(this.tools.triggers.rules)
+        } else {
+            state.triggerEngine.setRules(this.tools.triggers.rules)
+            if (resetState) {
+                state.triggerEngine.reset()
+            }
+        }
+        if (!state.triggerUnsubscribe) {
+            state.triggerUnsubscribe = middleware.addOutputListener(data => {
+                const hits = state.triggerEngine?.feed(data) ?? []
+                for (const hit of hits) {
+                    if (hit.rule.action === 'notify') {
+                        this.notifications.notice(hit.payload)
+                    } else if (!tab.alternateScreenActive && tab.session?.open) {
+                        const timer = setTimeout(() => {
+                            state.pendingSendTimers.delete(timer)
+                            if (!tab.alternateScreenActive && tab.session?.open) {
+                                this.sendWithoutRecording(tab, state, hit.payload)
+                            }
+                        }, 20)
+                        state.pendingSendTimers.add(timer)
+                    }
+                }
+            })
         }
     }
 
@@ -1314,6 +1423,15 @@ export class SessionToolsService {
                     this.setComposeBarFor(tab, !this.composeBarEnabledFor(tab)).catch(() => null)
                 } else {
                     this.toggleComposeBar()
+                }
+                break
+            }
+            case 'session-tools.toggle-quick-command-bar': {
+                const tab = this.getFocusedTerminalTab()
+                if (tab) {
+                    this.setQuickCommandBarFor(tab, !this.quickCommandBarEnabledFor(tab)).catch(() => null)
+                } else {
+                    this.toggleQuickCommandBar()
                 }
                 break
             }

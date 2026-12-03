@@ -49,6 +49,16 @@ export class SerialSession extends BaseSession {
     dtr = true
     rts = true
 
+    /** Whether incoming bytes are currently formatted as a hex dump */
+    get hexOutput (): boolean {
+        return this.profile.options.outputMode === 'hex'
+    }
+
+    /** Switches hex output formatting on or off live without reconnecting */
+    setHexOutput (enabled: boolean): void {
+        this.profile.options.outputMode = enabled ? 'hex' : null
+    }
+
     get serviceMessage$ (): Observable<string> { return this.serviceMessage }
     private serviceMessage = new Subject<string>()
     private streamProcessor: TerminalStreamProcessor
