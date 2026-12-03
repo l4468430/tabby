@@ -6,7 +6,7 @@ import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
 import { closeSerialPort } from './closePort'
-import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, SerialOpenError } from './serialErrors'
+import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, sameSerialPort, SerialOpenError } from './serialErrors'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
     options: SerialProfileOptions
@@ -111,7 +111,20 @@ export class SerialSession extends BaseSession {
             xany: this.profile.options.xany,
         })
         let connected = false
-        this.opened = new Promise(async (resolve, reject) => {
+        this.opened = new Promise<void>((resolve, reject) => {
+            // The explanation asks the system for its port list, so it is awaited before the
+            // promise is settled; the first error to be reported is the one that settles it
+            let settling = false
+            const fail = (error: unknown): void => {
+                if (settling) {
+                    return
+                }
+                settling = true
+                this.explainOpenError(error).then(explained => {
+                    reject(explained)
+                    this.destroy()
+                })
+            }
             serial.on('open', () => {
                 connected = true
                 this.zone.run(resolve)
@@ -120,10 +133,10 @@ export class SerialSession extends BaseSession {
                 this.zone.run(() => {
                     if (connected) {
                         this.notifications.error(error instanceof Error ? error.message : String(error))
+                        this.destroy()
                     } else {
-                        reject(this.explainOpenError(error))
+                        fail(error)
                     }
-                    this.destroy()
                 })
             })
             serial.on('close', () => {
@@ -131,10 +144,11 @@ export class SerialSession extends BaseSession {
                 this.destroy()
             })
 
+            // Failures are reported through the error event; this only catches a throw
             try {
                 serial.open()
             } catch (e) {
-                reject(this.explainOpenError(e))
+                fail(e)
             }
         })
         await this.opened
@@ -162,10 +176,17 @@ export class SerialSession extends BaseSession {
     }
 
     /** Turns the driver's error into one that says what to do about it */
-    private explainOpenError (error: unknown): SerialOpenError {
-        const reason = classifySerialOpenError(error)
-        const hint = SERIAL_OPEN_FAILURE_HINTS[reason]
+    private async explainOpenError (error: unknown): Promise<SerialOpenError> {
         const port = this.profile.options.port
+        // On Windows a port in use by another program is reported as "access denied": whether the
+        // port is there at all tells the two apart (COM ports are not files, so the list is asked)
+        let portExists: boolean | null = null
+        if (port) {
+            const listed = await this.serialService.listPorts()
+            portExists = listed.some(item => sameSerialPort(item.name, port))
+        }
+        const reason = classifySerialOpenError(error, portExists)
+        const hint = SERIAL_OPEN_FAILURE_HINTS[reason]
         const message = hint
             ? this.translate.instant(hint, { port })
             : (error instanceof Error ? error.message : String(error))

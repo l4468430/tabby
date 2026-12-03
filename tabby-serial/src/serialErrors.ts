@@ -20,13 +20,19 @@ function describe (error: unknown): string {
     return String(error ?? '')
 }
 
+const isWindows = /^(win|windows)/i.test(process.platform)
+
 /**
  * Tells why a serial port could not be opened from what the driver library reports.
  *
  * The native binding passes on strerror() text ("Error: No such file or directory, cannot open
  * /dev/ttyUSB0") without an error code, so the text is what there is to go by.
+ *
+ * Windows reports a port that another program has open as "Access denied" (ERROR_ACCESS_DENIED,
+ * which it shares with a real permission problem). So on Windows, access denied on a port that
+ * exists means it is in use; `portExists` says whether it does, `onWindows` where this runs.
  */
-export function classifySerialOpenError (error: unknown): SerialOpenFailure {
+export function classifySerialOpenError (error: unknown, portExists: boolean | null = null, onWindows = isWindows): SerialOpenFailure {
     const text = describe(error).toLowerCase()
     if (/enoent|no such file|file not found|cannot find the file|system cannot find/.test(text)) {
         return 'missing'
@@ -35,12 +41,18 @@ export function classifySerialOpenError (error: unknown): SerialOpenFailure {
         return 'busy'
     }
     if (/eacces|eperm|permission denied|operation not permitted|access is denied|access denied/.test(text)) {
-        return 'denied'
+        return portExists === true && onWindows ? 'busy' : 'denied'
     }
     if (/eio|input\/output error/.test(text)) {
         return 'io'
     }
     return 'unknown'
+}
+
+/** COM port names as Windows spells them in different places ("COM11", "\\\\.\\COM11", "com11") */
+export function sameSerialPort (a: string|null|undefined, b: string|null|undefined): boolean {
+    const normalize = (name: string): string => name.replace(/^\\\\\.\\/, '').toUpperCase()
+    return !!a && !!b && normalize(a) === normalize(b)
 }
 
 /** What to do about an open failure, for each cause; `{port}` stands for the device name */

@@ -8,6 +8,7 @@ import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
 import { BAUD_RATES, SerialProfile } from './api'
 import { loadLastBaudRates, rememberBaudRate } from './lastBaudRates'
+import { serialPortTitle } from './portTitle'
 
 @Injectable({ providedIn: 'root' })
 export class SerialProfilesService extends QuickConnectProfileProvider<SerialProfile> {
@@ -70,12 +71,12 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 isBuiltin: true,
                 isTemplate: true,
             } as SerialProfile,
+            // Named after the port itself: the driver's description (manufacturer and device
+            // instance path) does not say which plug to look at
             ...(await this.serial.listPorts()).map(p => ({
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
                 type: 'serial',
-                name: p.description ?
-                    this.translate.instant('Serial: {description}', p) :
-                    this.translate.instant('Serial'),
+                name: p.description ? `${p.name} — ${p.description}` : p.name,
                 icon: 'fas fa-microchip',
                 isBuiltin: true,
                 options: {
@@ -129,12 +130,11 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
     }
 
     getSuggestedName (profile: SerialProfile): string {
-        return this.getDescription(profile)
+        return serialPortTitle(profile.options.port, profile.options.baudrate)
     }
 
     getDescription (profile: SerialProfile): string {
-        const { port, baudrate } = profile.options
-        return baudrate ? `${port} @ ${baudrate}` : port
+        return serialPortTitle(profile.options.port, profile.options.baudrate)
     }
 
     quickConnect (query: string): PartialProfile<SerialProfile> {

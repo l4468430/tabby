@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { SelectorService, StatusBarItem, StatusBarItemProvider, TranslateService } from 'tabby-core'
-import { XTermFrontend } from 'tabby-terminal'
+import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 
 import { formatDuration } from './duration'
 import { ENCODINGS } from './middleware/encodingMiddleware'
@@ -36,7 +36,7 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
                         return null
                     }
                     const connected = this.tools.connectedFor(current)
-                    return `${this.typeName(current.profile.type)} ${current.profile.name}${connected === null ? '' : ` · ${formatDuration(connected)}`}`
+                    return `${this.typeName(current.profile.type)} ${this.sessionName(current)}${connected === null ? '' : ` · ${formatDuration(connected)}`}`
                 },
                 tooltip: () => t('The session you are working in, and for how long it has been connected'),
             },
@@ -246,6 +246,24 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
             { id: 'caps', weight: 11, text: () => (this.tools.capsLock ? 'CAPS' : null), tooltip: () => t('Caps Lock is on') },
             { id: 'num', weight: 12, text: () => (this.tools.numLock ? 'NUM' : null), tooltip: () => t('Num Lock is on') },
         ]
+    }
+
+    /**
+     * What to call the session: the port and rate of a serial connection, which say more than
+     * the driver's description its profile may be named after; other profiles by their name.
+     */
+    private sessionName (tab: BaseTerminalTabComponent<any>): string {
+        if (tab.profile.type === 'serial') {
+            const options = (tab.profile.options ?? {}) as { port?: string|null, baudrate?: number|null }
+            const port = options.port?.trim()
+            if (port) {
+                const name = options.baudrate ? `${port} @ ${options.baudrate}` : port
+                // a name of the user's own, rather than one made from the port, is kept in front
+                const custom = tab.profile.name.trim()
+                return custom && !/^(serial|串口|串列)[：:\s]/i.test(custom) && !custom.startsWith(port) ? `${custom} (${name})` : name
+            }
+        }
+        return tab.profile.name
     }
 
     private typeName (type: string): string {

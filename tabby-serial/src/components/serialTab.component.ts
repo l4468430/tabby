@@ -8,6 +8,7 @@ import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby
 import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
 import { SerialOpenError } from '../serialErrors'
 import { SerialService } from '../services/serial.service'
+import { serialPortTitle } from '../portTitle'
 
 /** How often to look for a missing serial device while waiting for it */
 const DEVICE_POLL_INTERVAL = 2000
@@ -61,8 +62,21 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         super.ngOnInit()
 
         setImmediate(() => {
-            this.setTitle(this.profile.name)
+            this.setTitle(this.profileTitle())
         })
+    }
+
+    /**
+     * The tab's title: the port, and the rate once one is chosen. Profiles saved by older
+     * versions are named after the driver's description ("串口：Prolific 7&24E76EFA8&83"),
+     * which does not say which plug the tab has open.
+     */
+    private profileTitle (): string {
+        const portTitle = serialPortTitle(this.profile.options?.port, this.profile.options?.baudrate)
+        if (portTitle) {
+            return portTitle
+        }
+        return this.profile.name
     }
 
     async initializeSession () {
@@ -233,6 +247,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         )
         this.session?.serial?.update({ baudRate: rate })
         this.profile.options.baudrate = rate
+        // the rate is part of the title
+        this.setTitle(this.profileTitle())
     }
 
     protected isSessionExplicitlyTerminated (): boolean {

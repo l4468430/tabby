@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, SerialOpenError } from '../src/serialErrors'
+import { classifySerialOpenError, sameSerialPort, SERIAL_OPEN_FAILURE_HINTS, SerialOpenError } from '../src/serialErrors'
 
 test('tells missing, busy, denied and broken ports apart from the driver\'s text', () => {
     assert.equal(classifySerialOpenError(new Error('Error: No such file or directory, cannot open /dev/ttyUSB0')), 'missing')
@@ -18,6 +18,27 @@ test('tells missing, busy, denied and broken ports apart from the driver\'s text
     assert.equal(classifySerialOpenError(new Error('something else')), 'unknown')
     assert.equal(classifySerialOpenError('No such file or directory'), 'missing')
     assert.equal(classifySerialOpenError(undefined), 'unknown')
+})
+
+test('on Windows, access denied on a port that exists means the port is in use', () => {
+    const busyOnWindows = new Error('Opening COM11: Permission denied')
+    assert.equal(classifySerialOpenError(busyOnWindows, true, true), 'busy')
+    // without knowing whether the port is there, nothing is assumed
+    assert.equal(classifySerialOpenError(busyOnWindows, null, true), 'denied')
+    // a port that is not there is a different story, as is the same text on another system
+    assert.equal(classifySerialOpenError(busyOnWindows, false, true), 'denied')
+    assert.equal(classifySerialOpenError(busyOnWindows, true, false), 'denied')
+    // other causes are not touched by the port list
+    assert.equal(classifySerialOpenError(new Error('Opening COM11: File not found'), true, true), 'missing')
+})
+
+test('COM port names match however Windows spells them', () => {
+    assert.equal(sameSerialPort('COM11', 'COM11'), true)
+    assert.equal(sameSerialPort('\\\\.\\COM11', 'com11'), true)
+    assert.equal(sameSerialPort('COM1', 'COM11'), false)
+    assert.equal(sameSerialPort('COM11', '/dev/ttyUSB0'), false)
+    assert.equal(sameSerialPort('', 'COM11'), false)
+    assert.equal(sameSerialPort(null, 'COM11'), false)
 })
 
 test('every cause except unknown has a hint that names the port', () => {
