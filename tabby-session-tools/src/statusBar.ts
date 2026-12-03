@@ -195,6 +195,46 @@ export class SessionToolsStatusBar extends StatusBarItemProvider {
                 },
             },
             {
+                id: 'command-recording',
+                weight: 6,
+                text: () => {
+                    const current = tab()
+                    if (current && this.tools.isRecordingCommands(current)) {
+                        return `● ${t(_('Rec'))} ${this.tools.recordedCommandCount(current)}`
+                    }
+                    const others = this.tools.activeRecordingTabs()
+                    if (others.length) {
+                        return `● ${t(_('Rec'))} (${others.length})`
+                    }
+                    return null
+                },
+                'class': () => 'recording',
+                tooltip: () => {
+                    const current = tab()
+                    if (current && this.tools.isRecordingCommands(current)) {
+                        return t(_('Recording commands ({count} captured) - click to stop and save'), {
+                            count: this.tools.recordedCommandCount(current),
+                        })
+                    }
+                    const others = this.tools.activeRecordingTabs()
+                    if (others.length === 1) {
+                        return t(_('Recording commands in "{name}" - click to view'), { name: others[0].tab.profile.name })
+                    }
+                    return t(_('Recording commands in {count} sessions - click to view'), { count: others.length })
+                },
+                click: () => {
+                    const current = tab()
+                    if (current && this.tools.isRecordingCommands(current)) {
+                        this.tools.stopCommandRecording(current).catch(() => null)
+                        return
+                    }
+                    const others = this.tools.activeRecordingTabs()
+                    if (others.length) {
+                        this.tools.focusTerminalTab(others[0].tab)
+                    }
+                },
+            },
+            {
                 id: 'cursor',
                 weight: 10,
                 text: () => {

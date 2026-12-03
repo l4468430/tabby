@@ -232,6 +232,23 @@ export class SessionToolsContextMenu extends TabContextMenuItemProvider {
             enabled: this.tools.commandHistory().entries().length > 0,
             click: () => { this.tools.saveFromCommandHistory(tab).catch(() => null) },
         })
+        cleaned.push(separator)
+        if (this.tools.isRecordingCommands(tab)) {
+            cleaned.push({
+                label: this.translate.instant(_('Stop recording commands ({count})'), { count: this.tools.recordedCommandCount(tab) }),
+                click: () => { this.tools.stopCommandRecording(tab).catch(() => null) },
+            })
+            cleaned.push({
+                label: this.translate.instant(_('Discard recording')),
+                click: () => { this.tools.discardCommandRecording(tab) },
+            })
+        } else {
+            cleaned.push({
+                label: this.translate.instant(_('Record commands')),
+                enabled: !!tab.session?.open,
+                click: () => { this.tools.startCommandRecording(tab) },
+            })
+        }
         return cleaned
     }
 }

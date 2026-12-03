@@ -18,6 +18,24 @@
         ) {{ command.name }}
         span.text-muted.small.px-2(*ngIf='!visibleCommands.length', translate) No quick commands yet
 
+    button.btn.btn-sm.quick-bar-btn.btn-danger(
+        *ngIf='recording',
+        (click)='toggleRecord()',
+        [ngbTooltip]='"Stop recording and save as quick command"|translate',
+        placement='top'
+    )
+        i.fas.fa-stop.me-1
+        span {{ recordedCount }}
+
+    button.btn.btn-sm.btn-link.text-danger.quick-bar-add(
+        *ngIf='!recording',
+        [disabled]='!tab?.session?.open',
+        (click)='toggleRecord()',
+        [ngbTooltip]='"Start recording commands in this terminal"|translate',
+        placement='top'
+    )
+        i.fas.fa-circle
+
     button.btn.btn-sm.btn-link.quick-bar-add(
         (click)='addCommand()',
         [ngbTooltip]='"Save as quick command"|translate',

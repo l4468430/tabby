@@ -1,5 +1,6 @@
-import { Component, HostBinding, Input } from '@angular/core'
+import { Component, HostBinding, Input, OnDestroy, OnInit } from '@angular/core'
 import { BaseTerminalTabComponent } from 'tabby-terminal'
+import { Subscription } from 'rxjs'
 
 import type { QuickCommand } from '../api'
 import { SessionToolsService } from '../sessionTools.service'
@@ -7,20 +8,44 @@ import { filterQuickCommandsByGroup, quickCommandGroups, quickCommandPreview, UN
 
 /**
  * A compact horizontal strip of clickable quick command buttons docked below a terminal pane,
- * above the compose bar. Supports filtering by group and adding a command on the spot.
+ * above the compose bar. Supports filtering by group, adding a command on the spot, and
+ * recording the commands typed next as a new quick command.
  */
 @Component({
     selector: 'session-tools-quick-command-bar',
     templateUrl: './quickCommandBar.component.pug',
     styleUrls: ['./quickCommandBar.component.scss'],
 })
-export class QuickCommandBarComponent {
+export class QuickCommandBarComponent implements OnInit, OnDestroy {
     @Input() tab: BaseTerminalTabComponent<any>
 
     selectedGroup = ''
     readonly ungroupedFilter = UNGROUPED_FILTER
+    recording = false
+    recordedCount = 0
+    private recordingSubscription: Subscription
 
-    constructor (public tools: SessionToolsService) { }
+    constructor (public tools: SessionToolsService) {
+        this.recordingSubscription = this.tools.commandRecordingChanged$.subscribe(tab => {
+            if (tab === this.tab) {
+                this.refreshRecording()
+            }
+        })
+    }
+
+    ngOnInit (): void {
+        this.refreshRecording()
+    }
+
+    ngOnDestroy (): void {
+        this.recordingSubscription.unsubscribe()
+    }
+
+    /** Reads the tab's recording state, which may have begun before this bar was shown */
+    private refreshRecording (): void {
+        this.recording = this.tools.isRecordingCommands(this.tab)
+        this.recordedCount = this.tools.recordedCommandCount(this.tab)
+    }
 
     @HostBinding('class.d-none') get hidden (): boolean {
         return !this.tools.quickCommandBarEnabledFor(this.tab)
@@ -58,6 +83,14 @@ export class QuickCommandBarComponent {
                     this.tab.frontend?.focus()
                 }
             })
+    }
+
+    toggleRecord (): void {
+        if (this.recording) {
+            this.tools.stopCommandRecording(this.tab).catch(() => null)
+        } else {
+            this.tools.startCommandRecording(this.tab)
+        }
     }
 
     addCommand (): void {
