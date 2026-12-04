@@ -9,7 +9,6 @@ export interface MacroRecorderCallbacks {
     isPasswordPrompt?: () => boolean
     /** Returns true when a full-screen alternate-screen app (vim, top, etc.) is active */
     isAlternateScreen?: () => boolean
-    now?: () => number
 }
 
 export interface MacroRecordingResult {
@@ -34,7 +33,6 @@ export class MacroRecorder {
     private pending = ''
     private dirty = false
     private commands: string[] = []
-    private timestamps: number[] = []
 
     constructor (private callbacks: MacroRecorderCallbacks = {}) { }
 
@@ -46,16 +44,11 @@ export class MacroRecorder {
         return this.commands.length
     }
 
-    get recordedCommands (): readonly string[] {
-        return this.commands
-    }
-
     start (): void {
         this.recording = true
         this.pending = ''
         this.dirty = false
         this.commands = []
-        this.timestamps = []
     }
 
     stop (): MacroRecordingResult {
@@ -64,7 +57,6 @@ export class MacroRecorder {
         this.pending = ''
         this.dirty = false
         this.commands = []
-        this.timestamps = []
         return {
             commands,
             commandText: commands.join('\n'),
@@ -78,7 +70,6 @@ export class MacroRecorder {
         this.pending = ''
         this.dirty = false
         this.commands = []
-        this.timestamps = []
     }
 
     /** Feeds raw UTF-8 terminal input; returns any commands committed by Enter in this chunk */
@@ -87,7 +78,6 @@ export class MacroRecorder {
             return []
         }
         const added: string[] = []
-        const now = this.callbacks.now ?? (() => Date.now())
 
         for (let i = 0; i < data.length; i++) {
             const char = data[i]
@@ -105,7 +95,6 @@ export class MacroRecorder {
                 this.dirty = false
                 if (line) {
                     this.commands.push(line)
-                    this.timestamps.push(now())
                     added.push(line)
                 }
                 continue

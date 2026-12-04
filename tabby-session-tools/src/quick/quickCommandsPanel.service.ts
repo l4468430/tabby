@@ -21,24 +21,14 @@ export class QuickCommandsPanelService implements OnDestroy {
         this.subscription = tools.quickCommandsRequested$.subscribe(() => this.openOrFocus())
     }
 
-    get visible (): boolean {
-        return this.ref?.instance.visible ?? false
-    }
-
+    /** Shows the panel, or puts it away when it is showing */
     toggle (): void {
         this.ensureMounted().toggle()
     }
 
-    open (focusSearch = true): void {
-        this.ensureMounted().open(focusSearch)
-    }
-
+    /** Shows the panel, or brings the search box of the showing one to the front */
     openOrFocus (): void {
         this.ensureMounted().openOrFocus()
-    }
-
-    close (): void {
-        this.ref?.instance.close()
     }
 
     private ensureMounted (): QuickCommandsPanelComponent {
