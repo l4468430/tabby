@@ -57,15 +57,20 @@ ul.nav-tabs(ngbNav, #nav='ngbNav')
 
                 ng-container(*ngIf='!group.collapsed')
                     ng-container(*ngFor='let profile of group.profiles')
-                        .collapse-item.d-flex.align-items-center.p-1.ps-4(*ngIf='isProfileVisible(profile)', [class.list-group-item-action]='!profile.isBuiltin', (click)='profile.isBuiltin ? null : editProfile(profile)')
+                        .collapse-item.d-flex.align-items-center.p-1.ps-4(
+                            *ngIf='isProfileVisible(profile)',
+                            [class.list-group-item-action]='!profile.isBuiltin',
+                            (click)='profileClicked(profile)',
+                            (dblclick)='profileDoubleClicked(profile)'
+                        )
                             profile-icon.ms-1([icon]='profile.icon', [color]='profile.color')
                             span.ms-3.no-wrap {{ profile.name }}
                             .text-muted.no-wrap.ms-2 {{ getDescription(profile) }}
                             .me-auto
-                            button.btn.btn-link.hover-reveal.ms-1(*ngIf='!profile.isTemplate', (click)='$event.stopPropagation(); launchProfile(profile)')
+                            button.btn.btn-link.hover-reveal.ms-1(*ngIf='!profile.isTemplate', (click)='$event.stopPropagation(); launchProfile(profile)', (dblclick)='$event.stopPropagation()')
                                 i.fas.fa-play
                             .ms-1.hover-reveal(ngbDropdown, placement='bottom-right top-right auto')
-                                button.btn.btn-link.ms-1(ngbDropdownToggle, (click)='$event.stopPropagation()')
+                                button.btn.btn-link.ms-1(ngbDropdownToggle, (click)='$event.stopPropagation()', (dblclick)='$event.stopPropagation()')
                                     i.fas.fa-fw.fa-ellipsis-vertical
                                 div(ngbDropdownMenu)
                                     button.dropdown-item(ngbDropdownItem, (click)='$event.stopPropagation(); newProfile(profile)')

@@ -9,6 +9,9 @@ import { EditProfileGroupModalComponent, EditProfileGroupModalComponentResult } 
 _('Filter')
 _('Ungrouped')
 
+/** How long a click on a profile waits for a second one to come, two opening the connection rather than the editor */
+const DOUBLE_CLICK_WAIT = 350
+
 interface CollapsableProfileGroup extends ProfileGroup {
     collapsed: boolean
     children: PartialProfileGroup<CollapsableProfileGroup>[]
@@ -30,6 +33,10 @@ export class ProfilesSettingsTabComponent extends BaseComponent {
     filter = ''
     Platform = Platform
     private descriptionCache = new Map<string, string|null>()
+    /** The editor that a click on a profile has in store, unless a second click opens the connection instead */
+    private pendingEditor: { timer: ReturnType<typeof setTimeout> } | null = null
+    /** What the play button opened last, and when, for two quick clicks to open it once */
+    private lastLaunch: { profile: PartialProfile<Profile>, at: number } | null = null
 
     constructor (
         public config: ConfigService,
@@ -66,8 +73,48 @@ export class ProfilesSettingsTabComponent extends BaseComponent {
         }
     }
 
+    /** Opens the profile in a new tab; two quick clicks on the play button, as on a double click, open it once */
     launchProfile (profile: PartialProfile<Profile>): void {
+        if (this.lastLaunch?.profile === profile && Date.now() - this.lastLaunch.at < DOUBLE_CLICK_WAIT) {
+            return
+        }
+        this.lastLaunch = { profile, at: Date.now() }
         this.profilesService.openNewTabForProfile(profile)
+    }
+
+    /**
+     * A click on a profile opens its editor, unless a second click follows, two being what opens the
+     * connection: the editor is held back for a moment, to let that second click come. A built-in
+     * profile has no editor, and is opened by two clicks alone.
+     */
+    profileClicked (profile: PartialProfile<Profile>): void {
+        if (profile.isBuiltin) {
+            return
+        }
+        clearTimeout(this.pendingEditor?.timer)
+        this.pendingEditor = {
+            timer: setTimeout(() => {
+                this.pendingEditor = null
+                void this.editProfile(profile)
+            }, DOUBLE_CLICK_WAIT),
+        }
+    }
+
+    /** Two clicks on a profile open its connection, in place of the editor its first click had in store */
+    profileDoubleClicked (profile: PartialProfile<Profile>): void {
+        clearTimeout(this.pendingEditor?.timer)
+        this.pendingEditor = null
+        // a template is what a new profile is made from, not something to connect with
+        if (!profile.isTemplate) {
+            this.launchProfile(profile)
+        }
+    }
+
+    ngOnDestroy (): void {
+        // the settings are being left: no editor is to open behind their back
+        clearTimeout(this.pendingEditor?.timer)
+        this.pendingEditor = null
+        super.ngOnDestroy()
     }
 
     async newProfile (base?: PartialProfile<Profile>): Promise<void> {
