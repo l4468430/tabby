@@ -1,5 +1,48 @@
 .content
-    ul.nav-pills(ngbNav, #nav='ngbNav', [activeId]='activeTab', orientation='vertical')
+    ul.nav-pills(
+        ngbNav,
+        #nav='ngbNav',
+        [activeId]='activeTab',
+        orientation='vertical',
+        [class.searching]='searchQuery',
+        (tabChange)='onSettingsPageChange($event.nextId)'
+    )
+        li.settings-search
+            .settings-search-box.d-flex.align-items-center.gap-1
+                i.fas.fa-search.text-muted
+                input.form-control.form-control-sm(
+                    #settingsSearchInput,
+                    type='text',
+                    autocomplete='off',
+                    spellcheck='false',
+                    [(ngModel)]='searchQuery',
+                    (ngModelChange)='onSearchQueryChange()',
+                    (focus)='onSearchFocus()',
+                    (keydown)='onSearchKeydown($event)',
+                    [placeholder]='"Search settings…"|translate'
+                )
+                button.btn.btn-sm.btn-link.settings-search-clear(
+                    *ngIf='searchQuery',
+                    type='button',
+                    [ngbTooltip]='"Clear search"|translate',
+                    (click)='clearSearch()'
+                )
+                    i.fas.fa-times
+            ul.settings-search-results.list-unstyled(*ngIf='searchQuery', #settingsSearchResults)
+                li.settings-search-result(
+                    *ngFor='let hit of searchHits; let i = index',
+                    [class.active]='i === selectedSearchHit',
+                    [title]='hit.description',
+                    (click)='openSearchHit(hit)',
+                    (mouseenter)='selectedSearchHit = i'
+                )
+                    .settings-search-title
+                        span(*ngFor='let part of hit.titleParts', [class.marked]='part.marked') {{part.text}}
+                    .settings-search-path.text-muted.small
+                        span {{ hit.pageTitle }}
+                        span(*ngIf='hit.section')  › {{ hit.section }}
+                li.settings-search-empty.text-muted.small(*ngIf='!searchHits.length && !searchIndexing', translate) No matching settings
+
         li(ngbNavItem='application')
             a(ngbNavLink, draggable='false')
                 i.fas.fa-fw.fa-window-maximize.me-2
@@ -181,3 +224,9 @@ button.btn.btn-warning.btn-block(
     (click)='restartApp()',
     translate
 ) Restart the app to apply changes
+
+// Where a page is rendered, out of sight, for its rows to be read for the search. A page is
+// created at the template inside, and so in here: created at the wrapper itself it would land
+// beside it, in the settings, for as long as it is being read.
+.settings-search-host(#settingsSearchHost, aria-hidden='true')
+    ng-template(#settingsSearchAnchor)

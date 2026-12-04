@@ -999,6 +999,18 @@ msgstr "協助追蹤 Tabby 在全球的安裝數量！"
 msgid "Help translate Tabby"
 msgstr "協助我們翻譯 Tabby"
 
+#: tabby-settings/src/components/settingsTab.component.pug
+msgid "Search settings…"
+msgstr "搜尋設定…"
+
+#: tabby-settings/src/components/settingsTab.component.pug
+msgid "Clear search"
+msgstr "清除搜尋"
+
+#: tabby-settings/src/components/settingsTab.component.pug
+msgid "No matching settings"
+msgstr "沒有符合的設定"
+
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:32
 #: tabby-terminal/src/components/streamProcessingSettings.component.ts:45
 msgid "Hexadecimal"
