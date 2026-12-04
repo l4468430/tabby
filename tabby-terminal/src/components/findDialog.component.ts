@@ -10,6 +10,21 @@ import { Frontend, SearchOptions, SearchState } from '../frontends/frontend'
 
 let nextDialog = 0
 
+/** How long after the last change to the text to find its matches are shown, so that they are not shown for every character on the way */
+const PREVIEW_DELAY_MS = 150
+
+/**
+ * What the find dialog needs from the tab whose terminal it searches. A terminal tab is one, and
+ * so is the session log viewer, which shows a log in a terminal of its own. A search through all
+ * tabs goes through the terminal tabs of the app whether or not the host is one of them.
+ */
+export interface FindDialogHost {
+    /** The terminal being searched, once it is ready */
+    readonly frontend: Frontend | null
+    /** Whether the tab showing the dialog is the one in front */
+    readonly hasFocus: boolean
+}
+
 /**
  * The "Find" dialog of a terminal tab, after Xshell's: what to find and the searches before it,
  * which way to go, case, regular expressions, going round, and whether the other tabs are looked
@@ -26,8 +41,8 @@ let nextDialog = 0
     styleUrls: ['./findDialog.component.scss'],
 })
 export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
-    /** The tab whose terminal is searched */
-    @Input() tab: BaseTerminalTabComponent<any>
+    /** The tab whose terminal is searched: a terminal tab, or the session log viewer */
+    @Input() tab: FindDialogHost
     @Output() close = new EventEmitter<void>()
 
     /** Where the last search in this tab stands */
@@ -53,6 +68,10 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
     private closing = false
     /** Takes the pointer tracking of a drag down */
     private stopDrag: (() => void) | null = null
+    /** The look at the text being typed, a moment after the last change to it */
+    private previewTimer: ReturnType<typeof setTimeout> | null = null
+    /** Whether the text being typed is a pattern that does not compile */
+    private patternBroken = false
 
     constructor (
         public find: FindDialogService,
@@ -67,8 +86,26 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
         return this.config.store.terminal.searchOptions
     }
 
-    get counter (): string {
-        return resultCounter(this.state)
+    /**
+     * What the counter says: where the search stands once it has been to a match; while the text is
+     * being typed, how often it is found, or that it is not, or that it is no pattern.
+     */
+    get counterText (): string {
+        if (this.state.resultCount) {
+            return resultCounter(this.state)
+        }
+        if (this.patternBroken) {
+            return this.translate.instant(_('Invalid regular expression'))
+        }
+        if (this.find.query.trim()) {
+            return this.translate.instant(_('No matches'))
+        }
+        return ''
+    }
+
+    /** Whether the text typed is shown as broken, which the counter then says in red */
+    get counterIsError (): boolean {
+        return this.patternBroken
     }
 
     ngOnInit (): void {
@@ -80,13 +117,17 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
         const handover = this.find.handover
         this.find.handover = null
         this.state = handover ?? { resultCount: 0 }
-        if (!handover) {
-            this.find.query = initialQuery(this.tab.frontend?.getSelection() ?? '', this.find.history)
+        if (handover) {
+            return
         }
+        this.find.query = initialQuery(this.tab.frontend?.getSelection() ?? '', this.find.history)
+        // what is there to begin with, a selection or the last search, is shown where it is found
+        this.lookAtTextSoon()
     }
 
     ngOnDestroy (): void {
         this.stopDrag?.()
+        this.cancelLook()
     }
 
     /** Where the dialog is put: its left and top once it was dragged, else the default place from the style sheet */
@@ -204,9 +245,21 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
         }
     }
 
-    /** Modal, Escape closes the dialog from any of its controls, and Tab goes round inside the dialog */
+    /**
+     * F3 goes to the next match from any control of the dialog, the text box included, and
+     * Shift+F3 to the one before. Then, modal, Escape closes the dialog from any of its controls,
+     * and Tab goes round inside it.
+     */
     @HostListener('keydown', ['$event'])
     onDialogKeydown (event: KeyboardEvent): void {
+        if (event.isComposing) {
+            return
+        }
+        if (event.key === 'F3') {
+            event.preventDefault()
+            this.findNext(this.wayOf(event))
+            return
+        }
         if (!this.options.modal || event.defaultPrevented) {
             return
         }
@@ -227,13 +280,83 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
         }
     }
 
+    /** The way a key sends the search: the chosen one, the other one with Shift */
+    private wayOf (event: KeyboardEvent): FindDirection {
+        const chosen = this.options.direction
+        return event.shiftKey ? (chosen === 'down' ? 'up' : 'down') : chosen
+    }
+
+    /** Whether a control of the dialog has the focus, so that a key is the dialog's and not the terminal's */
+    ownsFocus (): boolean {
+        return this.host.nativeElement.contains(document.activeElement)
+    }
+
+    /** Called when an option is changed; the matches are shown again for it as they are */
     saveOptions (): void {
         this.config.save()
+        this.lookAtTextSoon()
     }
 
     useQuery (query: string): void {
         this.find.query = query
         this.input?.nativeElement.focus()
+        this.lookAtTextSoon()
+    }
+
+    /** Called as the text to find is typed: where it is found is shown a moment after the last change */
+    onQueryChange (): void {
+        this.lookAtTextSoon()
+    }
+
+    private lookAtTextSoon (): void {
+        this.cancelLook()
+        this.previewTimer = setTimeout(() => {
+            this.previewTimer = null
+            this.lookAtText()
+        }, PREVIEW_DELAY_MS)
+    }
+
+    private cancelLook (): void {
+        if (this.previewTimer !== null) {
+            clearTimeout(this.previewTimer)
+            this.previewTimer = null
+        }
+    }
+
+    /**
+     * Shows where the text is found as it stands, without going to a match, and says how often it
+     * is. With no text, what was shown is cleared.
+     */
+    private lookAtText (): void {
+        const term = this.find.query.trim()
+        const frontend = this.tab.frontend
+        if (!term || !frontend) {
+            this.patternBroken = false
+            if (frontend && !term) {
+                // clearing the text takes the matches with it; clearing them hands the focus to the
+                // terminal, so it is taken back to the text box
+                frontend.cancelSearch()
+                this.refocusInput()
+            }
+            this.state = { resultCount: 0 }
+            return
+        }
+        try {
+            this.state = frontend.highlightMatches(term, this.searchOptions())
+            this.patternBroken = false
+        } catch {
+            this.patternBroken = true
+            this.state = { resultCount: 0 }
+        }
+    }
+
+    private searchOptions (): SearchOptions {
+        return {
+            regex: this.options.regex,
+            caseSensitive: this.options.caseSensitive,
+            wholeWord: this.options.wholeWord,
+            wrapAround: this.options.wrapAround,
+        }
     }
 
     onKeydown (event: KeyboardEvent): void {
@@ -243,9 +366,7 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
         }
         if (event.key === 'Enter') {
             event.preventDefault()
-            // Shift+Enter goes the other way than the one chosen
-            const chosen = this.options.direction
-            this.findNext(event.shiftKey ? (chosen === 'down' ? 'up' : 'down') : chosen)
+            this.findNext(this.wayOf(event))
         } else if (event.key === 'Escape') {
             event.preventDefault()
             this.cancel()
@@ -259,12 +380,11 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
         if (!term || !frontend) {
             return
         }
+        // the look at the text as it was being typed is not to come over the search's result
+        this.cancelLook()
         this.find.remember(term)
-        const searchOptions: SearchOptions = {
-            regex: this.options.regex,
-            caseSensitive: this.options.caseSensitive,
-            wrapAround: this.options.wrapAround,
-        }
+        const searchOptions = this.searchOptions()
+        this.patternBroken = false
         try {
             const local = this.searchIn(frontend, term, direction, searchOptions)
             if (local.resultCount && !local.noMore) {
@@ -282,6 +402,8 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
             this.notifications.notice(this.translate.instant(local.noMore ? _('No more matches') : _('Not found')))
         } catch {
             // a pattern that does not compile is the only thing expected to throw here
+            this.patternBroken = true
+            this.state = { resultCount: 0 }
             this.notifications.notice(this.translate.instant(_('Invalid regular expression')))
         }
     }
@@ -305,12 +427,21 @@ export class FindDialogComponent implements OnInit, AfterViewInit, OnDestroy {
             .filter(element => !element.matches(':disabled') && element.tabIndex >= 0 && element.getClientRects().length > 0)
     }
 
-    /** Looks for `term` in the other terminal tabs, in the order of `direction`; the first one that has it is selected */
+    /**
+     * Looks for `term` in the other terminal tabs, in the order of `direction`; the first one that
+     * has it is selected. The host is left out when it is one of them: a terminal tab is not looked
+     * through again, while the log viewer is not among them at all.
+     */
     private searchOtherTabs (term: string, direction: FindDirection, searchOptions: SearchOptions): FindState | null {
+        const hostTab = this.tab instanceof BaseTabComponent ? this.tab : null
         const isSearchable = (tab: BaseTabComponent): tab is BaseTerminalTabComponent<any> =>
-            tab !== this.tab && tab instanceof BaseTerminalTabComponent && tab.frontendIsReady && !!tab.frontend
+            tab !== hostTab && tab instanceof BaseTerminalTabComponent && tab.frontendIsReady && !!tab.frontend
         const tabs = this.app.tabs.flatMap(tab => tab instanceof SplitTabComponent ? tab.getAllTabs() : [tab])
-        for (const other of tabsToSearch(tabs, this.tab, direction, isSearchable)) {
+        // from a host that is not one of the tabs: downwards in the order of the tab bar, upwards the reverse of it
+        const order = hostTab
+            ? tabsToSearch(tabs, hostTab, direction, isSearchable)
+            : (direction === 'down' ? tabs : [...tabs].reverse()).filter(isSearchable)
+        for (const other of order) {
             const found = this.searchIn(other.frontend!, term, direction, searchOptions)
             if (found.resultCount) {
                 // the dialog goes on in that tab, from where the search stands

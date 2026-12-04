@@ -21,6 +21,7 @@
                 spellcheck='false',
                 [placeholder]='"Search"|translate',
                 [(ngModel)]='find.query',
+                (ngModelChange)='onQueryChange()',
                 (keydown)='onKeydown($event)',
             )
             div.find-history(ngbDropdown)
@@ -78,6 +79,9 @@
                 input.form-check-input(type='checkbox', [(ngModel)]='options.caseSensitive', (ngModelChange)='saveOptions()')
                 span.form-check-label(translate) Match case
             label.form-check
+                input.form-check-input(type='checkbox', [(ngModel)]='options.wholeWord', (ngModelChange)='saveOptions()')
+                span.form-check-label(translate) Whole word
+            label.form-check
                 input.form-check-input(type='checkbox', [(ngModel)]='options.regex', (ngModelChange)='saveOptions()')
                 span.form-check-label(translate) Regular expression
             label.form-check
@@ -91,6 +95,6 @@
                 span.form-check-label(translate) Modal
 
     .find-dialog-footer
-        span.result-counter.text-muted(*ngIf='state.resultCount') {{counter}}
+        span.result-counter(*ngIf='counterText', [class.text-muted]='!counterIsError', [class.text-danger]='counterIsError') {{counterText}}
         button.btn.btn-primary(type='button', (click)='findNext()', translate) Find next
         button.btn.btn-secondary(type='button', (click)='cancel()', translate) Cancel

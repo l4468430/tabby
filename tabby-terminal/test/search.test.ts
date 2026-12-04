@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { MAX_MATCHES, nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchBuffer, type SearchLine, type SearchMatch } from '../src/search'
+import { lineMatches, MAX_MATCHES, MAX_WRAPPED_ROWS, nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchBuffer, type SearchLine, type SearchMatch } from '../src/search'
 
 // --- fake rows ----------------------------------------------------------------------------------
 
@@ -9,7 +9,7 @@ const COLS = 80
 const cell = (chars: string, width = 1) => ({ getWidth: () => width, getChars: () => chars })
 
 /** A row from its text: one cell per character, the rest blank; a wide character in two cells */
-function row (text: string): SearchLine {
+function row (text: string, isWrapped = false): SearchLine {
     const cells: (ReturnType<typeof cell> | undefined)[] = []
     for (const char of text) {
         const wide = char.codePointAt(0)! >= 0x1100 && char.codePointAt(0)! < 0xac00 || char === '👍'
@@ -19,11 +19,17 @@ function row (text: string): SearchLine {
         }
     }
     // what xterm gives: a character per cell, and nothing for the empty half of a wide one
-    return { length: COLS, getCell: (col: number) => cells[col], translateToString: () => text }
+    return { length: COLS, isWrapped, getCell: (col: number) => cells[col], translateToString: () => text }
 }
 
 const bufferOf = (texts: string[]): SearchBuffer => {
-    const lines = texts.map(row)
+    const lines = texts.map(text => row(text))
+    return { length: lines.length, getLine: (r: number) => lines[r] }
+}
+
+/** One line of text, wrapped by the terminal over several rows: every row after the first goes on from the one before it */
+const wrappedLine = (texts: string[]): SearchBuffer => {
+    const lines = texts.map((text, i) => row(text, i > 0))
     return { length: lines.length, getLine: (r: number) => lines[r] }
 }
 
@@ -59,11 +65,60 @@ test('the matches of a buffer are listed from the top, each row read once howeve
     ])
 })
 
-test('a match that carries over from one row of a wrapped line into the next is not found, as it is in no row whole', () => {
-    const scan = scanRows(bufferOf(['ab', 'cd']), searchPattern('bc')!)
-    assert.deepEqual(scan.matches, [])
+test('rows that are lines of their own are not joined, however well the end of one and the start of the next fit', () => {
+    assert.deepEqual(scanRows(bufferOf(['ab', 'cd']), searchPattern('bc')!).matches, [])
     assert.deepEqual(scanRows(bufferOf(['ab', 'cd']), searchPattern('ab')!).matches, [{ row: 0, col: 0, width: 2 }])
-    assert.deepEqual(scanRows(bufferOf(['ab', 'cd']), searchPattern('cd')!).matches, [{ row: 1, col: 0, width: 2 }])
+})
+
+test('a match that carries over from one row of a wrapped line to the next is found, and given on both rows', () => {
+    const fox = scanRows(wrappedLine(['the quick brown f', 'ox jumps over']), searchPattern('fox')!)
+    assert.deepEqual(fox.matches, [{
+        row: 0, col: 16, width: 1,
+        parts: [{ row: 0, col: 16, width: 1 }, { row: 1, col: 0, width: 2 }],
+    }])
+    // over three rows
+    const three = scanRows(wrappedLine(['abcdef', 'ghijkl', 'mnopqr']), searchPattern('efghijklm')!)
+    assert.deepEqual(three.matches[0].parts, [
+        { row: 0, col: 4, width: 2 },
+        { row: 1, col: 0, width: 6 },
+        { row: 2, col: 0, width: 1 },
+    ])
+    // whole on one row of the line: as any other match, with nothing said about parts
+    assert.deepEqual(scanRows(wrappedLine(['the quick brown f', 'ox jumps over']), searchPattern('brown')!).matches, [{ row: 0, col: 10, width: 5 }])
+    assert.deepEqual(scanRows(wrappedLine(['the quick brown f', 'ox jumps over']), searchPattern('jumps')!).matches, [{ row: 1, col: 3, width: 5 }])
+    // the first row of the line may have gone from the buffer: what is left of it is searched the same
+    const rest = scanRows(wrappedLine(['own fox ju', 'mps over']), searchPattern('fox')!)
+    assert.deepEqual(rest.matches, [{ row: 0, col: 4, width: 3 }])
+})
+
+test('a match that carries over is found as a whole word only when it is one, and a wide character on the far row is two columns', () => {
+    assert.deepEqual(scanRows(wrappedLine(['a fox', 'es jump']), searchPattern('fox')!, true).matches, [])
+    assert.deepEqual(scanRows(wrappedLine(['a cat', ' and dog']), searchPattern('cat')!, true).matches, [{ row: 0, col: 2, width: 3 }])
+    // row 0: 'ab' takes columns 0 and 1, the two wide characters 2 to 5, so 'error' starts at 7; row 1: '错误' takes 0 and 1
+    const wide = scanRows(wrappedLine(['ab错误 error', '错误 done']), searchPattern('error错误')!)
+    assert.deepEqual(wide.matches, [{
+        row: 0, col: 7, width: 5,
+        parts: [{ row: 0, col: 7, width: 5 }, { row: 1, col: 0, width: 4 }],
+    }])
+})
+
+test('a line wrapped over more rows than are joined is looked through row by row where it is not joined', () => {
+    // every row starts with E and ends in NEEDL: the word is whole only across two rows
+    const texts = Array.from({ length: MAX_WRAPPED_ROWS + 2 }, () => 'ExxNEEDL')
+    const scan = scanRows(wrappedLine(texts), searchPattern('NEEDLE')!)
+    const joined = scan.matches.filter(match => match.parts)
+    // joined: each pair of rows among the first MAX_WRAPPED_ROWS rows, and the two rows after them
+    assert.equal(joined.length, MAX_WRAPPED_ROWS - 1 + 1)
+    const across = (match: SearchMatch): boolean => {
+        const rows = match.parts?.map(part => part.row) ?? []
+        return rows.includes(MAX_WRAPPED_ROWS - 1) && rows.includes(MAX_WRAPPED_ROWS)
+    }
+    assert.equal(joined.some(across), false, 'the boundary where the line had to be let go is not joined')
+})
+
+test('lineMatches gives a match within one row as rowMatches does, on the row it is told', () => {
+    assert.deepEqual(lineMatches([row('echo NEEDLE one needle')], 7, searchPattern('needle')!, false), [{ row: 7, col: 5, width: 6 }, { row: 7, col: 16, width: 6 }])
+    assert.deepEqual(lineMatches([row('concatenate')], 2, searchPattern('cat')!, true), [])
 })
 
 test('more matches than are kept are not looked for, the rows after them not being read', () => {
@@ -74,7 +129,8 @@ test('more matches than are kept are not looked for, the rows after them not bei
     assert.equal(scan.complete, false)
     assert.equal(scan.matches.length, MAX_MATCHES)
     assert.ok(read < 400, `only ${read} rows were read`)
-    assert.equal(read, Math.ceil(MAX_MATCHES / 70))
+    // each row once, and the one after the last looked at, to know whether it goes on from it
+    assert.equal(read, Math.ceil(MAX_MATCHES / 70) + 1)
 })
 
 // --- going from match to match -------------------------------------------------------------------

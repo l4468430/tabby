@@ -20,6 +20,7 @@ import { ResizeEvent, BaseTerminalProfile } from './interfaces'
 import { clampZoomLevel, WheelZoomSteps, zoomLevelChanged } from './zoomLevel'
 import { TerminalDecorator } from './decorator'
 import type { FindDialogComponent } from '../components/findDialog.component'
+import { FindDialogService } from '../findDialog.service'
 import { MultifocusService } from '../services/multifocus.service'
 import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helpers'
 
@@ -133,6 +134,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected app: AppService
     protected hostApp: HostAppService
     protected hotkeys: HotkeysService
+    /** The text to find, the same in every tab, and the searches before it */
+    protected find: FindDialogService
     protected platform: PlatformService
     protected notifications: NotificationsService
     protected log: LogService
@@ -247,6 +250,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
         this.hostApp = injector.get(HostAppService)
         this.hotkeys = injector.get(HotkeysService)
+        this.find = injector.get(FindDialogService)
         this.platform = injector.get(PlatformService)
         this.notifications = injector.get(NotificationsService)
         this.log = injector.get(LogService)
@@ -266,6 +270,21 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             }
             if (hotkey === 'search') {
                 this.openFindDialog()
+            } else if (hotkey === 'find-next' || hotkey === 'find-previous') {
+                // A key pressed in the dialog is dealt with there, once: here is for F3 in the terminal
+                if (this.findDialog?.ownsFocus()) {
+                    return
+                }
+                const direction: 'down' | 'up' = hotkey === 'find-next' ? 'down' : 'up'
+                if (this.showSearchPanel && this.findDialog) {
+                    this.findDialog.findNext(direction)
+                    return
+                }
+                // the dialog is closed: it opens on the search as it was, going on from there
+                this.openFindDialog()
+                if (this.find.query.trim()) {
+                    setTimeout(() => this.findDialog?.findNext(direction))
+                }
             }
         })
 

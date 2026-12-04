@@ -116,6 +116,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 search: [
                     '⌘-F',
                 ],
+                'find-next': ['F3'],
+                'find-previous': ['Shift-F3'],
                 'pane-focus-all': [
                     '⌘-Shift-I',
                 ],
@@ -170,6 +172,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 search: [
                     'Ctrl-Shift-F',
                 ],
+                'find-next': ['F3'],
+                'find-previous': ['Shift-F3'],
                 'pane-focus-all': [
                     'Ctrl-Shift-I',
                 ],
@@ -222,6 +226,8 @@ export class TerminalConfigProvider extends ConfigProvider {
                 search: [
                     'Ctrl-Shift-F',
                 ],
+                'find-next': ['F3'],
+                'find-previous': ['Shift-F3'],
                 'pane-focus-all': [
                     'Ctrl-Shift-I',
                 ],

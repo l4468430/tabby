@@ -74,6 +74,14 @@ export class TerminalHotkeyProvider extends HotkeyProvider {
             name: this.translate.instant('Search'),
         },
         {
+            id: 'find-next',
+            name: this.translate.instant('Find next'),
+        },
+        {
+            id: 'find-previous',
+            name: this.translate.instant('Find previous'),
+        },
+        {
             id: 'pane-focus-all',
             name: this.translate.instant('Focus all panes at once (broadcast)'),
         },

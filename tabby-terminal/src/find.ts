@@ -7,6 +7,8 @@ export type FindDirection = 'up' | 'down'
 export interface FindOptions {
     regex: boolean
     caseSensitive: boolean
+    /** Whether only whole words count as a match */
+    wholeWord: boolean
     /** The way "Find next" goes */
     direction: FindDirection
     /** Whether a search that is past the last result goes on from the first one */

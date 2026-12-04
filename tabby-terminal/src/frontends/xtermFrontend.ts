@@ -17,7 +17,7 @@ import { ImageAddon } from '@xterm/addon-image'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
-import { nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchMatch, type SearchPosition } from '../search'
+import { lineMatches, MAX_WRAPPED_ROWS, nextMatchIndex, previousMatchIndex, scanRows, searchPattern, type SearchLine, type SearchMatch, type SearchMatchPart, type SearchPosition } from '../search'
 import { disposeWebglAddon } from './webglAddon'
 import './xterm.css'
 
@@ -123,6 +123,9 @@ export class XTermFrontend extends Frontend {
     private lastSearchedTerm?: string
     private activeMarker: IMarker | null = null
     private activeDecoration: IDecoration | null = null
+    /** The current match on the rows it carries over to, when it is wrapped over more than one */
+    private activeExtraMarkers: IMarker[] = []
+    private activeExtraDecorations: IDecoration[] = []
     /** Marks in the overview ruler, one for each row with a match, from the top of the buffer */
     private rulerMarkers: IMarker[] = []
     private rulerDecorations: IDecoration[] = []
@@ -866,6 +869,25 @@ export class XTermFrontend extends Frontend {
     }
 
     /**
+     * Shows where `term` is found and says how often, without going to a match: for a search as
+     * its text is typed. Nothing is selected and the view stays where it is. A pattern that does
+     * not compile throws, which the find dialog reports.
+     */
+    highlightMatches (term: string, searchOptions?: SearchOptions): SearchState {
+        const pattern = searchPattern(term, searchOptions)
+        if (!pattern) {
+            throw new Error('Invalid regular expression')
+        }
+        if (term !== this.lastSearchedTerm) {
+            // the matches are others than those the search stood on
+            this.searchIndex = -1
+        }
+        this.readMatches(pattern, term, searchOptions)
+        this.paintMatches(term, searchOptions)
+        return { resultCount: this.searchMatches.length, capped: this.searchCapped }
+    }
+
+    /**
      * Goes from match to match over the buffer. The matches are read row by row, once for a
      * search, and kept while the text and the options are the same and nothing was written since.
      * A pattern that does not compile throws, which the find dialog reports.
@@ -901,12 +923,27 @@ export class XTermFrontend extends Frontend {
         // someone who scrolled back to read a passage. A selection, wherever it is, is where the
         // search goes on from: it is the match the last search landed on, which output that has
         // come in since may well have pushed out of view.
-        const selected = this.xterm.getSelectionPosition() ?? null
+        //
+        // A match the last search landed on is that only for the text it was found for. For a text
+        // newly typed it is nothing: it is a match of another text, and taken for the place to start
+        // from it may stand in the way of every match there is.
+        const standingOnAMatch = this.searchIndex >= 0
+        const standing = this.xterm.getSelectionPosition() ?? null
+        const selected = standing && (sameText || !standingOnAMatch) ? standing : null
         const origin = selected ? undefined : this.searchOrigin(way)
         const wrapAround = searchOptions?.wrapAround ?? true
-        const nextIndex = way === 'next'
+        let nextIndex = way === 'next'
             ? nextMatchIndex(this.searchMatches, selected, sameText, origin, wrapAround)
             : previousMatchIndex(this.searchMatches, selected, sameText, origin, wrapAround)
+        if (nextIndex < 0 && !sameText) {
+            // A search is starting out, for a text it did not go on with, and there is nothing to
+            // be found from where it starts: what is looked for has to be found, wherever it is,
+            // where going round is off too. A search that goes on with its text does not go round
+            // unasked: past the last match it stops there.
+            nextIndex = way === 'next'
+                ? nextMatchIndex(this.searchMatches, null, sameText, undefined, true)
+                : previousMatchIndex(this.searchMatches, null, sameText, undefined, true)
+        }
         if (nextIndex < 0) {
             // Past the last match, with no going round: the match the search stands on is shown
             // again, brought back into view should output have pushed it out, so that it is
@@ -962,19 +999,9 @@ export class XTermFrontend extends Frontend {
     private selectMatch (match: SearchMatch): void {
         this.clearActiveMatch()
         const buffer = this.xterm.buffer.active
+        // the selection takes the row the match starts on; what carries over to the next rows is marked out the same
         this.xterm.select(match.col, match.row, match.width)
-        const marker = this.xterm.registerMarker(match.row - (buffer.baseY + buffer.cursorY))
-        const decoration = this.xterm.registerDecoration({
-            marker,
-            x: match.col,
-            width: match.width,
-            backgroundColor: SEARCH_ACTIVE_MATCH.background,
-            overviewRulerOptions: { color: SEARCH_ACTIVE_MATCH.overviewRuler, position: 'center' },
-        })
-        if (decoration) {
-            this.activeMarker = marker
-            this.activeDecoration = decoration
-        }
+        this.markActive([match, ...(match.parts ?? []).slice(1)])
         if (match.row < buffer.viewportY || match.row >= buffer.viewportY + this.xterm.rows) {
             this.pinnedToBottom = false
             this.xterm.scrollLines(match.row - buffer.viewportY - Math.floor(this.xterm.rows / 2))
@@ -983,11 +1010,47 @@ export class XTermFrontend extends Frontend {
         }
     }
 
+    /** Marks the current match in blue, on each of the rows it takes */
+    private markActive (parts: SearchMatchPart[]): void {
+        const buffer = this.xterm.buffer.active
+        const cursorLine = buffer.baseY + buffer.cursorY
+        parts.forEach((part, index) => {
+            const marker = this.xterm.registerMarker(part.row - cursorLine)
+            const decoration = this.xterm.registerDecoration({
+                marker,
+                x: part.col,
+                width: part.width,
+                backgroundColor: SEARCH_ACTIVE_MATCH.background,
+                // the ruler shows the match once, on the row it starts on
+                overviewRulerOptions: index === 0 ? { color: SEARCH_ACTIVE_MATCH.overviewRuler, position: 'center' } : undefined,
+            })
+            if (!decoration) {
+                marker.dispose()
+                return
+            }
+            if (index === 0) {
+                this.activeMarker = marker
+                this.activeDecoration = decoration
+            } else {
+                this.activeExtraMarkers.push(marker)
+                this.activeExtraDecorations.push(decoration)
+            }
+        })
+    }
+
     private clearActiveMatch (): void {
         this.activeDecoration?.dispose()
         this.activeDecoration = null
         this.activeMarker?.dispose()
         this.activeMarker = null
+        for (const decoration of this.activeExtraDecorations) {
+            decoration.dispose()
+        }
+        for (const marker of this.activeExtraMarkers) {
+            marker.dispose()
+        }
+        this.activeExtraDecorations = []
+        this.activeExtraMarkers = []
     }
 
     /** Marks the rows with a match in the overview ruler, from the top of the buffer, as many as are kept */
@@ -1150,24 +1213,50 @@ export class XTermFrontend extends Frontend {
         }
         const buffer = this.xterm.buffer.active
         const cursorLine = buffer.baseY + buffer.cursorY
+        const firstRow = buffer.viewportY
         const lastRow = Math.min(buffer.viewportY + this.xterm.rows, buffer.length)
-        for (let row = buffer.viewportY; row < lastRow; row++) {
-            const line = buffer.getLine(row)
-            for (const { x, width } of (line ? rowMatches(line, pattern, !!search.options?.wholeWord) : [])) {
-                const marker = this.xterm.registerMarker(row - cursorLine)
-                const decoration = this.xterm.registerDecoration({
-                    marker,
-                    x,
-                    width,
-                    foregroundColor: SEARCH_MATCH.foreground,
-                    backgroundColor: SEARCH_MATCH.background,
-                })
-                if (decoration) {
-                    this.viewportMarkers.push(marker)
-                    decoration.onRender(element => element.classList.add('xterm-find-result-decoration'))
-                    this.viewportDecorations.push(decoration)
+        const paint = (row: number, x: number, width: number): void => {
+            const marker = this.xterm.registerMarker(row - cursorLine)
+            const decoration = this.xterm.registerDecoration({
+                marker,
+                x,
+                width,
+                foregroundColor: SEARCH_MATCH.foreground,
+                backgroundColor: SEARCH_MATCH.background,
+            })
+            if (decoration) {
+                this.viewportMarkers.push(marker)
+                decoration.onRender(element => element.classList.add('xterm-find-result-decoration'))
+                this.viewportDecorations.push(decoration)
+            } else {
+                marker.dispose()
+            }
+        }
+        // A line of text wrapped over rows is looked at with all of its rows, from the first of
+        // them there is room for above the view to the last before the view ends, so that a match
+        // carrying over from one row to the next is painted on both.
+        let row = firstRow
+        while (row < lastRow) {
+            let start = row
+            while (start > 0 && buffer.getLine(start)?.isWrapped && row - start < MAX_WRAPPED_ROWS - 1) {
+                start--
+            }
+            const lines: SearchLine[] = []
+            for (let r = start; r < buffer.length && lines.length < MAX_WRAPPED_ROWS; r++) {
+                const line = buffer.getLine(r)
+                if (!line || (lines.length > 0 && !line.isWrapped)) {
+                    break
+                }
+                lines.push(line)
+            }
+            for (const match of lineMatches(lines, start, pattern, !!search.options?.wholeWord)) {
+                for (const part of match.parts ?? [match]) {
+                    if (part.row >= firstRow && part.row < lastRow) {
+                        paint(part.row, part.col, part.width)
+                    }
                 }
             }
+            row = start + lines.length
         }
     }
 

@@ -4363,3 +4363,11 @@ msgstr "无法把 {port} 切换到 {baudrate} 波特率"
 #: tabby-serial/src/components/serialTab.component.pug
 msgid "Local echo: show what is typed, for a device that does not echo it"
 msgstr "本地回显：显示自己输入的内容，适用于不回显的设备"
+
+#: tabby-terminal/src/hotkeys.ts
+msgid "Find previous"
+msgstr "查找上一个"
+
+#: tabby-terminal/src/components/findDialog.component.ts
+msgid "No matches"
+msgstr "无匹配"

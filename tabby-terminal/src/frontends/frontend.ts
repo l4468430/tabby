@@ -101,6 +101,8 @@ export abstract class Frontend {
 
     abstract findNext (term: string, searchOptions?: SearchOptions): SearchState
     abstract findPrevious (term: string, searchOptions?: SearchOptions): SearchState
+    /** Shows where `term` is found and says how often, without going to a match: for a search as its text is typed */
+    abstract highlightMatches (term: string, searchOptions?: SearchOptions): SearchState
     abstract cancelSearch (): void
 
     abstract saveState (): any

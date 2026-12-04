@@ -4355,3 +4355,11 @@ msgstr "無法將 {port} 切換到 {baudrate} 鮑率"
 #: tabby-serial/src/components/serialTab.component.pug
 msgid "Local echo: show what is typed, for a device that does not echo it"
 msgstr "本機回顯：顯示自己輸入的內容，適用於不回顯的裝置"
+
+#: tabby-terminal/src/hotkeys.ts
+msgid "Find previous"
+msgstr "尋找上一個"
+
+#: tabby-terminal/src/components/findDialog.component.ts
+msgid "No matches"
+msgstr "無符合項目"

@@ -21,6 +21,8 @@ export interface SearchCell {
 /** A row of the terminal buffer as the search reads it */
 export interface SearchLine {
     length: number
+    /** Whether the row goes on from the one before it, a line of text too long for the terminal having been wrapped */
+    isWrapped?: boolean
     getCell: (col: number) => SearchCell | undefined
     translateToString: (trimRight?: boolean) => string
 }
@@ -32,12 +34,30 @@ export interface SearchBuffer {
     getLine: (row: number) => SearchLine | undefined
 }
 
-/** A match of the search: the row it is on, the column it starts at, and how many columns it covers */
+/** A match of the search: the row it starts on, the column it starts at, and how many columns it covers there */
 export interface SearchMatch {
     row: number
     col: number
     width: number
+    /**
+     * What a match takes on each row when it carries over from one row of a wrapped line into the
+     * next; the first is the match itself. Not there for a match that lies within one row.
+     */
+    parts?: SearchMatchPart[]
 }
+
+export interface SearchMatchPart {
+    row: number
+    col: number
+    width: number
+}
+
+/**
+ * A line of text wrapped over more rows than this is looked through row by row, as it used to be.
+ * Such a line is a stream that prints no line ends, and joining all of it for every look at the
+ * rows in view would cost more than the matches across its rows are worth.
+ */
+export const MAX_WRAPPED_ROWS = 200
 
 /** A position in the buffer: a row and a column */
 export interface SearchPosition {
@@ -94,7 +114,7 @@ function textColumns (line: SearchLine, length: number): number[] {
 /**
  * Where `pattern` is found on one row of the terminal, in columns. Only the row itself is looked
  * at, the way a row is shown: a match that carries over from one row of a wrapped line into the
- * next is not found, as it is in no row whole.
+ * next is not found here; `lineMatches` finds it where the rows of the line are given together.
  */
 export function rowMatches (line: SearchLine, pattern: RegExp, wholeWordOnly: boolean): { x: number, width: number }[] {
     const raw = line.translateToString()
@@ -115,24 +135,81 @@ export function rowMatches (line: SearchLine, pattern: RegExp, wholeWordOnly: bo
 }
 
 /**
- * Every match of the pattern on every row of the buffer, from the top, each row read once whatever
- * it wraps over. xterm's search addon starts a wrapped line over from its first row for every row
- * of it, which takes a time that grows with the square of the line's length: a log that prints
- * no line ends for a few thousand rows has a search take a minute there.
+ * Where `pattern` is found in a line of text that the terminal shows on `lines`, rows in order: a
+ * line of its own, or one wrapped over several rows. A match is given where it starts, with what
+ * it takes on each row it carries over to. `firstRow` is the row of the first of `lines`.
+ */
+export function lineMatches (lines: SearchLine[], firstRow: number, pattern: RegExp, wholeWordOnly: boolean): SearchMatch[] {
+    if (lines.length === 1) {
+        return rowMatches(lines[0], pattern, wholeWordOnly).map(({ x, width }) => ({ row: firstRow, col: x, width }))
+    }
+    const texts = lines.map(line => line.translateToString())
+    // a wide character makes the text of a row shorter than the row, after which the place of a character in the text is not its column
+    const columns = lines.map((line, i) => (texts[i].length === line.length ? null : textColumns(line, texts[i].length)))
+    const starts: number[] = []
+    let length = 0
+    for (const text of texts) {
+        starts.push(length)
+        length += text.length
+    }
+    const text = texts.join('').trimEnd()
+    const matches: SearchMatch[] = []
+    for (const match of text.matchAll(pattern)) {
+        const from = match.index ?? 0
+        const to = from + match[0].length
+        if (!match[0].length || (wholeWordOnly && !wholeWord(from, text, match[0]))) {
+            continue
+        }
+        const parts: SearchMatchPart[] = []
+        for (let i = 0; i < lines.length && starts[i] < to; i++) {
+            const rowFrom = Math.max(from, starts[i])
+            const rowTo = Math.min(to, starts[i] + texts[i].length)
+            if (rowFrom >= rowTo) {
+                continue
+            }
+            const cols = columns[i]
+            const firstCol = cols?.[rowFrom - starts[i]] ?? (rowFrom - starts[i])
+            const last = rowTo - 1 - starts[i]
+            const lastCol = cols?.[last] ?? last
+            parts.push({ row: firstRow + i, col: firstCol, width: lastCol + (lines[i].getCell(lastCol)?.getWidth() ?? 1) - firstCol })
+        }
+        if (parts.length > 1) {
+            matches.push({ ...parts[0], parts })
+        } else if (parts.length === 1) {
+            matches.push(parts[0])
+        }
+    }
+    return matches
+}
+
+/**
+ * Every match of the pattern on every line of the buffer, from the top. A line of text is read
+ * once, however many rows the terminal wraps it over, and is searched as one line, so that a
+ * match that carries over from one of its rows to the next is found. xterm's search addon starts
+ * a wrapped line over from its first row for every row of it, which takes a time that grows with
+ * the square of the line's length: a log that prints no line ends for a few thousand rows has a
+ * search take a minute there.
  */
 export function scanRows (buffer: SearchBuffer, pattern: RegExp, wholeWordOnly: boolean): Scan {
     const matches: SearchMatch[] = []
-    for (let row = 0; row < buffer.length; row++) {
-        const line = buffer.getLine(row)
-        if (!line) {
-            continue
+    let row = 0
+    let line = buffer.getLine(0)
+    while (line) {
+        // the rows of one line of text, from its first row on
+        const lines = [line]
+        let next = buffer.getLine(row + 1)
+        while (lines.length < MAX_WRAPPED_ROWS && next?.isWrapped) {
+            lines.push(next)
+            next = buffer.getLine(row + lines.length)
         }
-        for (const { x, width } of rowMatches(line, pattern, wholeWordOnly)) {
+        for (const match of lineMatches(lines, row, pattern, wholeWordOnly)) {
             if (matches.length >= MAX_MATCHES) {
                 return { matches, complete: false }
             }
-            matches.push({ row, col: x, width })
+            matches.push(match)
         }
+        row += lines.length
+        line = next
     }
     return { matches, complete: true }
 }
