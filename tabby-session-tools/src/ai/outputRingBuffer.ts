@@ -13,6 +13,7 @@ export interface OutputReadResult {
     nextSeq: number
     text: string
     lineCount: number
+    /** Whether the text ends with a line that is not finished yet, such as a prompt */
     hasPartial: boolean
     truncated: boolean
 }
@@ -34,6 +35,11 @@ export interface OutputSearchMatch {
  * Keeps a bounded, ANSI-stripped, line-indexed history of a terminal session's output so an AI
  * client can pull incremental chunks (`readAfter`), inspect the tail, or search for errors without
  * re-reading the entire scrollback.
+ *
+ * Sequence numbers count changes, not only lines: a line committed is one, and so is the last
+ * line of all being altered while it is still unfinished, as a prompt is while a command is typed
+ * at it. A reader that passes back the `nextSeq` it was given therefore gets exactly what came
+ * since: the unfinished line when it changed, and not the same prompt over and over.
  */
 export class OutputRingBuffer {
     private stripper = new AnsiStripper()
@@ -41,21 +47,29 @@ export class OutputRingBuffer {
     private partial = ''
     private pendingCR = false
     private totalBytes = 0
-    private nextSeqNum = 1
+    /** The sequence number of the latest change */
+    private seq = 0
+    /** The change after which the unfinished line last took its present shape; 0 while there is none */
+    private partialSeq = 0
     private readonly maxBytes: number
 
     constructor (maxBytes = DEFAULT_RING_BUFFER_BYTES) {
         this.maxBytes = Math.max(4096, maxBytes)
     }
 
-    /** Highest committed line sequence number (0 before the first newline) */
+    /** Sequence number of the latest change: the last line committed, or the last time the unfinished line altered */
     get latestSeq (): number {
-        return this.nextSeqNum - 1
+        return this.seq
     }
 
     /** Current incomplete trailing line (e.g. a shell prompt without a newline yet) */
     get currentPartial (): string {
         return this.partial
+    }
+
+    /** Sequence number of the change that left the unfinished line as it is; 0 while there is none */
+    get unfinishedLineSeq (): number {
+        return this.partial ? this.partialSeq : 0
     }
 
     /** Number of committed lines currently retained */
@@ -69,10 +83,12 @@ export class OutputRingBuffer {
         if (!plain) {
             return
         }
+        let altered = false
         for (const ch of plain) {
             if (ch === '\n') {
                 this.pendingCR = false
                 this.commitPartial()
+                altered = false
             } else if (ch === '\r') {
                 this.pendingCR = true
             } else if (ch === '\b') {
@@ -81,18 +97,25 @@ export class OutputRingBuffer {
                 }
                 if (this.partial.length > 0) {
                     this.partial = this.partial.slice(0, -1)
+                    altered = true
                 }
             } else {
                 if (this.pendingCR) {
                     // Lone CR followed by printable text rewrites the current line (progress bars, prompts)
+                    altered = altered || this.partial.length > 0
                     this.partial = ''
                     this.pendingCR = false
                 }
                 this.partial += ch
+                altered = true
                 if (this.partial.length > 16384) {
                     this.commitPartial()
+                    altered = false
                 }
             }
+        }
+        if (altered && this.partial) {
+            this.partialSeq = ++this.seq
         }
     }
 
@@ -109,13 +132,19 @@ export class OutputRingBuffer {
         this.partial = ''
         this.pendingCR = false
         this.totalBytes = 0
+        this.seq = 0
+        this.partialSeq = 0
     }
 
-    /** Reads committed lines with `seq > afterSeq`, plus any non-empty trailing prompt line */
+    /**
+     * Reads what changed after `afterSeq`: the lines committed since, and the unfinished line when
+     * it altered since, as a prompt does while a command is typed at it. A prompt that has not
+     * changed is not gone through again.
+     */
     readAfter (afterSeq = 0, maxLines = 200, maxChars = 16384): OutputReadResult {
         const startIdx = this.findFirstIndexAfter(afterSeq)
         const selected = this.lines.slice(startIdx)
-        return this.packResult(selected, afterSeq, maxLines, maxChars)
+        return this.packResult(selected, afterSeq, maxLines, maxChars, this.unfinishedLineSeq > afterSeq)
     }
 
     /** Reads the last `maxLines` lines (including any trailing partial line) */
@@ -124,7 +153,16 @@ export class OutputRingBuffer {
         const takeCommitted = this.partial ? Math.max(0, limit - 1) : limit
         const selected = takeCommitted > 0 ? this.lines.slice(-takeCommitted) : []
         const fromSeq = selected.length ? selected[0].seq - 1 : this.latestSeq
-        return this.packResult(selected, fromSeq, limit, maxChars)
+        return this.packResult(selected, fromSeq, limit, maxChars, true)
+    }
+
+    /**
+     * The committed line `offset` places after the first one with a sequence number above
+     * `afterSeq`; null when there is none. It lets one line be looked at without reading the rest.
+     */
+    lineAfter (afterSeq: number, offset = 0): OutputLine | null {
+        const index = this.findFirstIndexAfter(afterSeq) + Math.max(0, offset)
+        return this.lines[index] ?? null
     }
 
     /** Searches retained lines (plus current partial line) for a substring or regular expression */
@@ -152,7 +190,7 @@ export class OutputRingBuffer {
         }
 
         const all: OutputLine[] = this.partial
-            ? [...this.lines, { seq: this.nextSeqNum, text: this.partial }]
+            ? [...this.lines, { seq: this.unfinishedLineSeq, text: this.partial }]
             : this.lines
         const matches: OutputSearchMatch[] = []
         for (let i = 0; i < all.length && matches.length < maxMatches; i++) {
@@ -172,7 +210,7 @@ export class OutputRingBuffer {
     private commitPartial (): void {
         const text = this.partial
         this.partial = ''
-        const line: OutputLine = { seq: this.nextSeqNum++, text }
+        const line: OutputLine = { seq: ++this.seq, text }
         this.lines.push(line)
         this.totalBytes += text.length * 2 + 16
         while (this.totalBytes > this.maxBytes && this.lines.length > 1) {
@@ -181,19 +219,22 @@ export class OutputRingBuffer {
         }
     }
 
+    /** Index of the first retained line with a sequence number above `afterSeq`. The numbers have gaps, each change to the unfinished line taking one, so the lines are gone through by halves */
     private findFirstIndexAfter (afterSeq: number): number {
-        if (!this.lines.length || afterSeq <= 0) {
-            return 0
+        let low = 0
+        let high = this.lines.length
+        while (low < high) {
+            const middle = (low + high) >> 1
+            if (this.lines[middle].seq <= afterSeq) {
+                low = middle + 1
+            } else {
+                high = middle
+            }
         }
-        const firstSeq = this.lines[0].seq
-        if (afterSeq < firstSeq) {
-            return 0
-        }
-        const offset = afterSeq - firstSeq + 1
-        return Math.min(this.lines.length, Math.max(0, offset))
+        return low
     }
 
-    private packResult (committed: OutputLine[], afterSeq: number, maxLines: number, maxChars: number): OutputReadResult {
+    private packResult (committed: OutputLine[], afterSeq: number, maxLines: number, maxChars: number, withUnfinished: boolean): OutputReadResult {
         const lineLimit = Math.max(1, maxLines)
         const charLimit = Math.max(256, maxChars)
         let truncated = false
@@ -203,7 +244,7 @@ export class OutputRingBuffer {
             truncated = true
         }
         const parts = kept.map(item => item.text)
-        const hasPartial = this.partial.length > 0
+        const hasPartial = withUnfinished && this.partial.length > 0
         if (hasPartial) {
             parts.push(this.partial)
         }

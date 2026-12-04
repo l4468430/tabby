@@ -6,22 +6,50 @@ import { OutputRingBuffer } from '../src/ai/outputRingBuffer'
 test('strips ANSI codes, indexes lines sequentially, and supports incremental readAfter', () => {
     const buf = new OutputRingBuffer()
     buf.append('\x1b[32mline 1\x1b[0m\r\nline 2\r\nC:\\> ')
-    assert.equal(buf.latestSeq, 2)
+    // two lines, then the prompt that is still unfinished: the third change
+    assert.equal(buf.latestSeq, 3)
     assert.equal(buf.currentPartial, 'C:\\> ')
 
     const r1 = buf.readAfter(0)
     assert.equal(r1.fromSeq, 1)
-    assert.equal(r1.nextSeq, 2)
+    assert.equal(r1.nextSeq, 3)
     assert.equal(r1.text, 'line 1\nline 2\nC:\\> ')
     assert.equal(r1.hasPartial, true)
     assert.equal(r1.truncated, false)
 
+    // the prompt typed at is the same line altered: the fourth change
     buf.append('dir\r\nfileA.txt\r\n')
     const r2 = buf.readAfter(r1.nextSeq)
-    assert.equal(r2.fromSeq, 3)
-    assert.equal(r2.nextSeq, 4)
+    assert.equal(r2.fromSeq, 4)
+    assert.equal(r2.nextSeq, 5)
     assert.equal(r2.text, 'C:\\> dir\nfileA.txt')
     assert.equal(r2.hasPartial, false)
+})
+
+test('an unfinished line that has not changed is not gone through again; altered, it is', () => {
+    const buf = new OutputRingBuffer()
+    buf.append('ready\nboard login: ')
+    const first = buf.readAfter(0)
+    assert.equal(first.text, 'ready\nboard login: ')
+    // read again from where that ended: the prompt is still there, but it is nothing new
+    const again = buf.readAfter(first.nextSeq)
+    assert.equal(again.text, '')
+    assert.equal(again.hasPartial, false)
+    assert.equal(again.nextSeq, first.nextSeq)
+    assert.equal(buf.lineAfter(first.nextSeq), null)
+    // output that arrives on the same, still unfinished, line is new
+    buf.append('yes')
+    const altered = buf.readAfter(first.nextSeq)
+    assert.equal(altered.text, 'board login: yes')
+    assert.equal(altered.hasPartial, true)
+    // and once the line is finished it is read as a line
+    buf.append('\n')
+    const done = buf.readAfter(altered.nextSeq)
+    assert.equal(done.text, 'board login: yes')
+    assert.equal(done.hasPartial, false)
+    assert.equal(buf.lineAfter(0, 1)?.text, 'board login: yes')
+    // the tail is a look at the end of everything, unfinished line included, whatever was read before
+    assert.equal(buf.tail(5).text, 'ready\nboard login: yes')
 })
 
 test('handles backspace edits and lone CR progress-bar rewrites without bloating lines', () => {

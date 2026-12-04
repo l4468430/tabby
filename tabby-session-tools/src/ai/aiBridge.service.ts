@@ -525,12 +525,12 @@ export class AiBridgeService {
 
         this.router.registerTool({
             name: 'read_output',
-            description: 'Read incremental plain-text terminal output produced after `afterSeq`, or the recent tail if omitted.',
+            description: 'Read incremental plain-text terminal output produced after `afterSeq`, or the recent tail if omitted. The unfinished last line (such as a prompt) is included only when it changed after `afterSeq`, so a prompt is not repeated from call to call.',
             inputSchema: {
                 type: 'object',
                 properties: {
                     tabId: tabIdSchema,
-                    afterSeq: { type: 'number', description: 'Return output strictly after this line sequence number (use nextSeq from previous call)' },
+                    afterSeq: { type: 'number', description: 'Return output strictly after this sequence number (use nextSeq from a previous call)' },
                     maxLines: { type: 'number', description: 'Maximum lines to return (default 200)' },
                     maxChars: { type: 'number', description: 'Maximum characters to return (default from settings)' },
                 },
@@ -624,7 +624,7 @@ export class AiBridgeService {
 
         this.router.registerTool({
             name: 'run_command',
-            description: 'Send a command to a write-authorized terminal session, wait for output to settle, and return only the new output. Refused during full-screen apps (use send_key instead).',
+            description: 'Send a command to a write-authorized terminal session, wait until it is over, and return only the new output. On a shell that echoes, the command counts as over once the prompt is back, so a command that takes long or prints nothing is told apart from one still running (settledBy: "prompt"); where no prompt can be made out, output at rest is the end (settledBy: "quiet"), and no output at all after firstOutputMs (settledBy: "none"). Refused during full-screen apps (use send_key instead).',
             inputSchema: {
                 type: 'object',
                 required: ['command'],
@@ -633,7 +633,8 @@ export class AiBridgeService {
                     command: { type: 'string' },
                     addNewLine: { type: 'boolean', description: 'Append carriage return (default true)' },
                     timeoutMs: { type: 'number', description: 'Max wait time in ms (default 30000, max 120000)' },
-                    quietMs: { type: 'number', description: 'Output silence window in ms to treat command as settled (default 600)' },
+                    quietMs: { type: 'number', description: 'Output silence, in ms, taken as the end of a command where the prompt is unknown (default 600)' },
+                    firstOutputMs: { type: 'number', description: 'How long to wait for output to begin, and for more after a pause once the prompt is known, in ms (default 5000, at most timeoutMs)' },
                 },
             },
         }, async args => {
@@ -668,6 +669,7 @@ export class AiBridgeService {
                 addNewLine: args.addNewLine !== false,
                 timeoutMs: typeof args.timeoutMs === 'number' ? args.timeoutMs : 30_000,
                 quietMs: typeof args.quietMs === 'number' ? args.quietMs : 600,
+                firstOutputMs: typeof args.firstOutputMs === 'number' ? args.firstOutputMs : 5000,
                 maxChars: this.cfg.maxOutputChars,
             })
             const runEntry = { tool: 'run_command', summary: command, abort: handle.abort }
@@ -727,7 +729,7 @@ export class AiBridgeService {
                     key: { type: 'string', description: `Key name (${SUPPORTED_KEY_NAMES.slice(0, 12).join(', ')}, ...) or single printable ASCII character` },
                 },
             },
-        }, args => {
+        }, async args => {
             const entry = this.requireAuthorized(args.tabId, true)
             const key = typeof args.key === 'string' ? args.key : ''
             const seq = resolveKeySequence(key)
@@ -736,6 +738,16 @@ export class AiBridgeService {
             }
             if (!entry.tab.session?.open) {
                 throw new Error(`Session "${entry.tabId}" is disconnected`)
+            }
+            // A key is input like any other: under "always ask" it is asked about too, or a key at
+            // a time would be a way round asking
+            const approval = await this.requestApproval(entry, 'send_key', key)
+            if (!approval.allowed) {
+                this.recordAudit(entry.tab.profile.name, 'send_key', key, 'denied_by_user')
+                return {
+                    isError: true,
+                    content: [{ type: 'text', text: 'Key denied by user' }],
+                }
             }
             entry.callbacks.sendWithoutRecording(seq)
             this.recordAudit(entry.tab.profile.name, 'send_key', key, 'sent')
