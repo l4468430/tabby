@@ -10,6 +10,7 @@ import {
     HotkeysService,
     LogService,
     Logger,
+    MenuItemOptions,
     NotificationsService,
     PlatformService,
     SelectorService,
@@ -43,11 +44,13 @@ import {
     cleanCapturedCommand,
     quickCommandDelays,
     quickCommandPayloads,
+    quickCommandPreview,
     suggestedQuickCommandName,
 } from './quick/quickSend'
 import { PlaceholderModalComponent, PlaceholderModalResult } from './quick/placeholderModal.component'
 import { isLikelyPasswordPrompt, MacroRecorder } from './quick/macroRecorder'
-import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
+import { askQuickCommand } from './quick/quickCommandEditor'
+import { locateQuickCommand, moveAt, withoutQuickCommands, type QuickCommandOwner, type QuickCommandPlace } from './quick/quickCommandList'
 import { RepeatSendConfig, RepeatSender, RepeatSendState, RepeatStopReason } from './repeat/repeatSender'
 import { RepeatSendModalComponent, RepeatSendModalResult } from './repeat/repeatSendModal.component'
 import { TriggerEngine, triggerRuleActive } from './triggers/triggerEngine'
@@ -605,10 +608,7 @@ export class SessionToolsService {
         initial?: Partial<QuickCommand>,
     ): Promise<QuickCommand | null> {
         const initialCommand = initial?.command ?? this.capturedCommandFor(tab)
-        const modal = this.ngbModal.open(QuickCommandModalComponent, { scrollable: true })
-        const instance = modal.componentInstance as QuickCommandModalComponent
-        instance.title = _('Save as quick command')
-        instance.command = {
+        const result = await askQuickCommand(this.ngbModal, {
             name: initial?.name ?? suggestedQuickCommandName(initialCommand),
             command: initialCommand,
             addNewLine: initial?.addNewLine !== false,
@@ -616,19 +616,187 @@ export class SessionToolsService {
             lineByLine: initial?.lineByLine,
             lineDelayMs: initial?.lineDelayMs,
             scope: initial?.scope,
-        }
-        instance.existingGroups = this.existingQuickCommandGroups(tab)
-        instance.allowDestination = !!tab
-        instance.canSaveToProfile = !!tab && this.hasSavedProfile(tab)
-        instance.profileName = tab?.profile.name ?? ''
-        instance.destination = 'global'
-
-        const result: QuickCommandModalResult | null = await modal.result.catch(() => null)
+        }, {
+            title: _('Save as quick command'),
+            existingGroups: this.existingQuickCommandGroups(tab),
+            allowDestination: !!tab,
+            canSaveToProfile: !!tab && this.hasSavedProfile(tab),
+            profileName: tab?.profile.name ?? '',
+            destination: 'global',
+        })
         if (!result) {
             return null
         }
         await this.addQuickCommand(result.command, result.destination === 'profile' ? tab : null)
         return result.command
+    }
+
+    /** Opens the dialog on a quick command as it is, and keeps what is confirmed where the command is kept */
+    async editQuickCommand (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand): Promise<boolean> {
+        const place = this.locateQuickCommand(tab, command)
+        if (!place) {
+            return false
+        }
+        const result = await askQuickCommand(this.ngbModal, command, {
+            title: _('Edit quick command'),
+            existingGroups: this.existingQuickCommandGroups(tab),
+        })
+        return result ? this.updateQuickCommand(tab, command, result.command) : false
+    }
+
+    /** Where a quick command as it is listed for a session is kept, and at what place in its list */
+    locateQuickCommand (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand): QuickCommandPlace | null {
+        return locateQuickCommand(this.tools.quickCommands, this.ownQuickCommandsOf(tab), command)
+    }
+
+    /** Changes a quick command where it is kept */
+    async updateQuickCommand (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand, changes: Partial<QuickCommand>): Promise<boolean> {
+        const place = this.locateQuickCommand(tab, command)
+        if (!place) {
+            return false
+        }
+        const list = this.quickCommandList(tab, place.owner)
+        await this.writeQuickCommands(tab, place.owner, list.map((item, index) => (index === place.index ? { ...item, ...changes } : { ...item })))
+        return true
+    }
+
+    /** Takes a quick command out of the list it is kept in */
+    async deleteQuickCommand (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand): Promise<boolean> {
+        const place = this.locateQuickCommand(tab, command)
+        if (!place) {
+            return false
+        }
+        const list = this.quickCommandList(tab, place.owner)
+        await this.writeQuickCommands(tab, place.owner, list.filter((_item, index) => index !== place.index).map(item => ({ ...item })))
+        return true
+    }
+
+    /** Asks before taking a quick command out, as there is no way back from it */
+    async deleteQuickCommandAsked (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand): Promise<void> {
+        const answer = await this.platform.showMessageBox({
+            type: 'warning',
+            message: this.translate.instant(_('Delete the quick command "{name}"?'), { name: command.name }),
+            detail: quickCommandPreview(command.command, 120),
+            buttons: [this.translate.instant(_('Delete')), this.translate.instant(_('Cancel'))],
+            // the safe answer is the one given on Escape
+            defaultId: 1,
+            cancelId: 1,
+        })
+        if (answer.response === 0) {
+            await this.deleteQuickCommand(tab, command)
+        }
+    }
+
+    /**
+     * Takes quick commands out of the lists they are kept in, each list being written once however
+     * many come out of it. Tells how many were taken out.
+     */
+    async deleteQuickCommands (tab: BaseTerminalTabComponent<any> | null, commands: QuickCommand[]): Promise<number> {
+        const own = this.ownQuickCommandsOf(tab)
+        const { global, own: without, removed } = withoutQuickCommands(this.tools.quickCommands, own, commands)
+        if (!removed) {
+            return 0
+        }
+        if (global !== this.tools.quickCommands) {
+            await this.writeQuickCommands(tab, 'global', global)
+        }
+        if (without !== own) {
+            await this.writeQuickCommands(tab, 'profile', without)
+        }
+        return removed
+    }
+
+    /** Asks before taking quick commands out together, as there is no way back from it */
+    async deleteQuickCommandsAsked (tab: BaseTerminalTabComponent<any> | null, commands: QuickCommand[]): Promise<number> {
+        const answer = await this.platform.showMessageBox({
+            type: 'warning',
+            message: this.translate.instant(_('Delete {count} quick commands?'), { count: commands.length }),
+            detail: commands.map(command => command.name).join(', '),
+            buttons: [this.translate.instant(_('Delete')), this.translate.instant(_('Cancel'))],
+            // the safe answer is the one given on Escape
+            defaultId: 1,
+            cancelId: 1,
+        })
+        return answer.response === 0 ? this.deleteQuickCommands(tab, commands) : 0
+    }
+
+    /** Moves a quick command `offset` places in its list, as far as the list allows */
+    async moveQuickCommand (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand, offset: number): Promise<boolean> {
+        const place = this.locateQuickCommand(tab, command)
+        if (!place) {
+            return false
+        }
+        const list = this.quickCommandList(tab, place.owner)
+        const moved = moveAt(list, place.index, offset)
+        if (moved === list) {
+            return false
+        }
+        await this.writeQuickCommands(tab, place.owner, moved.map(item => ({ ...item })))
+        return true
+    }
+
+    /** Shows the menu of a quick command where the pointer is */
+    showQuickCommandMenu (event: MouseEvent, tab: BaseTerminalTabComponent<any> | null, command: QuickCommand): void {
+        event.preventDefault()
+        this.platform.popupContextMenu(this.quickCommandMenuItems(tab, command), event)
+    }
+
+    /** The menu of one quick command as it is listed: to run it, edit it, move it, or delete it */
+    quickCommandMenuItems (tab: BaseTerminalTabComponent<any> | null, command: QuickCommand): MenuItemOptions[] {
+        const t = (text: string, params?: Record<string, unknown>) => this.translate.instant(text, params)
+        const place = this.locateQuickCommand(tab, command)
+        const length = place ? this.quickCommandList(tab, place.owner).length : 0
+        const separator: MenuItemOptions = { type: 'separator' }
+        return [
+            { label: t(_('Run')), click: () => { void this.sendQuickCommand(command, tab) } },
+            separator,
+            { label: t(_('Edit…')), enabled: !!place, click: () => { void this.editQuickCommand(tab, command) } },
+            {
+                label: t(_('Move up')),
+                enabled: !!place && place.index > 0,
+                click: () => { void this.moveQuickCommand(tab, command, -1) },
+            },
+            {
+                label: t(_('Move down')),
+                enabled: !!place && place.index < length - 1,
+                click: () => { void this.moveQuickCommand(tab, command, 1) },
+            },
+            separator,
+            { label: t(_('Delete')), enabled: !!place, click: () => { void this.deleteQuickCommandAsked(tab, command) } },
+        ]
+    }
+
+    /** The quick commands a profile keeps of its own */
+    private ownQuickCommandsOf (tab: BaseTerminalTabComponent<any> | null): QuickCommand[] {
+        return (tab && getProfileSettings(tab.profile)?.quickCommands) || []
+    }
+
+    private quickCommandList (tab: BaseTerminalTabComponent<any> | null, owner: QuickCommandOwner): QuickCommand[] {
+        return owner === 'global' ? this.tools.quickCommands : this.ownQuickCommandsOf(tab)
+    }
+
+    /** Puts a list of quick commands where it is kept, and saves: with the settings, or on the profile */
+    private async writeQuickCommands (
+        tab: BaseTerminalTabComponent<any> | null,
+        owner: QuickCommandOwner,
+        list: QuickCommand[],
+    ): Promise<void> {
+        if (owner === 'global') {
+            this.tools.quickCommands = list
+            await this.config.save()
+            return
+        }
+        if (!tab) {
+            return
+        }
+        const current: SessionToolsProfileSettings = { ...DEFAULT_PROFILE_SETTINGS, ...(getProfileSettings(tab.profile) ?? {}) }
+        setProfileSettings(tab.profile, { ...current, quickCommands: list })
+        const stored = this.config.store.profiles.find((x: Profile) => x.id === tab.profile.id)
+        if (stored) {
+            stored.extensions = JSON.parse(JSON.stringify(tab.profile.extensions ?? null))
+            await this.config.save()
+        }
+        // a profile that is not kept holds the change for this session only
     }
 
     /** Lets the user pick an entry from command history and save it as a quick command */
@@ -653,25 +821,13 @@ export class SessionToolsService {
         return this.openSaveQuickCommand(tab, { command: chosen.command })
     }
 
-    /** Persists a new quick command globally or onto a saved profile */
+    /** Persists a new quick command globally or onto a profile */
     async addQuickCommand (command: QuickCommand, profileTab: BaseTerminalTabComponent<any> | null = null): Promise<void> {
-        if (profileTab) {
-            const stored = this.config.store.profiles.find((x: Profile) => x.id === profileTab.profile.id)
-            if (stored) {
-                const current: SessionToolsProfileSettings = {
-                    ...DEFAULT_PROFILE_SETTINGS,
-                    ...(getProfileSettings(profileTab.profile) ?? {}),
-                }
-                const nextCommands = [...current.quickCommands, { ...command }]
-                setProfileSettings(profileTab.profile, { ...current, quickCommands: nextCommands })
-                stored.extensions = JSON.parse(JSON.stringify(profileTab.profile.extensions ?? null))
-                await this.config.save()
-                this.notifications.notice(this.translate.instant(_('Saved quick command "{name}"'), { name: command.name }))
-                return
-            }
+        if (profileTab && this.config.store.profiles.some((x: Profile) => x.id === profileTab.profile.id)) {
+            await this.writeQuickCommands(profileTab, 'profile', [...this.ownQuickCommandsOf(profileTab), { ...command }])
+        } else {
+            await this.writeQuickCommands(profileTab, 'global', [...this.tools.quickCommands, { ...command }])
         }
-        this.tools.quickCommands = [...this.tools.quickCommands, { ...command }]
-        await this.config.save()
         this.notifications.notice(this.translate.instant(_('Saved quick command "{name}"'), { name: command.name }))
     }
 

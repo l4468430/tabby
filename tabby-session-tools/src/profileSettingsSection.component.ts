@@ -13,7 +13,8 @@ import {
     setProfileSettings,
 } from './api'
 import { DEFAULT_ENCODING, ENCODINGS, normalizeEncoding } from './middleware/encodingMiddleware'
-import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
+import { askQuickCommand } from './quick/quickCommandEditor'
+import { moveAt } from './quick/quickCommandList'
 
 /** The "Session tools" section of the profile editing dialog */
 @Component({
@@ -74,21 +75,26 @@ export class SessionToolsProfileSectionComponent implements OnInit, ProfileSetti
     }
 
     async editCommand (command: QuickCommand): Promise<void> {
-        const modal = this.ngbModal.open(QuickCommandModalComponent, { scrollable: true })
-        const instance = modal.componentInstance as QuickCommandModalComponent
-        instance.title = _('Edit quick command')
-        instance.command = { ...command }
         const all = [...getSessionToolsConfig(this.config).quickCommands, ...this.ownCommands]
-        instance.existingGroups = [...new Set(all.map(item => item.group?.trim()).filter((g): g is string => !!g))]
-        instance.allowDestination = false
-
-        const result: QuickCommandModalResult | null = await modal.result.catch(() => null)
+        const result = await askQuickCommand(this.ngbModal, command, {
+            title: _('Edit quick command'),
+            existingGroups: [...new Set(all.map(item => item.group?.trim()).filter((g): g is string => !!g))],
+        })
         if (!result) {
             return
         }
         const index = this.ownCommands.indexOf(command)
         if (index !== -1) {
             this.ownCommands = this.ownCommands.map((item, i) => (i === index ? result.command : item))
+            this.commit()
+        }
+    }
+
+    /** Moves a command up or down in the profile's list: the list is the order the commands are shown in */
+    moveCommand (command: QuickCommand, offset: number): void {
+        const moved = moveAt(this.ownCommands, this.ownCommands.indexOf(command), offset)
+        if (moved !== this.ownCommands) {
+            this.ownCommands = moved
             this.commit()
         }
     }

@@ -31,8 +31,9 @@ export class QuickCommandsProvider extends CommandProvider {
 
     async provide (context: CommandContext): Promise<Command[]> {
         const pane = terminalPaneIn(context.tab)
-        return (pane ? this.tools.quickCommandsFor(pane) : this.tools.quickCommands()).map(command => ({
-            id: `session-tools:quick-command:${command.name}`,
+        return (pane ? this.tools.quickCommandsFor(pane) : this.tools.quickCommands()).map((command, index) => ({
+            // the place and the group tell apart commands that share a name
+            id: `session-tools:quick-command:${index}:${command.group ?? ''}:${command.name}`,
             label: this.tools.quickCommandLabel(command),
             sublabel: quickCommandPreview(command.command),
             run: async () => this.tools.sendQuickCommand(command, pane),

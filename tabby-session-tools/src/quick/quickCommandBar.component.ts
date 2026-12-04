@@ -85,6 +85,11 @@ export class QuickCommandBarComponent implements OnInit, OnDestroy {
             })
     }
 
+    /** The menu of one command, where the pointer is: to run it, edit it, move it, or delete it */
+    menu (event: MouseEvent, command: QuickCommand): void {
+        this.tools.showQuickCommandMenu(event, this.tab, command)
+    }
+
     toggleRecord (): void {
         if (this.recording) {
             this.tools.stopCommandRecording(this.tab).catch(() => null)

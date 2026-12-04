@@ -7,6 +7,14 @@ import type { QuickCommand } from '../api'
 import { SessionToolsService } from '../sessionTools.service'
 import { filterQuickCommandsByGroup, quickCommandGroups, quickCommandPreview, UNGROUPED_FILTER } from './quickSend'
 import {
+    everyQuickCommandSelected,
+    forgetUnlistedQuickCommands,
+    pickQuickCommands,
+    pickedQuickCommands,
+    quickCommandSelected,
+    toggleQuickCommandSelected,
+} from './quickCommandSelection'
+import {
     clampPanelLayout,
     parsePanelLayout,
     QuickPanelLayout,
@@ -18,6 +26,9 @@ const DOCK_COLLAPSED_WIDTH = 34
 /**
  * Non-blocking quick commands panel that can float freely over the terminal (draggable & resizable)
  * or dock to the right side of the window. Clicking a command or Record keeps the panel open.
+ *
+ * A command is deleted from a button on its row, or several together once they are picked out: a
+ * click on a row then picks it out instead of running it.
  */
 @Component({
     selector: 'session-tools-quick-commands-panel',
@@ -33,6 +44,15 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
     selectedIndex = 0
     readonly ungroupedFilter = UNGROUPED_FILTER
     layout: QuickPanelLayout = parsePanelLayout(null, window.innerWidth, window.innerHeight)
+
+    /**
+     * Whether quick commands are being picked out for a deletion together: a click on one then picks
+     * it out instead of running it.
+     */
+    selecting = false
+
+    /** What is picked out, told by what it holds */
+    private selection = new Set<string>()
 
     private subscriptions: Subscription[] = []
     private dragCleanup: (() => void) | null = null
@@ -87,7 +107,11 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
         this.layout = parsePanelLayout(this.readSavedLayout(), window.innerWidth, window.innerHeight)
         const refresh = () => {
             if (this.visible) {
-                this.zone.run(() => { this.cdr.detectChanges() })
+                this.zone.run(() => {
+                    // what is picked out lasts only as long as it is listed
+                    this.forgetUnlisted()
+                    this.cdr.detectChanges()
+                })
             }
         }
         this.subscriptions.push(
@@ -129,6 +153,8 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
             return
         }
         this.visible = false
+        // the panel is not left in the middle of picking quick commands out
+        this.stopSelecting()
         this.reparentHost()
         this.cdr.detectChanges()
         this.activeTerminal?.frontend?.focus()
@@ -240,6 +266,90 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
         return index
     }
 
+    isSelected (command: QuickCommand): boolean {
+        return quickCommandSelected(this.selection, command)
+    }
+
+    /** What is picked out among the commands of this session, whether the filter shows it or not */
+    get selectedCommands (): QuickCommand[] {
+        return pickedQuickCommands(this.selection, this.allCommands)
+    }
+
+    get selectedCount (): number {
+        return this.selectedCommands.length
+    }
+
+    /** Whether the list as the filter leaves it is picked out entirely, there being something in it */
+    get allShownSelected (): boolean {
+        return everyQuickCommandSelected(this.selection, this.filteredCommands)
+    }
+
+    /** A click on a command runs it, or picks it out and unpicks it while commands are being picked out for a deletion together */
+    itemClicked (command: QuickCommand): void {
+        if (this.selecting) {
+            toggleQuickCommandSelected(this.selection, command)
+            return
+        }
+        this.run(command)
+    }
+
+    /** Deletes one quick command, asking first */
+    async deleteOne (command: QuickCommand): Promise<void> {
+        await this.tools.deleteQuickCommandAsked(this.activeTerminal, command)
+        this.listChanged()
+    }
+
+    /** Starts picking quick commands out for a deletion together */
+    startSelecting (): void {
+        if (!this.allCommands.length) {
+            return
+        }
+        this.selecting = true
+        this.focusFilter()
+    }
+
+    /** Stops picking quick commands out, nothing being deleted */
+    stopSelecting (): void {
+        this.selecting = false
+        this.selection.clear()
+    }
+
+    /** "Select all" over the list as the filter leaves it: all of it, or none of it once it is all picked out */
+    toggleSelectAll (): void {
+        pickQuickCommands(this.selection, this.filteredCommands, !this.allShownSelected)
+    }
+
+    /** Deletes every quick command picked out, asking once; the picking ends with them */
+    async deleteSelected (): Promise<void> {
+        const chosen = this.selectedCommands
+        if (!chosen.length) {
+            return
+        }
+        const removed = await this.tools.deleteQuickCommandsAsked(this.activeTerminal, chosen)
+        if (removed) {
+            this.stopSelecting()
+        }
+        this.listChanged()
+    }
+
+    /** What is picked out is kept only as far as it is still listed, and the picking ends with the last command */
+    private forgetUnlisted (): void {
+        if (!this.selection.size) {
+            return
+        }
+        forgetUnlistedQuickCommands(this.selection, this.allCommands)
+        if (this.selecting && !this.allCommands.length) {
+            this.stopSelecting()
+        }
+    }
+
+    /** The list is not what it was: the row the keyboard is on stays on a command, and so does what is picked out */
+    private listChanged (): void {
+        this.forgetUnlisted()
+        this.onFilterChange()
+        this.cdr.detectChanges()
+    }
+
     preview (command: QuickCommand, maxLength = 80): string {
         return quickCommandPreview(command.command, maxLength)
     }
@@ -253,18 +363,20 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
         if (event.isComposing) {
             return
         }
-        const list = this.filteredCommands
         if (event.key === 'Escape') {
             event.preventDefault()
             if (this.filter) {
                 this.filter = ''
                 this.onFilterChange()
+            } else if (this.selecting) {
+                this.stopSelecting()
             } else {
                 this.filterInput?.nativeElement.blur()
                 this.activeTerminal?.frontend?.focus()
             }
             return
         }
+        const list = this.filteredCommands
         if (!list.length) {
             return
         }
@@ -274,6 +386,16 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
         } else if (event.key === 'ArrowUp') {
             event.preventDefault()
             this.selectedIndex = (this.selectedIndex - 1 + list.length) % list.length
+        } else if (this.selecting) {
+            // Enter picks the row the keyboard is on out, in place of running it
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                toggleQuickCommandSelected(this.selection, list[this.selectedIndex])
+            } else if (event.key === 'Delete' && !this.filter) {
+                // Delete in a box with nothing to edit deletes what is picked out
+                event.preventDefault()
+                void this.deleteSelected()
+            }
         } else if (event.key === 'Enter') {
             event.preventDefault()
             this.run(list[this.selectedIndex])
@@ -289,6 +411,11 @@ export class QuickCommandsPanelComponent implements OnInit, OnDestroy {
                     target?.frontend?.focus()
                 }
             })
+    }
+
+    /** The menu of one command, where the pointer is: to run it, edit it, move it, or delete it */
+    menu (event: MouseEvent, command: QuickCommand): void {
+        this.tools.showQuickCommandMenu(event, this.activeTerminal, command)
     }
 
     startRecording (): void {

@@ -12,7 +12,9 @@
     .quick-bar-buttons.d-flex.align-items-center.gap-1
         button.btn.btn-sm.btn-secondary.quick-bar-btn(
             *ngFor='let command of visibleCommands',
+            type='button',
             (click)='run(command)',
+            (contextmenu)='menu($event, command)',
             [ngbTooltip]='preview(command)',
             placement='top'
         ) {{ command.name }}

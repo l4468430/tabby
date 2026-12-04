@@ -75,7 +75,7 @@
                     i.fas.fa-times
 
         ng-container(*ngIf='!layout.collapsed')
-            .qcp-actions.d-flex.align-items-center.gap-1
+            .qcp-actions.d-flex.align-items-center.gap-1(*ngIf='!selecting')
                 button.btn.btn-sm.btn-outline-danger.qcp-action-btn(
                     *ngIf='!recordingTab',
                     type='button',
@@ -111,13 +111,36 @@
                     (click)='discardRecording()'
                 )
                     i.fas.fa-times
-                button.btn.btn-sm.btn-secondary.qcp-icon-action.ms-auto(
+                button.btn.btn-sm.btn-secondary.qcp-action-btn.ms-auto(
                     type='button',
                     [ngbTooltip]='"Save as quick command"|translate',
                     placement='bottom',
                     (click)='addCommand()'
                 )
-                    i.fas.fa-plus
+                    i.fas.fa-plus.me-1
+                    span(translate) Add
+
+            .qcp-actions.d-flex.align-items-center.gap-1(*ngIf='selecting')
+                button.btn.btn-sm.btn-secondary.qcp-action-btn(
+                    type='button',
+                    [disabled]='!filteredCommands.length',
+                    [ngbTooltip]='"Pick out every quick command in the list, or none"|translate',
+                    placement='bottom',
+                    (click)='toggleSelectAll()'
+                )
+                    span.qcp-check.qcp-check-button([class.picked]='allShownSelected')
+                        i.fas.fa-check(*ngIf='allShownSelected')
+                    span([translate]='allShownSelected ? "Deselect all" : "Select all"')
+                button.btn.btn-sm.btn-danger.qcp-action-btn(
+                    type='button',
+                    [disabled]='!selectedCount',
+                    [ngbTooltip]='selectedCount ? ("Delete the {count} quick commands picked out"|translate:{ count: selectedCount }) : "Pick out the quick commands to delete"|translate',
+                    placement='bottom',
+                    (click)='deleteSelected()'
+                )
+                    i.fas.fa-trash-alt.me-1
+                    span {{ 'Delete selected ({count})'|translate:{ count: selectedCount } }}
+                button.btn.btn-sm.btn-link.qcp-action-btn(type='button', (click)='stopSelecting()', translate) Cancel
 
             .qcp-search-row.d-flex.align-items-center.gap-1
                 input.form-control.form-control-sm.flex-grow-1(
@@ -138,23 +161,46 @@
                     option(value='', translate) All groups
                     option([value]='ungroupedFilter', *ngIf='hasUngrouped', translate) Ungrouped
                     option(*ngFor='let group of groups', [value]='group') {{ group }}
+                button.btn.btn-sm.btn-secondary.qcp-icon-action(
+                    *ngIf='!selecting && allCommands.length',
+                    type='button',
+                    [ngbTooltip]='"Delete several quick commands"|translate',
+                    placement='bottom',
+                    (click)='startSelecting()'
+                )
+                    i.fas.fa-trash-alt
 
             .qcp-list
-                button.qcp-item(
+                .qcp-row(
                     *ngFor='let cmd of filteredCommands; let i = index; trackBy: trackByIndex',
-                    type='button',
                     [class.active]='i === selectedIndex',
-                    (click)='run(cmd)',
-                    [ngbTooltip]='preview(cmd, 160)',
-                    placement='left'
+                    [class.selected]='isSelected(cmd)'
                 )
-                    .qcp-item-top.d-flex.align-items-center.gap-1
-                        span.qcp-item-name.text-truncate {{ cmd.name }}
-                        span.badge.bg-secondary.qcp-item-group.ms-auto(*ngIf='cmd.group?.trim()') {{ cmd.group }}
-                    .qcp-item-preview.text-truncate.font-monospace {{ preview(cmd, 80) }}
+                    button.qcp-item(
+                        type='button',
+                        (click)='itemClicked(cmd)',
+                        (contextmenu)='menu($event, cmd)',
+                        [ngbTooltip]='preview(cmd, 160)',
+                        placement='left'
+                    )
+                        span.qcp-check(*ngIf='selecting', [class.picked]='isSelected(cmd)')
+                            i.fas.fa-check(*ngIf='isSelected(cmd)')
+                        .qcp-item-body
+                            .qcp-item-top.d-flex.align-items-center.gap-1
+                                span.qcp-item-name.text-truncate {{ cmd.name }}
+                                span.badge.bg-secondary.qcp-item-group.ms-auto(*ngIf='cmd.group?.trim()') {{ cmd.group }}
+                            .qcp-item-preview.text-truncate.font-monospace {{ preview(cmd, 80) }}
+                    button.btn.btn-sm.btn-link.qcp-item-delete(
+                        *ngIf='!selecting',
+                        type='button',
+                        [ngbTooltip]='"Delete"|translate',
+                        placement='left',
+                        (click)='deleteOne(cmd)'
+                    )
+                        i.fas.fa-trash-alt
 
                 .qcp-empty.text-muted.small(*ngIf='!filteredCommands.length')
                     span(*ngIf='allCommands.length', translate) No matching quick commands
-                    span(*ngIf='!allCommands.length', translate) No quick commands yet. Click Record or + to create one.
+                    span(*ngIf='!allCommands.length', translate) No quick commands yet. Click Record or Add to create one.
 
             .qcp-resize-se(*ngIf='layout.mode === "floating"', (pointerdown)='startFloatResize($event)')

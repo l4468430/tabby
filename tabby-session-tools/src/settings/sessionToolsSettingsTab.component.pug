@@ -337,7 +337,7 @@ div.mt-4
                 code.mx-1 &#36;&#123;name:default&#125;
                 span(translate) ask for a value when run. A profile can also have its own commands in its settings.
         .d-flex.flex-column.gap-2.w-100
-            .d-flex.flex-column.gap-1(*ngFor='let command of quickCommands; trackBy: trackByIndex')
+            .d-flex.flex-column.gap-1(*ngFor='let command of quickCommands; let i = index; trackBy: trackByIndex')
                 .input-group.align-items-start
                     input.form-control(
                         type='text',
@@ -360,6 +360,20 @@ div.mt-4
                         (ngModelChange)='commitQuickCommands()',
                         [ngbTooltip]='"Groups commands in the menus; leave empty for none"|translate'
                     )
+                    button.btn.btn-link.btn-sm(
+                        type='button',
+                        (click)='moveQuickCommand(command, -1)',
+                        [disabled]='i === 0',
+                        [ngbTooltip]='"Move up in the list"|translate'
+                    )
+                        i.fas.fa-fw.fa-arrow-up
+                    button.btn.btn-link.btn-sm(
+                        type='button',
+                        (click)='moveQuickCommand(command, 1)',
+                        [disabled]='i === quickCommands.length - 1',
+                        [ngbTooltip]='"Move down in the list"|translate'
+                    )
+                        i.fas.fa-fw.fa-arrow-down
                     button.btn.btn-link.btn-sm(
                         (click)='editQuickCommand(command)',
                         [ngbTooltip]='"Edit multi-line options and send target"|translate'

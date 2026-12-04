@@ -3926,6 +3926,34 @@ msgstr "在每个终端窗格下方显示一行快捷命令按钮，也可以在
 msgid "Filter quick commands by group"
 msgstr "按分组筛选快捷命令"
 
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Delete several quick commands"
+msgstr "批量删除"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Pick out every quick command in the list, or none"
+msgstr "全选或取消全选当前列表中的快捷命令"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Deselect all"
+msgstr "取消全选"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Delete the {count} quick commands picked out"
+msgstr "删除所选的 {count} 个快捷命令"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Pick out the quick commands to delete"
+msgstr "先勾选要删除的快捷命令"
+
+#: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
+msgid "Delete selected ({count})"
+msgstr "删除所选（{count}）"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Delete {count} quick commands?"
+msgstr "删除 {count} 个快捷命令？"
+
 #: tabby-session-tools/src/quick/quickCommandBar.component.pug
 msgid "All groups"
 msgstr "全部分组"
@@ -4345,8 +4373,8 @@ msgid "No matching quick commands"
 msgstr "没有匹配的快捷命令"
 
 #: tabby-session-tools/src/quick/quickCommandsPanel.component.pug
-msgid "No quick commands yet. Click Record or + to create one."
-msgstr "还没有快捷命令，可点击上方「录制」或「+」创建。"
+msgid "No quick commands yet. Click Record or Add to create one."
+msgstr "还没有快捷命令，可点击上方「录制」或「添加」创建。"
 
 #: tabby-terminal/src/components/findDialog.component.pug
 msgid "Recent searches"
@@ -4371,3 +4399,23 @@ msgstr "查找上一个"
 #: tabby-terminal/src/components/findDialog.component.ts
 msgid "No matches"
 msgstr "无匹配"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Run"
+msgstr "运行"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Edit…"
+msgstr "编辑…"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Move up in the list"
+msgstr "在列表中上移"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Move down in the list"
+msgstr "在列表中下移"
+
+#: tabby-session-tools/src/sessionTools.service.ts
+msgid "Delete the quick command \"{name}\"?"
+msgstr "删除快捷命令「{name}」？"

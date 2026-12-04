@@ -13,7 +13,8 @@ import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
 import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
 import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand } from '../quick/quickSend'
-import { QuickCommandModalComponent, QuickCommandModalResult } from '../quick/quickCommandModal.component'
+import { askQuickCommand } from '../quick/quickCommandEditor'
+import { moveAt } from '../quick/quickCommandList'
 import { DEFAULT_TRIGGER_COOLDOWN_MS, normalizeTriggerRule, triggerRuleEnabled } from '../triggers/triggerEngine'
 import { AiAuditEntry, AiBridgeService } from '../ai/aiBridge.service'
 import { SessionToolsService } from '../sessionTools.service'
@@ -460,20 +461,25 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     }
 
     async editQuickCommand (command: QuickCommand): Promise<void> {
-        const modal = this.ngbModal.open(QuickCommandModalComponent, { scrollable: true })
-        const instance = modal.componentInstance as QuickCommandModalComponent
-        instance.title = _('Edit quick command')
-        instance.command = { ...command }
-        instance.existingGroups = [...new Set(this.quickCommands.map(item => item.group?.trim()).filter((g): g is string => !!g))]
-        instance.allowDestination = false
-
-        const result: QuickCommandModalResult | null = await modal.result.catch(() => null)
+        const result = await askQuickCommand(this.ngbModal, command, {
+            title: _('Edit quick command'),
+            existingGroups: [...new Set(this.quickCommands.map(item => item.group?.trim()).filter((g): g is string => !!g))],
+        })
         if (!result) {
             return
         }
         const index = this.quickCommands.indexOf(command)
         if (index !== -1) {
             this.quickCommands = this.quickCommands.map((item, i) => (i === index ? result.command : item))
+            this.commitQuickCommands()
+        }
+    }
+
+    /** Moves a quick command up or down in the list: the list is the order the commands are shown in */
+    moveQuickCommand (command: QuickCommand, offset: number): void {
+        const moved = moveAt(this.quickCommands, this.quickCommands.indexOf(command), offset)
+        if (moved !== this.quickCommands) {
+            this.quickCommands = moved
             this.commitQuickCommands()
         }
     }
