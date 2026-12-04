@@ -3,7 +3,7 @@ import { Injectable } from '@angular/core'
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap'
 
 import { SelectorModalComponent } from '../components/selectorModal.component'
-import { SelectorAction, SelectorOption } from '../api/selector'
+import { SelectorOption } from '../api/selector'
 
 @Injectable({ providedIn: 'root' })
 export class SelectorService {
@@ -18,7 +18,7 @@ export class SelectorService {
         private ngbModal: NgbModal,
     ) { }
 
-    show <T> (name: string, options: SelectorOption<T>[], actions?: SelectorAction[]): Promise<T> {
+    show <T> (name: string, options: SelectorOption<T>[]): Promise<T> {
         const modal = this.ngbModal.open(SelectorModalComponent)
         this.current = modal
         const clearCurrent = () => {
@@ -30,7 +30,6 @@ export class SelectorService {
         const instance: SelectorModalComponent<T> = modal.componentInstance
         instance.name = name
         instance.options = options
-        instance.actions = actions ?? []
         return modal.result as Promise<T>
     }
 }

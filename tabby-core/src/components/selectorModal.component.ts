@@ -2,7 +2,7 @@ import { firstBy } from 'thenby'
 import { Component, Input, HostListener, ViewChildren, QueryList, ElementRef } from '@angular/core' // eslint-disable-line @typescript-eslint/no-unused-vars
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap'
 import FuzzySearch from 'fuzzy-search'
-import { SelectorAction, SelectorOption } from '../api/selector'
+import { SelectorOption } from '../api/selector'
 
 /** @hidden */
 @Component({
@@ -12,7 +12,6 @@ import { SelectorAction, SelectorOption } from '../api/selector'
 })
 export class SelectorModalComponent<T> {
     @Input() options: SelectorOption<T>[]
-    @Input() actions: SelectorAction[] = []
     @Input() filteredOptions: SelectorOption<T>[]
     @Input() filter = ''
     @Input() name: string
@@ -31,13 +30,12 @@ export class SelectorModalComponent<T> {
     }
 
     @HostListener('keydown', ['$event']) onKeyDown (event: KeyboardEvent): void {
+        // Enter that merely confirms an input method's candidate must not take the option under it
         if (event.isComposing) {
             return
         }
         if (event.key === 'Escape') {
             this.close()
-        } else if (event.target instanceof HTMLButtonElement && event.key === 'Enter') {
-            return
         } else if (this.filteredOptions.length > 0) {
             if (event.key === 'PageUp' || event.key === 'ArrowUp' && event.metaKey) {
                 this.selectedIndex -= Math.min(10, Math.max(1, this.selectedIndex))
@@ -120,27 +118,6 @@ export class SelectorModalComponent<T> {
     selectOption (option: SelectorOption<T>): void {
         this.modalInstance.close(option.result)
         setTimeout(() => option.callback?.(this.filter))
-    }
-
-    runAction (action: SelectorAction): void {
-        if (action.disabled) {
-            return
-        }
-        this.modalInstance.dismiss()
-        setTimeout(() => action.callback())
-    }
-
-    actionButtonClass (action: SelectorAction): string {
-        switch (action.style) {
-            case 'danger':
-                return 'btn-danger'
-            case 'outline-danger':
-                return 'btn-outline-danger'
-            case 'primary':
-                return 'btn-primary'
-            default:
-                return 'btn-secondary'
-        }
     }
 
     canEditSelected (): boolean {

@@ -1,24 +1,11 @@
 .modal-body
-    .selector-header.d-flex.align-items-center
-        input.form-control.form-control-lg.flex-grow-1(
-            type='text',
-            [(ngModel)]='filter',
-            autofocus,
-            [placeholder]='name',
-            (ngModelChange)='onFilterChange()'
-        )
-        .selector-actions.d-flex.align-items-center.gap-2.px-2.flex-shrink-0(*ngIf='actions.length')
-            button.btn.btn-sm.selector-action-btn(
-                *ngFor='let action of actions',
-                type='button',
-                [ngClass]='actionButtonClass(action)',
-                [disabled]='action.disabled',
-                [ngbTooltip]='action.tooltip || null',
-                placement='bottom',
-                (click)='runAction(action)'
-            )
-                i(*ngIf='action.icon', [ngClass]='action.icon', [class.me-1]='!!action.label')
-                span(*ngIf='action.label') {{action.label}}
+    input.form-control.form-control-lg(
+        type='text',
+        [(ngModel)]='filter',
+        autofocus,
+        [placeholder]='name',
+        (ngModelChange)='onFilterChange()'
+    )
 
     .list-group.list-group-light(*ngIf='filteredOptions.length')
         ng-container(*ngFor='let option of filteredOptions; let i = index')

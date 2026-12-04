@@ -1,12 +1,3 @@
-export interface SelectorAction {
-    label: string
-    icon?: string
-    tooltip?: string
-    style?: 'secondary' | 'danger' | 'outline-danger' | 'primary'
-    disabled?: boolean
-    callback: () => void
-}
-
 export interface SelectorOption<T> {
     name: string
     description?: string
