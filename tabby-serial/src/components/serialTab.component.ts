@@ -5,10 +5,12 @@ import { Component, Injector } from '@angular/core'
 import { accessSync, constants } from 'fs'
 import { Platform, SelectorService } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
-import { SerialSession, BAUD_RATES, SerialProfile } from '../api'
+import { SerialSession, SerialProfile } from '../api'
 import { SerialOpenError } from '../serialErrors'
 import { SerialService } from '../services/serial.service'
 import { serialPortTitle } from '../portTitle'
+import { pickBaudRate } from '../baudRate'
+import { rememberBaudRate } from '../lastBaudRates'
 
 /** How often to look for a missing serial device while waiting for it */
 const DEVICE_POLL_INTERVAL = 2000
@@ -38,6 +40,9 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     ) {
         super(injector)
         this.enableToolbar = true
+        // The tab is named after the port, which says what is open. A title a device sends is not
+        // put in its place: nothing here would tell which plug the tab has open any more.
+        this.disableDynamicTitle = true
         this.subscribeUntilDestroyed(this.destroyed$, () => this.stopWaitingForDevice())
     }
 
@@ -235,20 +240,65 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             this.write('\r\n' + colors.black.bgWhite(' SERIAL ') + ` session closed\r\n`)
 
             super.onSessionDestroyed()
+            this.waitForGoneDevice()
         }
     }
 
-    async changeBaudRate () {
-        const rate = await this.selector.show(
-            this.translate.instant(_('Baud rate')),
-            BAUD_RATES.map(x => ({
-                name: x.toString(), result: x, weight: x,
-            })),
-        )
-        this.session?.serial?.update({ baudRate: rate })
+    /**
+     * A device that was unplugged takes its port with it. Rather than leave the tab saying the
+     * session closed, the device is looked for as it is when it was missing on opening, and the
+     * port is opened again once it is back. Only when the end was not by hand and the port is
+     * really gone: one that is still there closed for another reason and is left to the usual
+     * handling, a timed reconnect or a key to be pressed.
+     */
+    private waitForGoneDevice (): void {
+        const port = this.profile.options.port
+        if (!port || this.isDisconnectedByHand || this.waitingForDevice) {
+            return
+        }
+        this.deviceIsBack().then(back => {
+            // a reconnect may have opened the port again in the meantime
+            if (!back && !this.waitingForDevice && !this.session?.open) {
+                // the port list comes from outside Angular, so the toolbar is told about the
+                // waiting from inside, or it would only show it at the next change detection
+                this.zone.run(() => this.waitForDevice())
+            }
+        }).catch(() => undefined)
+    }
+
+    /**
+     * Changes the rate of the open port, and makes it the one the port is opened with from then on.
+     * A port that cannot do the new rate goes on at the old one.
+     */
+    async changeBaudRate (): Promise<void> {
+        const port = this.profile.options.port
+        const rate = await pickBaudRate(this.selector, this.translate, this.profile.options.baudrate)
+        if (rate === null || !this.session?.open) {
+            return
+        }
+        try {
+            await this.session.updateBaudRate(rate)
+        } catch (e) {
+            this.notifications.error(
+                this.translate.instant(_('Cannot switch {port} to {baudrate} baud'), { port, baudrate: rate }),
+                e instanceof Error ? e.message : String(e),
+            )
+            return
+        }
         this.profile.options.baudrate = rate
+        rememberBaudRate(window.localStorage, port, rate)
         // the rate is part of the title
         this.setTitle(this.profileTitle())
+    }
+
+    /** Whether what is typed is shown on the spot, for a device that does not echo it */
+    get localEcho (): boolean {
+        return this.profile.options.inputMode === 'local-echo'
+    }
+
+    /** Shows or stops showing what is typed. The mode is read as each character is typed, so it takes effect at once. */
+    toggleLocalEcho (): void {
+        this.profile.options.inputMode = this.localEcho ? null : 'local-echo'
     }
 
     protected isSessionExplicitlyTerminated (): boolean {

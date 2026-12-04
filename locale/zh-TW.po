@@ -4343,3 +4343,15 @@ msgstr "還沒有快捷命令，可點擊上方「錄製」或「+」建立。"
 #: tabby-terminal/src/components/findDialog.component.pug
 msgid "Recent searches"
 msgstr "最近的搜尋"
+
+#: tabby-serial/src/baudRate.ts
+msgid "Other rate: %s"
+msgstr "其他鮑率：%s"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "Cannot switch {port} to {baudrate} baud"
+msgstr "無法將 {port} 切換到 {baudrate} 鮑率"
+
+#: tabby-serial/src/components/serialTab.component.pug
+msgid "Local echo: show what is typed, for a device that does not echo it"
+msgstr "本機回顯：顯示自己輸入的內容，適用於不回顯的裝置"

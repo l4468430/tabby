@@ -6,6 +6,7 @@ import { Injector, NgZone } from '@angular/core'
 import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputProcessor, LoginScriptsOptions, SessionMiddleware, StreamProcessingOptions, TerminalStreamProcessor, UTF8SplitterMiddleware } from 'tabby-terminal'
 import { SerialService } from './services/serial.service'
 import { closeSerialPort } from './closePort'
+import { changePortBaudRate } from './baudRate'
 import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, sameSerialPort, SerialOpenError } from './serialErrors'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
@@ -26,9 +27,8 @@ export interface SerialProfileOptions extends StreamProcessingOptions, LoginScri
     input: InputProcessingOptions,
 }
 
-export const BAUD_RATES = [
-    110, 150, 300, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600, 1500000,
-]
+/** The baud rates on the list; `baudRate.ts` has the list itself, and the way to pick one */
+export { BAUD_RATES } from './baudRate'
 
 export interface SerialPortInfo {
     name: string
@@ -195,6 +195,18 @@ export class SerialSession extends BaseSession {
 
     write (data: Buffer): void {
         this.serial?.write(data)
+    }
+
+    /**
+     * Changes the rate of the open port. A port that cannot do the new rate is left as it was, and
+     * the caller is told: the failure goes to the callback here, where leaving it to the port would
+     * have it come as an error event, which ends the session.
+     */
+    updateBaudRate (baudRate: number): Promise<void> {
+        if (!this.serial) {
+            return Promise.reject(new Error('The port is not open'))
+        }
+        return changePortBaudRate(this.serial, baudRate)
     }
 
     /** Raises or lowers the Data Terminal Ready line; many devices reset on a low DTR */

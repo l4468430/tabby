@@ -4351,3 +4351,15 @@ msgstr "还没有快捷命令，可点击上方「录制」或「+」创建。"
 #: tabby-terminal/src/components/findDialog.component.pug
 msgid "Recent searches"
 msgstr "最近的搜索"
+
+#: tabby-serial/src/baudRate.ts
+msgid "Other rate: %s"
+msgstr "其他波特率：%s"
+
+#: tabby-serial/src/components/serialTab.component.ts
+msgid "Cannot switch {port} to {baudrate} baud"
+msgstr "无法把 {port} 切换到 {baudrate} 波特率"
+
+#: tabby-serial/src/components/serialTab.component.pug
+msgid "Local echo: show what is typed, for a device that does not echo it"
+msgstr "本地回显：显示自己输入的内容，适用于不回显的设备"

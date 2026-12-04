@@ -6,7 +6,8 @@ import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Plat
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
-import { BAUD_RATES, SerialProfile } from './api'
+import { SerialProfile } from './api'
+import { pickBaudRate } from './baudRate'
 import { loadLastBaudRates, rememberBaudRate } from './lastBaudRates'
 import { serialPortTitle } from './portTitle'
 
@@ -113,12 +114,12 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         // Fall back to the rate this port was last opened with before asking
         profile.options.baudrate ??= loadLastBaudRates(window.localStorage)[profile.options.port] ?? null
         if (!profile.options.baudrate) {
-            profile.options.baudrate = await this.selector.show(
-                this.translate.instant('Baud rate'),
-                BAUD_RATES.map(x => ({
-                    name: x.toString(), result: x, weight: x,
-                })),
-            )
+            const rate = await pickBaudRate(this.selector, this.translate)
+            if (rate === null) {
+                // the list was dismissed, or what was typed into it is no rate
+                throw new Error('No baud rate chosen')
+            }
+            profile.options.baudrate = rate
         }
         if (profile.options.port) {
             rememberBaudRate(window.localStorage, profile.options.port, profile.options.baudrate)

@@ -21,6 +21,13 @@ terminal-toolbar([tab]='this')
     ) HEX
 
     button.btn.btn-sm.btn-link.me-2(
+        (click)='toggleLocalEcho()',
+        *ngIf='session && session.open',
+        [class.btn-info]='localEcho',
+        [ngbTooltip]='"Local echo: show what is typed, for a device that does not echo it"|translate'
+    ) ECHO
+
+    button.btn.btn-sm.btn-link.me-2(
         (click)='toggleDTR()',
         *ngIf='session && session.open && hostApp.platform !== Platform.Web',
         [class.btn-info]='session.dtr',
