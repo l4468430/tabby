@@ -124,7 +124,11 @@ export interface QuickCommandBarConfig {
 export type TriggerAction = 'send' | 'notify'
 
 export interface TriggerRule {
-    enabled: boolean
+    /**
+     * Whether the rule is on. A rule that says nothing about it is on: one written by hand in the
+     * settings file may leave it out.
+     */
+    enabled?: boolean
     name: string
     pattern: string
     isRegex: boolean

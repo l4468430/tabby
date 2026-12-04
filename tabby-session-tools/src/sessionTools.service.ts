@@ -50,7 +50,7 @@ import { isLikelyPasswordPrompt, MacroRecorder } from './quick/macroRecorder'
 import { QuickCommandModalComponent, QuickCommandModalResult } from './quick/quickCommandModal.component'
 import { RepeatSendConfig, RepeatSender, RepeatSendState, RepeatStopReason } from './repeat/repeatSender'
 import { RepeatSendModalComponent, RepeatSendModalResult } from './repeat/repeatSendModal.component'
-import { TriggerEngine } from './triggers/triggerEngine'
+import { TriggerEngine, triggerRuleActive } from './triggers/triggerEngine'
 import { AiBridgeService } from './ai/aiBridge.service'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
@@ -1285,7 +1285,7 @@ export class SessionToolsService {
     /** Attaches or updates the passive output trigger engine on a tab's middleware */
     private configureTriggersFor (tab: BaseTerminalTabComponent<any>, state: TabState, resetState: boolean): void {
         const middleware = state.middleware
-        const active = !!middleware && this.settingsFor(tab).triggers && this.tools.triggers.rules.some(rule => rule.enabled && rule.pattern)
+        const active = !!middleware && this.settingsFor(tab).triggers && this.tools.triggers.rules.some(triggerRuleActive)
         if (!active) {
             state.triggerUnsubscribe?.()
             state.triggerUnsubscribe = null

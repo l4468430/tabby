@@ -15,6 +15,8 @@ export interface TriggerHit {
 
 interface CompiledRule {
     rule: TriggerRule
+    /** What the rule was when it was compiled. A rule is not replaced when it is edited: the one object is changed in place, so what it is now cannot tell whether it was changed */
+    key: string
     regex: RegExp | null
     needle: string
     consumed: number
@@ -62,8 +64,33 @@ export function normalizeTriggerRule (raw: unknown): TriggerRule | null {
     }
 }
 
+/** Whether a rule is on. One that says nothing about it is on, as one written by hand in the settings file may leave it out */
+export function triggerRuleEnabled (rule: Pick<TriggerRule, 'enabled'>): boolean {
+    return rule.enabled ?? true
+}
+
+/** Whether a rule is to be watched for: it is switched on and has something to look for */
+export function triggerRuleActive (rule: Pick<TriggerRule, 'enabled' | 'pattern'>): boolean {
+    return triggerRuleEnabled(rule) && !!rule.pattern
+}
+
+/** What tells a rule apart from the others of a list: everything about it that matters */
+function ruleKey (rule: TriggerRule): string {
+    return JSON.stringify([
+        rule.name,
+        rule.pattern,
+        !!rule.isRegex,
+        !!rule.caseSensitive,
+        rule.action,
+        rule.response,
+        rule.addNewLine,
+        rule.cooldownMs,
+        !!rule.once,
+    ])
+}
+
 function compileRule (rule: TriggerRule, initialConsumed: number): CompiledRule | null {
-    if (!rule.enabled || !rule.pattern) {
+    if (!triggerRuleActive(rule)) {
         return null
     }
     let regex: RegExp | null = null
@@ -77,6 +104,7 @@ function compileRule (rule: TriggerRule, initialConsumed: number): CompiledRule 
     }
     return {
         rule,
+        key: ruleKey(rule),
         regex,
         needle: rule.caseSensitive ? rule.pattern : rule.pattern.toLowerCase(),
         consumed: initialConsumed,
@@ -102,11 +130,29 @@ export class TriggerEngine {
         this.setRules(rules)
     }
 
+    /**
+     * The rules are handed over again whenever the settings are saved, for whatever reason. A rule
+     * that is as it was goes on as it was, keeping how far it has matched and how often it has
+     * fired: otherwise a rule that fires once would fire again on every save. A rule that is new,
+     * or changed, starts from where the stream stands, so that it does not fire on output that
+     * went by before it was there.
+     */
     setRules (rules: readonly TriggerRule[]): void {
-        // Start scanning new rules from the current stream position so enabling a rule does not
-        // fire retroactively on old terminal output already in the buffer.
+        const kept = new Map(this.compiled.map(entry => [entry.key, entry]))
         const next: CompiledRule[] = []
         for (const rule of rules) {
+            // switched off, or with nothing to look for: it is not watched for, whatever it was
+            if (!triggerRuleActive(rule)) {
+                continue
+            }
+            const key = ruleKey(rule)
+            const previous = kept.get(key)
+            if (previous) {
+                // listed twice: the second one is a rule of its own
+                kept.delete(key)
+                next.push(previous)
+                continue
+            }
             const entry = compileRule(rule, this.totalChars)
             if (entry) {
                 next.push(entry)

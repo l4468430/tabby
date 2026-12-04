@@ -14,7 +14,7 @@ import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
 import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand } from '../quick/quickSend'
 import { QuickCommandModalComponent, QuickCommandModalResult } from '../quick/quickCommandModal.component'
-import { DEFAULT_TRIGGER_COOLDOWN_MS, normalizeTriggerRule } from '../triggers/triggerEngine'
+import { DEFAULT_TRIGGER_COOLDOWN_MS, normalizeTriggerRule, triggerRuleEnabled } from '../triggers/triggerEngine'
 import { AiAuditEntry, AiBridgeService } from '../ai/aiBridge.service'
 import { SessionToolsService } from '../sessionTools.service'
 import { downloadJson, uploadJson } from './jsonTransfer'
@@ -97,7 +97,8 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.cfg = getSessionToolsConfig(config)
         this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
-        this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule }))
+        // a rule written by hand may leave "enabled" out, which means on: the list shows it as on
+        this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule, enabled: triggerRuleEnabled(rule) }))
         for (const type of KNOWN_SESSION_TYPES) {
             this.autoStartTypes[type] = this.cfg.log.autoStartTypes.includes(type)
         }
@@ -161,7 +162,8 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.config.save()
         this.rules = this.cfg.highlight.rules.map(rule => ({ ...rule }))
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
-        this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule }))
+        // a rule written by hand may leave "enabled" out, which means on: the list shows it as on
+        this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule, enabled: triggerRuleEnabled(rule) }))
         this.notifications.notice(this.translate.instant(_('Imported {count} settings'), { count: changed }))
     }
 
