@@ -1,9 +1,9 @@
-.log-viewer.d-flex.flex-column.h-100((keydown)='onKeydown($event)')
+.log-viewer.d-flex.flex-column.h-100
     .log-viewer-toolbar.d-flex.align-items-center.gap-2.px-2.flex-shrink-0
         span.log-viewer-file.text-truncate([ngbTooltip]='shownFile') {{ shownFileName ?? ('Not recording'|translate) }}
         button.btn.btn-sm.btn-link(
             [class.active]='showSearchPanel',
-            (click)='toggleSearch()',
+            (click)='openFindDialog()',
             [ngbTooltip]='"Search"|translate',
             [attr.aria-label]='"Search"|translate'
         )
@@ -27,9 +27,15 @@
             [attr.aria-label]='"Open with the default program"|translate'
         )
             i.fas.fa-external-link-alt
-    search-panel(
+    .find-dialog-backdrop(
+        *ngIf='showSearchPanel && frontend && hasFocus && config.store.terminal.searchOptions.modal',
+        (mousedown)='$event.preventDefault()'
+    )
+    terminal-find-dialog(
+        #findDialog,
         *ngIf='showSearchPanel && frontend',
-        [frontend]='frontend',
-        (close)='closeSearch()'
+        [class.d-none]='!hasFocus',
+        [tab]='this',
+        (close)='closeFindDialog()'
     )
     .log-viewer-content.flex-grow-1(#content, [style.opacity]='ready ? 1 : 0')

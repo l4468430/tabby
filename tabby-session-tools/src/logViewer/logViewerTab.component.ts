@@ -9,7 +9,7 @@ import {
     PlatformService,
     TranslateService,
 } from 'tabby-core'
-import { BaseTerminalProfile, BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
+import { BaseTerminalProfile, BaseTerminalTabComponent, FindDialogComponent, XTermFrontend } from 'tabby-terminal'
 
 import { FileTailer } from './fileTailer'
 import { LOG_VIEWER_SOURCE, LogViewerSource } from './logViewerSource'
@@ -56,6 +56,7 @@ export class LogViewerTabComponent extends BaseTabComponent implements AfterView
     ready = false
 
     @ViewChild('content') content?: ElementRef<HTMLElement>
+    @ViewChild('findDialog') findDialog?: FindDialogComponent
 
     private tailer: FileTailer|null = null
     /** The file whose content is in the terminal right now */
@@ -103,6 +104,7 @@ export class LogViewerTabComponent extends BaseTabComponent implements AfterView
     }
 
     ngAfterViewInit (): void {
+        document.addEventListener('keydown', this.onKeydown, true)
         this.attachIfReady()
         // recording started or stopped, or the log moved on to another file
         this.subscribeUntilDestroyed(this.tools.loggingChanged$, tab => {
@@ -114,6 +116,7 @@ export class LogViewerTabComponent extends BaseTabComponent implements AfterView
     }
 
     ngOnDestroy (): void {
+        document.removeEventListener('keydown', this.onKeydown, true)
         if (this.timer !== null) {
             clearInterval(this.timer)
             this.timer = null
@@ -125,24 +128,39 @@ export class LogViewerTabComponent extends BaseTabComponent implements AfterView
         this.frontend = null
     }
 
-    toggleSearch (): void {
-        if (this.showSearchPanel) {
-            this.closeSearch()
-        } else {
-            this.showSearchPanel = true
+    /** Opens the find dialog over the log; open already, it is back in its text box */
+    openFindDialog (): void {
+        this.showSearchPanel = true
+        this.findDialog?.focusInput()
+    }
+
+    /**
+     * Closes the find dialog. Its highlights go with it when asked for; otherwise they stay, painted
+     * anew on the rows in view as the log grows, until the next search.
+     */
+    closeFindDialog (): void {
+        this.showSearchPanel = false
+        if (this.frontend && this.config.store.terminal.searchOptions.clearHighlightsOnClose) {
+            this.frontend.cancelSearch()
         }
     }
 
-    closeSearch (): void {
-        this.showSearchPanel = false
-        this.frontend?.cancelSearch()
-    }
-
-    /** Lets key presses reach the frontend's own handling, e.g. Ctrl+F for the search */
-    onKeydown (event: KeyboardEvent): void {
+    /**
+     * Ctrl+F opens the find dialog, from the viewer's terminal and from the dialog's own text box
+     * alike. It is listened for in the capture phase, before anything else can have the key: the
+     * terminal takes a key typed into it and stops it from going further, and the browser has a
+     * find of its own. Added by hand: as a host listener on the document the capture phase did
+     * not take effect here.
+     */
+    private readonly onKeydown = (event: KeyboardEvent): void => {
+        if (!this.hasFocus) {
+            return
+        }
         if (event.ctrlKey && event.key.toLowerCase() === 'f' && !event.shiftKey && !event.altKey) {
+            // pressed in the dialog's own text box too: it goes back there rather than closing it
             event.preventDefault()
-            this.toggleSearch()
+            event.stopPropagation()
+            this.openFindDialog()
         }
     }
 
