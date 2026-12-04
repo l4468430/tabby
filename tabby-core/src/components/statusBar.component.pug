@@ -2,7 +2,7 @@
     span.status-bar-item(
         *ngFor='let item of items; trackBy: trackByKey',
         [class.clickable]='item.click',
-        [ngbTooltip]='item.tooltip?.()',
-        [ngClass]='item.class?.()',
+        [ngbTooltip]='item.tooltip',
+        [ngClass]='item.classes',
         (click)='item.click?.(); touch()'
-    ) {{ item.text() }}
+    ) {{ item.text }}
