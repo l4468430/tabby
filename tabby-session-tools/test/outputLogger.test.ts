@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { test } from 'node:test'
-import type { TestContext } from 'node:test'
+import { test, type TestContext } from 'node:test'
 
 import { ensureDirectory, OutputLogger } from '../src/logging/outputLogger'
 
@@ -101,10 +100,13 @@ test('creates missing directories level by level', (t) => {
     assert.equal(read(path.join(dir, 'x.log')), '----- Session started -----\nok\n----- Session ended -----\n')
 })
 
-test('reports a file that cannot be opened, once, and stays inactive', () => {
+test('reports a file that cannot be opened, once, and stays inactive', (t) => {
     let reported = 0
+    // a file stands where a folder would have to be made: that is in the way on every platform
+    const inTheWay = path.join(tempDir(t), 'not-a-directory')
+    writeFileSync(inTheWay, '')
     const logger = new OutputLogger({
-        filePath: '/proc/definitely-not-writable/x.log',
+        filePath: path.join(inTheWay, 'x.log'),
         onExistingFile: 'append',
         onError: () => reported++,
     })
@@ -127,7 +129,7 @@ test('closing twice is harmless', (t) => {
 test('rolls by size: the next file gets a number, and both files say where they continue', (t) => {
     const first = path.join(tempDir(t), 'server.log')
     const rolled: string[][] = []
-    let clock = new Date('2026-11-29T10:00:00')
+    const clock = new Date('2026-11-29T10:00:00')
     const logger = new OutputLogger({
         filePath: first,
         onExistingFile: 'append',

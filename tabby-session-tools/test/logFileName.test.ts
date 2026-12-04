@@ -28,7 +28,9 @@ test('resolves the home directory and relative paths', () => {
     assert.equal(resolveLogDirectory('~'), home)
     assert.equal(resolveLogDirectory('~/logs'), path.join(home, 'logs'))
     assert.equal(resolveLogDirectory('logs'), path.join(home, 'logs'))
-    assert.equal(resolveLogDirectory('/var/log'), '/var/log')
+    // an absolute path is kept, as the platform spells paths
+    const absolute = path.join(path.sep, 'var', 'log')
+    assert.equal(resolveLogDirectory(absolute), path.normalize(absolute))
 })
 
 test('expands variables and appends the extension', () => {
@@ -69,21 +71,23 @@ test('derives the context from SSH, serial and local profiles', () => {
     assert.equal(local.port, '')
 })
 
-test('adds a suffix before the extension, and names the next file of a rotated log', () => {
-    assert.equal(suffixedLogFilePath('/tmp/logs/server.log', '1'), '/tmp/logs/server_1.log')
-    assert.equal(suffixedLogFilePath('/tmp/logs/2026-11-29', 'x'), '/tmp/logs/2026-11-29_x')
+/** A path under the logs directory, spelled as the platform spells paths */
+const logs = (...parts: string[]): string => path.join(path.sep, 'tmp', 'logs', ...parts)
 
-    const directory = '/tmp/logs'
-    const byDay = (now: Date) => rotatedLogFilePath('daily', 1, now, '/tmp/logs/server.log', () => '/tmp/logs/server.log')
-    assert.equal(byDay(new Date(2026, 10, 30)), '/tmp/logs/server_20261130.log')
+test('adds a suffix before the extension, and names the next file of a rotated log', () => {
+    assert.equal(suffixedLogFilePath(logs('server.log'), '1'), logs('server_1.log'))
+    assert.equal(suffixedLogFilePath(logs('2026-11-29'), 'x'), logs('2026-11-29_x'))
+
+    const byDay = (now: Date) => rotatedLogFilePath('daily', 1, now, logs('server.log'), () => logs('server.log'))
+    assert.equal(byDay(new Date(2026, 10, 30)), logs('server_20261130.log'))
     // a pattern with a date in it moves on to the file of the new day by itself
-    const build = (now: Date) => buildLogFilePath(directory, '{name}_{date}.log', { ...context, date: now })
+    const build = (now: Date) => buildLogFilePath(logs(), '{name}_{date}.log', { ...context, date: now })
     const first = build(date)
     assert.equal(rotatedLogFilePath('daily', 1, new Date(2026, 10, 30), first, build), first.replace('20261129', '20261130'))
 
-    const size = (roll: number) => rotatedLogFilePath('size', roll, date, '/tmp/logs/server.log', () => '/tmp/logs/server.log')
-    assert.equal(size(1), '/tmp/logs/server_1.log')
-    assert.equal(size(12), '/tmp/logs/server_12.log')
+    const size = (roll: number) => rotatedLogFilePath('size', roll, date, logs('server.log'), () => logs('server.log'))
+    assert.equal(size(1), logs('server_1.log'))
+    assert.equal(size(12), logs('server_12.log'))
 })
 
 test('tells whether a file name pattern changes with the time of day', () => {
