@@ -30,6 +30,14 @@ export abstract class HostAppService {
      */
     get configChangeBroadcast$ (): Observable<void> { return this.configChangeBroadcast }
 
+    /**
+     * The languages the system wants its apps in, the most preferred first. The browser's own list,
+     * unless the host knows them better.
+     */
+    getSystemLanguages (): readonly string[] {
+        return navigator.languages
+    }
+
     constructor (
         injector: Injector,
     ) {

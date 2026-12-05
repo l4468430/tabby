@@ -66,6 +66,17 @@ export class ElectronHostAppService extends HostAppService {
         this.electron.ipcRenderer.send('app:ready')
     }
 
+    /** Asked of the app once and kept: the list the browser reports begins with the language forced on it, see `app.ts` */
+    private systemLanguages: string[] | null = null
+
+    getSystemLanguages (): string[] {
+        this.systemLanguages ??= [
+            ...this.electron.app.getPreferredSystemLanguages(),
+            this.electron.app.getSystemLocale(),
+        ]
+        return this.systemLanguages
+    }
+
     relaunch (): void {
         const isPortable = !!process.env.PORTABLE_EXECUTABLE_FILE
         if (isPortable) {

@@ -27,6 +27,8 @@ import localeUK from '@angular/common/locales/uk'
 import localeZH from '@angular/common/locales/zh'
 import { Observable, Subject } from 'rxjs'
 import { distinctUntilChanged } from 'rxjs/operators'
+import { HostAppService } from '../api/hostApp'
+import { languageForSystem } from '../systemLanguage'
 import { ConfigService } from './config.service'
 import { LogService, Logger } from './log.service'
 
@@ -189,6 +191,7 @@ export class LocaleService {
         private config: ConfigService,
         private translate: TranslateService,
         log: LogService,
+        private hostApp: HostAppService,
     ) {
         this.patchTranslateService(translate)
         this.logger = log.create('translate')
@@ -227,13 +230,13 @@ export class LocaleService {
     refresh (): void {
         let lang = this.config.store.language
         if (!lang) {
-            for (const systemLanguage of navigator.languages) {
-                if (!lang && LocaleService.allLanguages.some(x => x.code === systemLanguage)) {
-                    lang = systemLanguage
-                }
-            }
+            // The languages the host tells of come first: in the app, the browser's list begins with
+            // the language forced on it, which is no choice of the user's
+            lang = languageForSystem(
+                [...this.hostApp.getSystemLanguages(), ...navigator.languages],
+                LocaleService.allLanguages.map(x => x.code),
+            ) ?? 'en-US'
         }
-        lang ??= 'en-US'
         this.setLocale(lang)
     }
 
