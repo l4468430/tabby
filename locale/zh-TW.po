@@ -4411,3 +4411,623 @@ msgstr "在清單中下移"
 #: tabby-session-tools/src/sessionTools.service.ts
 msgid "Delete the quick command \"{name}\"?"
 msgstr "刪除快捷命令「{name}」？"
+
+#: tabby-core/src/services/profiles.service.ts:366
+msgid "{count} profiles"
+msgstr "{count} 個設定檔"
+
+#: tabby-terminal/src/features/zmodem.ts:71
+msgid "Accept"
+msgstr "接受"
+
+#: tabby-terminal/src/features/zmodem.ts:68
+msgid "Accept a ZMODEM session?"
+msgstr "是否接受 ZMODEM 工作階段？"
+
+#: tabby-settings/src/components/editProfileModal.component.pug:40
+msgid "Browse icons"
+msgstr "瀏覽圖示"
+
+#: tabby-settings/src/components/profilesSettingsTab.component.pug:20
+msgid "Built-in Profiles"
+msgstr "內建設定檔"
+
+#: tabby-core/src/components/profileTree.component.ts:182
+msgid "Collapse group"
+msgstr "收合群組"
+
+#: tabby-settings/src/components/settingsTab.component.pug:89
+msgid "Community"
+msgstr "社群"
+
+#: tabby-settings/src/components/configSyncSettingsTab.component.pug:43
+msgid "Config sync requires an instance of the Tabby Web service."
+msgstr "設定同步需要一個 Tabby Web 服務實例。"
+
+#: tabby-serial/src/components/serialTab.component.pug:58
+msgid "Connect"
+msgstr "連線"
+
+#: tabby-terminal/src/hotkeys.ts:154
+msgid "Copy session output (debug)"
+msgstr "複製工作階段輸出（除錯）"
+
+#: tabby-terminal/src/hotkeys.ts:138
+msgid "Copy terminal state (debug)"
+msgstr "複製終端機狀態（除錯）"
+
+#: tabby-ssh/src/components/sshTab.component.ts:118
+msgid "Could not set up port forward on {host}"
+msgstr "無法在 {host} 上設定通訊埠轉送"
+
+#: tabby-settings/src/components/profilesSettingsTab.component.pug:15
+msgid "Custom Profiles"
+msgstr "自訂設定檔"
+
+#: tabby-ssh/src/components/sshPortForwardingConfig.component.pug:37
+msgid "Description"
+msgstr "描述"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:232
+msgid "Desktop notifications"
+msgstr "桌面通知"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug:446
+msgid "Disable Touch Bar"
+msgstr "停用 Touch Bar"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug:136
+msgid "Displays a full tree of profiles in the sidebar."
+msgstr "在側邊欄中顯示完整的設定檔樹狀結構。"
+
+#: tabby-ssh/src/sftpContextMenu.ts:38
+msgid "Download directory"
+msgstr "下載整個資料夾"
+
+#: tabby-electron/src/services/platform.service.ts:325
+msgid "Download here"
+msgstr "下載到此處"
+
+#: tabby-settings/src/components/profilesSettingsTab.component.ts:130
+msgid "Duplicate an existing profile"
+msgstr "複製現有設定檔"
+
+#: tabby-ssh/src/components/sshProfileSettings.component.pug:234
+msgid "Duplicated and restored tabs will start in the last working directory, if the remote shell is set up to report it (see the \"Shell working directory reporting\" wiki page)"
+msgstr "複製或還原的分頁會從上次的工作目錄啟動，前提是遠端 Shell 已設定為回報該目錄（參見 “Shell working directory reporting” wiki 頁面）"
+
+#: tabby-core/src/components/profileTree.component.ts:193
+msgid "Edit group"
+msgstr "編輯群組"
+
+#: tabby-core/src/components/profileTree.component.ts:170
+msgid "Edit profile"
+msgstr "編輯設定檔"
+
+#: tabby-core/src/components/profileTree.component.ts:182
+msgid "Expand group"
+msgstr "展開群組"
+
+#: tabby-electron/src/terminalContextMenu.ts:23
+msgid "Export to file"
+msgstr "匯出至檔案"
+
+#: tabby-ssh/src/components/sshPortForwardingModal.component.ts:28
+msgid "Failed to forward port {fw}"
+msgstr "無法轉送通訊埠 {fw}"
+
+#: tabby-ssh/src/components/sshPortForwardingModal.component.ts:38
+msgid "Failed to stop forwarding {fw}"
+msgstr "無法停止轉送 {fw}"
+
+#: tabby-core/src/components/profileTree.component.ts:239
+msgid "Filter results"
+msgstr "篩選結果"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:223
+msgid "Flash taskbar"
+msgstr "閃爍工作列"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:224
+msgid "Flash the taskbar or dock icon when the terminal bell rings and the window is not focused"
+msgstr "終端機響鈴且視窗未聚焦時，閃爍工作列或 Dock 圖示"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:168
+msgid "Flatten pasted text into a single line for terminals that do not support multiline paste"
+msgstr "將貼上的文字壓成一行，供不支援多行貼上的終端機使用"
+
+#: tabby-ssh/src/components/sshPortForwardingModal.component.ts:26
+msgid "Forwarded {fw}"
+msgstr "已轉送 {fw}"
+
+#: tabby-terminal/src/components/colorSchemeSettingsTab.component.pug:47
+msgid "Generate 256-color palette"
+msgstr "產生 256 色調色盤"
+
+#: tabby-terminal/src/components/colorSchemeSettingsTab.component.pug:48
+msgid "Generate extended 256-color palette from your base 16 colors"
+msgstr "依據基礎 16 色產生延伸的 256 色調色盤"
+
+#: tabby-terminal/src/components/colorSchemeSettingsTab.component.pug:56
+msgid "Harmonious palette"
+msgstr "協調的調色盤"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug:127
+msgid "Hide Tabby from tray or menu bar."
+msgstr "從系統匣或選單列隱藏 Tabby。"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug:126
+msgid "Hide tray icon"
+msgstr "隱藏系統匣圖示"
+
+#: tabby-terminal/src/features/zmodem.ts:69
+msgid "If you have not requested it, it could be a sign of malicious activity."
+msgstr "如果不是你發起的請求，這可能是惡意活動的徵兆。"
+
+#: tabby-terminal/src/components/streamProcessingSettings.component.ts:56
+msgid "Implicit CR in every LF"
+msgstr "每個 LF 隱含 CR"
+
+#: tabby-terminal/src/components/streamProcessingSettings.component.ts:57
+msgid "Implicit LF in every CR"
+msgstr "每個 CR 隱含 LF"
+
+#: tabby-terminal/src/hotkeys.ts:162
+msgid "Insert new line"
+msgstr "插入新行"
+
+#: tabby-terminal/src/hotkeys.ts:150
+msgid "Load session output (debug)"
+msgstr "載入工作階段輸出（除錯）"
+
+#: tabby-terminal/src/hotkeys.ts:134
+msgid "Load terminal state (debug)"
+msgstr "載入終端機狀態（除錯）"
+
+#: tabby-settings/src/components/profilesSettingsTab.component.pug:42
+msgid "New profile group"
+msgstr "新增設定檔群組"
+
+#: tabby-core/src/hotkeys.ts:48
+msgid "Next tab (MRU order)"
+msgstr "下一個分頁（依最近使用順序）"
+
+#: tabby-serial/src/profiles.ts:101
+msgid "No serial ports found"
+msgstr "找不到序列埠"
+
+#: tabby-settings/src/components/settingsTab.component.pug:90
+msgid "On Discord"
+msgstr "在 Discord 上"
+
+#: tabby-core/src/services/profiles.service.ts:237
+msgid "Open"
+msgstr "開啟"
+
+#: tabby-core/src/services/profiles.service.ts:236
+msgid "Open {count} profiles?"
+msgstr "開啟 {count} 個設定檔？"
+
+#: tabby-core/src/components/profileTree.component.ts:187
+msgid "Open all in group"
+msgstr "開啟群組內所有設定檔"
+
+#: tabby-settings/src/components/editProfileGroupModal.component.pug:16
+msgid "Parent Group"
+msgstr "上層群組"
+
+#: tabby-terminal/src/hotkeys.ts:158
+msgid "Paste session output (debug)"
+msgstr "貼上工作階段輸出（除錯）"
+
+#: tabby-terminal/src/hotkeys.ts:142
+msgid "Paste terminal state (debug)"
+msgstr "貼上終端機狀態（除錯）"
+
+#: tabby-core/src/hotkeys.ts:72
+msgid "Pin or unpin tab"
+msgstr "釘選或取消釘選分頁"
+
+#: tabby-core/src/tabContextMenu.ts:151
+msgid "Pin tab"
+msgstr "釘選分頁"
+
+#: tabby-core/src/hotkeys.ts:52
+msgid "Previous tab (MRU order)"
+msgstr "上一個分頁（依最近使用順序）"
+
+#: tabby-session-tools/src/quick/quickCommandEditor.ts:30
+msgid "Quick command"
+msgstr "快速命令"
+
+#: tabby-ssh/src/components/sftpPanel.component.pug:22
+msgid "Refresh"
+msgstr "重新整理"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:278
+msgid "Refresh environment variables from registry"
+msgstr "從登錄檔重新整理環境變數"
+
+#: tabby-terminal/src/features/zmodem.ts:72
+msgid "Reject"
+msgstr "拒絕"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:279
+msgid "Reload PATH and other variables from the Windows registry for each new session"
+msgstr "每個新的工作階段開始時，從 Windows 登錄檔重新載入 PATH 等環境變數"
+
+#: tabby-ssh/src/components/sshProfileSettings.component.pug:233
+msgid "Remember current directory"
+msgstr "記住目前目錄"
+
+#: tabby-core/src/tabContextMenu.ts:118
+msgid "Rename pane"
+msgstr "重新命名窗格"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:167
+msgid "Replace line breaks with spaces"
+msgstr "以空格取代換行字元"
+
+#: tabby-ssh/src/components/sshProfileSettings.component.ts:100
+msgid "Save an empty password?"
+msgstr "儲存空白密碼？"
+
+#: tabby-ssh/src/components/keyboardInteractiveAuthPanel.component.pug:28
+msgid "Save password"
+msgstr "儲存密碼"
+
+#: tabby-terminal/src/hotkeys.ts:146
+msgid "Save session output (debug)"
+msgstr "儲存工作階段輸出（除錯）"
+
+#: tabby-terminal/src/hotkeys.ts:130
+msgid "Save terminal state (debug)"
+msgstr "儲存終端機狀態（除錯）"
+
+#: tabby-electron/src/terminalContextMenu.ts:39
+msgid "Saved to {path}"
+msgstr "已儲存到 {path}"
+
+#: tabby-terminal/src/hotkeys.ts:106
+msgid "Scroll terminal one line down"
+msgstr "終端機向下捲動一行"
+
+#: tabby-terminal/src/hotkeys.ts:102
+msgid "Scroll terminal one line up"
+msgstr "終端機向上捲動一行"
+
+#: tabby-serial/src/profiles.ts:105
+msgid "Select a serial port"
+msgstr "選擇序列埠"
+
+#: tabby-electron/src/services/platform.service.ts:325
+msgid "Select destination folder for {name}"
+msgstr "選擇 {name} 的目的地資料夾"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:86
+msgid "Select word on right click"
+msgstr "按下滑鼠右鍵時選取單字"
+
+#: tabby-terminal/src/components/terminalSettingsTab.component.pug:233
+msgid "Show notifications sent by programs (OSC 9, 777 and 99) when their terminal is not focused"
+msgstr "終端機未聚焦時，顯示程式發送的通知（OSC 9、777 與 99）"
+
+#: tabby-core/src/tabContextMenu.ts:123
+msgid "Show pane label"
+msgstr "顯示窗格標籤"
+
+#: tabby-core/src/hotkeys.ts:292
+msgid "Show profile selector for group {name}"
+msgstr "顯示群組 {name} 的設定檔選擇器"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug:135
+msgid "Show profile sidebar"
+msgstr "顯示設定檔側邊欄"
+
+#: tabby-ssh/src/components/sshPortForwardingModal.component.ts:36
+msgid "Stopped forwarding {fw}"
+msgstr "已停止轉送 {fw}"
+
+#: tabby-settings/src/components/windowSettingsTab.component.pug:447
+msgid "Stops showing tabs on the Touch Bar. Turn this on if your Mac has no Touch Bar"
+msgstr "停止在 Touch Bar 上顯示分頁。如果你的 Mac 沒有 Touch Bar，請開啟此選項"
+
+#: tabby-settings/src/components/profilesSettingsTab.component.ts:130
+msgid "Template"
+msgstr "範本"
+
+#: tabby-ssh/src/components/sshProfileSettings.component.pug:239
+msgid "Terminal type"
+msgstr "終端機類型"
+
+#: tabby-core/src/components/unlockVaultModal.component.pug:22
+msgid "The master passphrase is kept in memory only. Closing Tabby requires unlocking the vault again."
+msgstr "主密碼僅保存在記憶體中。關閉 Tabby 後需要重新解鎖金鑰庫。"
+
+#: tabby-core/src/services/config.service.ts:484
+msgid "The vault must be unlocked to load your configuration."
+msgstr "必須先解鎖金鑰庫才能載入你的設定。"
+
+#: tabby-ssh/src/components/sshProfileSettings.component.ts:101
+msgid "This only works if the server permits empty passwords. Tabby will offer it on every connection."
+msgstr "僅在伺服器允許空白密碼時才有效。Tabby 會在每次連線時提供該密碼。"
+
+#: tabby-terminal/src/hotkeys.ts:126
+msgid "Toggle the Option key between Meta and normal (macOS)"
+msgstr "切換 Option 鍵在 Meta 與一般按鍵之間的行為（macOS）"
+
+#: tabby-core/src/components/appRoot.component.pug:96
+msgid "Update available - Click to install"
+msgstr "有可用的更新 - 點選安裝"
+
+#: tabby-ssh/src/components/sftpPanel.component.pug:34
+msgid "Upload files"
+msgstr "上傳檔案"
+
+#: tabby-ssh/src/components/sftpPanel.component.pug:38
+msgid "Upload folder"
+msgstr "上傳資料夾"
+
+#: tabby-local/src/components/shellSettingsTab.component.pug:5
+msgid "Use bundled ConPTY"
+msgstr "使用內建 ConPTY"
+
+#: tabby-local/src/components/shellSettingsTab.component.pug:6
+msgid "Uses the newer ConPTY from Windows Terminal"
+msgstr "使用來自 Windows Terminal 的較新版 ConPTY"
+
+#: tabby-ssh/src/session/ssh.ts:705
+msgid "Using saved password"
+msgstr "正在使用已儲存的密碼"
+
+#: tabby-ssh/src/components/sshProfileSettings.component.pug:240
+msgid "Value of $TERM reported to the remote host (e.g. xterm-256color, vt100)"
+msgstr "回報給遠端主機的 $TERM 值（例如 xterm-256color、vt100）"
+
+#: tabby-terminal/src/components/colorSchemeSettingsTab.component.pug:57
+msgid "Whether to invert generated light theme colors. This helps give the 256-color palette more semantic meaning."
+msgstr "是否反轉為淺色主題產生的顏色。這有助於讓 256 色調色盤更有語義。"
+
+#: tabby-local/src/components/shellSettingsTab.component.pug:14
+msgid "Windows 10 2004 (build 19041) or above is required for the bundled ConPTY"
+msgstr "內建 ConPTY 需要 Windows 10 2004（組建 19041）或以上版本"
+
+#: tabby-ssh/src/components/sftpPanel.component.pug:89
+msgid "No files match the filter \"{filterText}\""
+msgstr "沒有檔案符合篩選條件「{filterText}」"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:14
+msgid "Recursive force delete (rm -rf)"
+msgstr "遞迴強制刪除（rm -rf）"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:15
+msgid "Recursive directory delete (rd /s)"
+msgstr "遞迴刪除目錄（rd /s）"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:16
+msgid "Recursive force delete (Remove-Item)"
+msgstr "遞迴強制刪除（Remove-Item）"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:17
+msgid "Disk or filesystem modification"
+msgstr "磁碟或檔案系統修改"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:18
+msgid "Raw write to block device (dd)"
+msgstr "向區塊裝置原始寫入（dd）"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:19
+msgid "Redirecting output directly to a block device"
+msgstr "將輸出直接重新導向至區塊裝置"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:20
+msgid "System reboot or shutdown"
+msgstr "系統重新開機或關機"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:21
+msgid "System halt or reboot (init 0/6)"
+msgstr "系統停止或重新開機（init 0/6）"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:22
+msgid "Disk format command"
+msgstr "磁碟格式化命令"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:23
+msgid "Recursive world-writable root permissions"
+msgstr "遞迴授予根目錄所有使用者可寫權限"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:24
+msgid "Kill all user processes (kill -9 -1)"
+msgstr "終止全部使用者處理程序（kill -9 -1）"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:25
+msgid "Piping remote script directly into shell"
+msgstr "將遠端腳本直接管線送入 shell"
+
+#: tabby-session-tools/src/ai/commandRisk.ts:26
+msgid "Fork bomb pattern"
+msgstr "Fork 炸彈模式"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts:21
+msgid "Changing the modem lines of a serial port: a low DTR resets many devices"
+msgstr "正在變更序列埠的控制線：DTR 拉低會使許多裝置重設"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts:22
+msgid "A Break signal: many devices take it as a reset or an interrupt"
+msgstr "Break 訊號：許多裝置把它當作重設或中斷訊號"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts:814
+msgid "Raise {line}"
+msgstr "拉高 {line}"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts:814
+msgid "Lower {line}"
+msgstr "拉低 {line}"
+
+#: tabby-session-tools/src/ai/aiBridge.service.ts:854
+msgid "Break for {durationMs} ms"
+msgstr "傳送 Break，持續 {durationMs} 毫秒"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:200
+msgid "Not a valid regular expression, and skipped until it is fixed: {reason}"
+msgstr "規則運算式無效，修好之前這條規則不生效：{reason}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:205
+msgid "Written as /expression/flags? The slashes and what follows them are matched as typed: give only the expression itself."
+msgstr "寫成了 /運算式/旗標？這裡的斜線和其後的字母會依原樣比對：只寫運算式本身。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:234
+msgid "Keyword or regular expression"
+msgstr "關鍵字或規則運算式"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:12
+msgid "Ask every time"
+msgstr "每次都詢問"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:134
+msgid "Put where the caret is. In the result above it is {sample}"
+msgstr "插入到游標處。在上方結果中它是 {sample}"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:46
+msgid "A variable in braces gives the session's own, and Xshell's %n the name. Click one to put it where the caret is."
+msgstr "花括號裡的變數會替換為連線階段自己的值，Xshell 的 %n 則是設定檔名稱。點一下即可插入到游標處。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:54
+msgid "Variables"
+msgstr "變數"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:62
+msgid "Xshell style"
+msgstr "Xshell 寫法"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:65
+msgid "Tokens"
+msgstr "標記"
+
+#: tabby-terminal/src/components/baseTerminalTab.component.pug:13
+msgid "New lines: {count}"
+msgstr "新輸出：{count} 行"
+
+#: tabby-terminal/src/components/baseTerminalTab.component.pug:8
+msgid "Click to go back to the bottom"
+msgstr "點擊回到最底端"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug:74
+msgid "Keep the pauses as recorded"
+msgstr "依錄製時的間隔"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.pug:76
+msgid "The command has not as many lines as were recorded: the delay between lines is used"
+msgstr "命令的行數和錄製時不一樣了：改用行間延遲"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:535
+msgid "Line by line · pauses as recorded"
+msgstr "逐行 · 依錄製間隔"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.ts:94
+msgid "{seconds} s"
+msgstr "{seconds} 秒"
+
+#: tabby-session-tools/src/quick/quickCommandModal.component.ts:97
+msgid "{minutes} min {seconds} s"
+msgstr "{minutes} 分 {seconds} 秒"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:110
+msgid "Keep logs for"
+msgstr "日誌保留時間"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:111
+msgid "Days since a log was last written. Older ones are removed when the app starts. 0 keeps them all."
+msgstr "依日誌最後寫入的時間計算。超過天數的日誌在程式啟動時刪除，0 表示一直保留。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:125
+msgid "Remove old logs now"
+msgstr "立即清理舊日誌"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:254
+msgid "Logs are kept for good: the retention is 0 days."
+msgstr "日誌保留天數是 0，不會刪除任何日誌。"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:262
+msgid "Removed {count} old logs"
+msgstr "已刪除 {count} 個過期日誌"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:264
+msgid "No log is older than {days} days"
+msgstr "沒有超過 {days} 天的日誌"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.ts:259
+msgid "{count} files could not be removed"
+msgstr "{count} 個檔案無法刪除"
+
+#: tabby-session-tools/src/settings/sessionToolsSettingsTab.component.pug:119
+msgid "days"
+msgstr "天"
+
+#: tabby-serial/src/components/serialTab.component.pug:59
+msgid "Send a file with XMODEM or YMODEM, as U-Boot takes it with loadx and loady"
+msgstr "透過 XMODEM 或 YMODEM 傳送檔案，對應 U-Boot 的 loadx 和 loady"
+
+#: tabby-serial/src/components/serialTab.component.pug:62
+msgid "Send file"
+msgstr "傳送檔案"
+
+#: tabby-serial/src/components/serialTab.component.pug:72
+msgid "Waiting for the device to ask for the file…"
+msgstr "等待裝置請求檔案…"
+
+#: tabby-serial/src/components/serialTab.component.ts:327
+msgid "The file to send could not be chosen"
+msgstr "無法選擇要傳送的檔案"
+
+#: tabby-serial/src/components/serialTab.component.ts:341
+msgid "{name} has more than {limit} bytes: it is too large to be sent here"
+msgstr "{name} 超過 {limit} 位元組：太大了，不能在這裡傳送"
+
+#: tabby-serial/src/components/serialTab.component.ts:346
+msgid "Cannot read {name}"
+msgstr "無法讀取 {name}"
+
+#: tabby-serial/src/components/serialTab.component.ts:284
+msgid "{name} is not sent: the port is closed"
+msgstr "未傳送 {name}：序列埠已關閉"
+
+#: tabby-serial/src/components/serialTab.component.ts:293
+msgid "Keys are not sent while the file goes"
+msgstr "傳送檔案期間按鍵不會送到序列埠"
+
+#: tabby-serial/src/components/serialTab.component.ts:304
+msgid "Sending {name} by {protocol}: waiting for the device to ask for it"
+msgstr "正在透過 {protocol} 傳送 {name}：等待裝置請求"
+
+#: tabby-serial/src/components/serialTab.component.ts:385
+msgid "{name} sent in {seconds} s"
+msgstr "{name} 傳送完成，用了 {seconds} 秒"
+
+#: tabby-serial/src/components/serialTab.component.ts:388
+msgid "Sending {name} was cancelled"
+msgstr "已取消傳送 {name}"
+
+#: tabby-serial/src/components/serialTab.component.ts:390
+msgid "The device refused {name}"
+msgstr "裝置拒絕接收 {name}"
+
+#: tabby-serial/src/components/serialTab.component.ts:393
+msgid "The device did not acknowledge the end of {name}"
+msgstr "裝置沒有確認 {name} 的結束"
+
+#: tabby-serial/src/components/serialTab.component.ts:396
+msgid "The device did not acknowledge the header of {name}"
+msgstr "裝置沒有確認 {name} 的檔案標頭"
+
+#: tabby-serial/src/components/serialTab.component.ts:398
+msgid "The device did not acknowledge block {block} of {name}"
+msgstr "裝置沒有確認 {name} 的第 {block} 塊"
+
+#: tabby-serial/src/components/serialTab.component.ts:400
+msgid "The device did not ask for {name} in {minutes} min"
+msgstr "裝置在 {minutes} 分鐘內沒有請求 {name}"
+
+#: tabby-serial/src/components/serialTab.component.ts:402
+msgid "Cannot send {name}"
+msgstr "無法傳送 {name}"
