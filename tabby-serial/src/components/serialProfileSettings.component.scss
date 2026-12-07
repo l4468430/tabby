@@ -1,0 +1,11 @@
+// The device and the baud rate stand side by side, each in a column of its own: their row is laid
+// out with the title above the control, which then takes the whole column
+:host .form-line.stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+
+    > .form-control {
+        width: 100%;
+    }
+}

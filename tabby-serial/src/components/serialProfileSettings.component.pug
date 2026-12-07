@@ -1,27 +1,32 @@
-ul.nav-tabs(ngbNav, #nav='ngbNav')
+// The editor of a serial profile. Its rows are laid out as those of the settings are, each with a
+// title, so that the search of the settings can read them; the tabs keep what they hold while
+// another is shown, for the same reason.
+ul.nav-tabs(ngbNav, #nav='ngbNav', [destroyOnHide]='false')
     li(ngbNavItem)
         a(ngbNavLink, translate) General
         ng-template(ngbNavContent)
             .row
                 .col-6(ng:if='hostApp.platform !== Platform.Web')
-                    .mb-3
-                        label(translate) Device
+                    .form-line.stacked
+                        .header
+                            .title(translate) Device
                         input.form-control(
                             type='text',
                             alwaysVisibleTypeahead,
-                            placeholder='Ask every time',
+                            [placeholder]='"Ask every time"|translate',
                             [(ngModel)]='profile.options.port',
                             [ngbTypeahead]='portsAutocomplete',
                             [resultFormatter]='portsFormatter'
                         )
 
                 .col-6
-                    .mb-3
-                        label(translate) Baud rate
+                    .form-line.stacked
+                        .header
+                            .title(translate) Baud rate
                         input.form-control(
                             type='number',
                             alwaysVisibleTypeahead,
-                            placeholder='Ask every time',
+                            [placeholder]='"Ask every time"|translate',
                             [(ngModel)]='profile.options.baudrate',
                             [ngbTypeahead]='baudratesAutocomplete'
                         )

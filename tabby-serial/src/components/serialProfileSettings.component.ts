@@ -9,6 +9,7 @@ import { SerialProfilesService } from '../profiles'
 /** @hidden */
 @Component({
     templateUrl: './serialProfileSettings.component.pug',
+    styleUrls: ['./serialProfileSettings.component.scss'],
 })
 export class SerialProfileSettingsComponent implements ProfileSettingsComponent<SerialProfile, SerialProfilesService> {
     profile: FullyDefined<SerialProfile>

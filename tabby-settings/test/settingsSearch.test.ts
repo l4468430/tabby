@@ -8,6 +8,7 @@ import {
     indexSettingsPages,
     markWords,
     pageEntry,
+    readProfileSettingRows,
     readSettingRows,
     searchText,
     searchSettings,
@@ -362,4 +363,36 @@ test('a hit carries its title cut where the words looked for are, for them to be
         description: 'Number of lines kept in the buffer', section: 'Rendering', order: 0,
         titleParts: [{ text: 'Scrollback', marked: false }],
     })
+})
+
+const profiles: SettingsSearchPage = { id: 'profiles', title: 'Profiles', hasRows: false }
+const serialEditor = element({
+    tag: 'div',
+    children: [
+        row('Device', 'The serial port to open'),
+        row('Baud rate'),
+        // a heading within the editor does not name the kind of connection
+        { tag: 'h3', text: 'Advanced' },
+        row('Parity'),
+    ],
+})
+
+test('what a kind of connection has set in it is read off its editor as rows of the page of the profiles, under the kind\'s name, and at no place among that page\'s rows', () => {
+    assert.deepEqual(readProfileSettingRows(profiles, 'Serial', serialEditor), [
+        { kind: 'setting', pageId: 'profiles', pageTitle: 'Profiles', title: 'Device', description: 'The serial port to open', section: 'Serial', order: -1 },
+        { kind: 'setting', pageId: 'profiles', pageTitle: 'Profiles', title: 'Baud rate', description: '', section: 'Serial', order: -1 },
+        { kind: 'setting', pageId: 'profiles', pageTitle: 'Profiles', title: 'Parity', description: '', section: 'Serial', order: -1 },
+    ])
+})
+
+test('looked for, what a kind of connection sets is found by what its rows say, listed under the kind\'s name, and goes to the page of the profiles', () => {
+    const entries = [...readProfileSettingRows(profiles, 'Serial', serialEditor), ...readProfileSettingRows(profiles, 'SSH', element({ tag: 'div', children: [row('Jump host')] }))]
+    const hits = searchSettings(entries, 'host')
+    assert.deepEqual(hits.map(hit => [hit.title, hit.pageId, hit.pageTitle, hit.section]), [['Jump host', 'profiles', 'Profiles', 'SSH']])
+    assert.deepEqual(hits[0].titleParts, [{ text: 'Jump ', marked: false }, { text: 'host', marked: true }])
+    // a setting of the page itself goes to its row; one set in a profile, said by its place of -1, does not stand in one
+    const baud = searchSettings(entries, 'baud')[0]
+    assert.equal(baud.pageId, 'profiles')
+    assert.equal(baud.order, -1)
+    assert.equal(findSettingRow(serialEditor, baud), null)
 })

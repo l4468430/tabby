@@ -2,7 +2,7 @@
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import * as yaml from 'js-yaml'
 import { debounce } from 'utils-decorators/dist/esm/debounce/debounce'
-import { Component, ChangeDetectorRef, ElementRef, Inject, Input, HostBinding, Injector, ViewChild, ViewContainerRef } from '@angular/core'
+import { Component, ComponentRef, ChangeDetectorRef, ElementRef, Inject, Input, HostBinding, Injector, ViewChild, ViewContainerRef } from '@angular/core'
 import { NgbNav } from '@ng-bootstrap/ng-bootstrap'
 import {
     ConfigService,
@@ -16,6 +16,11 @@ import {
     AppService,
     LocaleService,
     TranslateService,
+    PartialProfile,
+    Profile,
+    ProfileProvider,
+    ProfileSettingsComponent,
+    ProfilesService,
 } from 'tabby-core'
 
 import { SettingsTabProvider } from '../api'
@@ -25,6 +30,8 @@ import {
     awaitSettingRow,
     findSettingRow,
     indexSettingsPages,
+    readProfileSettingRows,
+    SettingsSearchEntry,
     SettingsSearchHit,
     SettingsSearchPage,
     SettingsSearchRendered,
@@ -32,6 +39,8 @@ import {
 
 /** The page whose content stands in the settings tab itself, in no component of its own */
 const APPLICATION_PAGE = 'application'
+/** The page of the list of the profiles, where the settings of each kind of connection are gone to */
+const PROFILES_PAGE = 'profiles'
 
 /**
  * The pages gone into by their name alone, none of their rows being read for the search: those
@@ -97,6 +106,8 @@ export class SettingsTabComponent extends BaseTabComponent {
         public updater: UpdaterService,
         private app: AppService,
         @Inject(SettingsTabProvider) public settingsProviders: SettingsTabProvider[],
+        @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
+        private profilesService: ProfilesService,
         private translate: TranslateService,
         injector: Injector,
         private element: ElementRef<HTMLElement>,
@@ -174,7 +185,14 @@ export class SettingsTabComponent extends BaseTabComponent {
         }
         this.searchIndexing = true
         try {
-            await this.settingsSearch.ensureRead(() => indexSettingsPages(this.searchPages(), page => this.renderPageForSearch(page)))
+            await this.settingsSearch.ensureRead(async () => {
+                const pages = await indexSettingsPages(this.searchPages(), page => this.renderPageForSearch(page))
+                if (!pages) {
+                    return null
+                }
+                const kinds = await this.readProfileKindsForSearch()
+                return kinds ? [...pages, ...kinds] : null
+            })
         } catch (error) {
             console.error('The pages could not be read for the search of the settings', error)
         } finally {
@@ -215,6 +233,48 @@ export class SettingsTabComponent extends BaseTabComponent {
         }
         component.changeDetectorRef.detectChanges()
         return { root: component.location.nativeElement, destroy: () => component.destroy() }
+    }
+
+    /**
+     * Reads what each kind of connection has set in it, off the editor of its profiles rendered out
+     * of sight, as the page of the profiles says none of it: the settings of a serial port, of an
+     * SSH connection, are those of each profile. A new profile of the kind is the one edited, so
+     * what is read is what the kind sets by default. A kind whose editor will not render is passed
+     * over. Null once the settings are closed.
+     */
+    private async readProfileKindsForSearch (): Promise<SettingsSearchEntry[] | null> {
+        const page = this.searchPages().find(candidate => candidate.id === PROFILES_PAGE)
+        if (!page) {
+            return []
+        }
+        const entries: SettingsSearchEntry[] = []
+        for (const provider of this.config.enabledServices(this.profileProviders)) {
+            if (!provider.settingsComponent) {
+                continue
+            }
+            await new Promise<void>(resolve => setTimeout(resolve, 0))
+            if (this.searchIsClosed() || !this.searchHost) {
+                return null
+            }
+            let component: ComponentRef<ProfileSettingsComponent<Profile, ProfileProvider<Profile>>> | null = null
+            try {
+                component = this.searchHost.createComponent(provider.settingsComponent)
+                component.instance.profile = this.profilesService.getConfigProxyForProfile({ type: provider.id, name: '', options: {} } as PartialProfile<Profile>)
+                component.changeDetectorRef.detectChanges()
+                // what the editor starts on its own is given the time to come in
+                await new Promise<void>(resolve => setTimeout(resolve, 0))
+                if (this.searchIsClosed()) {
+                    return null
+                }
+                component.changeDetectorRef.detectChanges()
+                entries.push(...readProfileSettingRows(page, this.translate.instant(provider.name), component.location.nativeElement))
+            } catch (error) {
+                console.warn('The settings of a kind of profile could not be read for the search of the settings', error)
+            } finally {
+                component?.destroy()
+            }
+        }
+        return entries
     }
 
     /** Told by the tab bar of the settings which page is shown. The page standing in the settings themselves is read for the search while it is shown */
@@ -285,10 +345,10 @@ export class SettingsTabComponent extends BaseTabComponent {
         }
     }
 
-    /** Goes from the search to a setting: its page is shown, and its row pointed out once it stands on the screen */
+    /** Goes from the search to a setting: its page is shown, and its row pointed out once it stands on the screen. What is set in a profile is gone to the page of the profiles, where it is edited in each */
     async openSearchHit (hit: SettingsSearchHit): Promise<void> {
         this.activeTab = hit.pageId
-        if (hit.kind === 'page') {
+        if (hit.kind === 'page' || hit.order < 0) {
             return
         }
         if (!this.searchPages().some(page => page.id === hit.pageId)) {

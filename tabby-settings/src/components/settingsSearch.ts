@@ -81,9 +81,13 @@ export function settingRowTitle (row: SettingsSearchNode): string {
 
 /**
  * The row a hit stands for among the rows of its page as shown: the one at its place when that
- * says the same, else the one saying its title. Null when the page has no such row.
+ * says the same, else the one saying its title. Null when the page has no such row, and for what
+ * stands in no row of a page, as what is set in each profile.
  */
 export function findSettingRow (root: SettingsSearchNode, hit: SettingsSearchEntry): SettingsSearchNode | null {
+    if (hit.order < 0) {
+        return null
+    }
     const rows = settingRows(root)
     const title = searchText(hit.title)
     // the page may have fewer rows than when it was read: cast, as the list does not say so
@@ -160,6 +164,15 @@ export function readSettingRows (page: SettingsSearchPage, root: SettingsSearchN
         })
     }
     return rows
+}
+
+/**
+ * Reads the rows of settings of one kind of connection off its editor, rendered out of sight. They
+ * are entries of the page of the profiles, said to stand under the kind's name: they are set in each
+ * profile of that kind. None is a row of that page, so none is pointed out when gone to.
+ */
+export function readProfileSettingRows (profilesPage: SettingsSearchPage, kindName: string, root: SettingsSearchNode): SettingsSearchEntry[] {
+    return readSettingRows(profilesPage, root).map(entry => ({ ...entry, section: kindName, order: -1 }))
 }
 
 /**
