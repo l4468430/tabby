@@ -37,6 +37,29 @@ Start Tabby
 yarn start
 ```
 
+# Testing
+
+The unit tests:
+
+```
+npm run test:unit
+```
+
+The end-to-end checks drive the app as a user sees it, each in an instance of its own with its window kept off the screen, with real mouse clicks and real keystrokes. They take the app built first:
+
+```
+npm run e2e                  # all of them
+npm run e2e -- serial find   # those whose names begin so
+```
+
+See [e2e/README.md](e2e/README.md) for what they cover, what they take, and how to write one.
+
+What an installer installs is a build of its own, and has a check of its own, to run once one is made (see "Building an installer" below):
+
+```
+npm run e2e:packaged
+```
+
 # Building an installer
 
 To build an installer, first complete a "normal" build as described above and then run:

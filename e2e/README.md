@@ -1,0 +1,108 @@
+# End-to-end checks
+
+These check the app as a user sees it. Each suite starts the app once, with a profile of its own and its window kept out of sight (a corner of one pixel until its page is up, then off the screen), and drives it with real mouse clicks and real keystrokes, sent through the DevTools protocol. It reads what the app shows and what it holds, and says `PASS` or `FAIL` for each thing checked.
+
+They were written for what this fork adds to Tabby: the session tools (the compose bar, quick commands, logging and its viewer, output triggers, the AI terminal bridge with its MCP server), the serial plugin, the find dialog, scrolling back to read under output, the status bar, the search of the settings, and the Chinese catalogs.
+
+The user's own instance is not touched: another profile, another folder, ports of their own. A serial port another program has open gives way to the next one, and with no serial port to use the serial suites say `SKIP` and pass.
+
+## What it takes
+
+- The app built in this checkout: `npm run build` (or the webpack build of the plugins a suite goes through). The suites talk to the app's own code and templates, not to a packaged one.
+- Node 22 or newer: the suites use `fetch` and `WebSocket` as Node gives them.
+- Windows. The serial suites need COM ports, and some checks read a `cmd` prompt. On another system the suites that do not say `SKIP` may fail for what the shell does differently.
+- One run at a time: two would start their instances on the same ports.
+
+## Running
+
+```
+npm run e2e                      # every suite, each in an instance of its own
+npm run e2e -- serial find       # the suites whose names begin so
+npm run e2e -- --list            # the names, with what each suite checks
+```
+
+A whole run takes about twelve minutes. It ends with one line per run, the skipped ones with why, and the failing checks with what was found. The profiles, the screenshots (`shots/<run>/*.png`) and the full logs (`logs/<run>.log`) of a run are kept together in a folder under the system's temporary one; its path is printed at the end. The exit code is 0 when nothing failed, 1 otherwise.
+
+One suite by hand, in an instance kept where you say:
+
+```
+node e2e/run.mjs 9333 C:/tmp/e2e-profile C:/tmp/e2e-shots e2e/suites/find-dialog.e2e.mjs
+```
+
+## The packaged app
+
+The suites run against the development build. What an installer installs is another build: minified, and without what the suites lean on (`ng`, and the way to its window through the debug port). It has a check of its own, which reads only what the interface shows:
+
+```
+build-release.bat          # or the steps of HACKING.md, "Building an installer"
+npm run e2e:packaged
+```
+
+It starts `dist/win-unpacked/Tabby.exe` with a profile of its own, takes its window off the screen through the app's own remote module, and checks that it comes up in the system's language, that a command typed for real runs and is found by the find dialog, that a serial port opens through the picker (the first of those the picker lists that will open), and that the MCP server of the bridge is up from a cold start and answers over HTTP. Without a serial port it says `SKIP`. It takes under a minute, and the exit code is 0 when nothing failed.
+
+### What can be set
+
+| Variable | What it does |
+|---|---|
+| `TABBY_TEST_LANG` | The language of the interface, `zh-CN` by default. The `language` suite is run once without it, for the system's own language, and once with `en-US`. |
+| `TABBY_TEST_CDP_PORT` | The first of the ports the instances are listened to on, 9333 by default; each run takes the next one. A port that answers already is refused, not used. |
+| `TABBY_TEST_MCP_PORT`, `TABBY_TEST_COLD_PORT`, `TABBY_TEST_AUDIT_PORT` | The ports the AI terminal bridge is asked on: 18442, 18431 and 18429 by default. |
+| `TABBY_TEST_SERIAL_SKIP` | Serial ports not to use, comma-separated (`COM11,COM12`): those another program has open. |
+| `TABBY_TEST_SERIAL_BUSY` | A serial port another program has open (`COM11`), for the message for a port in use. Without it that message is read off a port the run itself holds. |
+| `TABBY_TEST_SERIAL_CONTROL_PORT` | The port whose DTR and RTS lines the `bridge-serial` suite sets, and on which it holds Break: `COM1` by default, the port of the motherboard, to which usually nothing is wired. A line that drops may reset a device, so it is not one of the adapter ports. A port named in `TABBY_TEST_SERIAL_SKIP` is never used. |
+| `TABBY_SYSTEM_LANG` | What to expect of the `language` suite and of `e2e:packaged` when no language is chosen, instead of the language Node reads off the system. |
+| `TABBY_TEST_PACKAGED_PORT` | The port the bridge is asked on in `e2e:packaged`: 18444 by default. |
+| `TABBY_TEST_PACKAGED_CDP_PORT` | The port `e2e:packaged` listens to the packaged app on: 9395 by default. |
+| `VERBOSE` | Print what was found for the checks that passed too. |
+
+## What cannot be driven
+
+A context menu and a message box are the system's own windows, which nothing sent through the DevTools protocol reaches. So:
+
+- a suite makes the **right-click that asks for a menu for real**, and takes down what the menu would hold in place of showing it, then sets each entry going as clicking it would;
+- a suite **sets the answer** a message box gives (Cancel unless it says otherwise), and reads what it asked.
+
+Whether the system's menu itself is drawn right is not checked here.
+
+## Writing a suite
+
+A suite is `e2e/suites/<what>.e2e.mjs`, run as `node <suite> <port> <shotDir>`:
+
+```js
+import { connect, sleep } from '../cdp-lib.mjs'
+
+const [port, shotDir] = process.argv.slice(2)
+const page = await connect(port)
+
+let failures = 0
+const expect = (label, actual, ok) => {
+  const passed = typeof ok === 'function' ? ok(actual) : JSON.stringify(actual) === JSON.stringify(ok)
+  if (!passed) failures++
+  console.log(`${passed ? 'PASS' : 'FAIL'}  ${label}`)
+  if (!passed || process.env.VERBOSE) console.log(`        ${typeof actual === 'string' ? actual : JSON.stringify(actual)}`)
+}
+
+// a slow start leaves the page without its `ng` for a while: ask until the app is up
+for (let i = 0; i < 80; i++) {
+  const up = await page.evaluate(`(() => { try { const el = document.querySelector('app-root'); return !!(window.ng && el && ng.getComponent(el)?.ready) } catch { return false } })()`).catch(() => false)
+  if (up) break
+  await sleep(300)
+}
+```
+
+Then what the suite checks, and at its end:
+
+```js
+await page.shot(`${shotDir}/<name>.png`)
+page.close()
+console.log(`\ndone: ${failures} failed`)
+process.exitCode = failures ? 1 : 0
+```
+
+- Print one `PASS` or `FAIL` line per check, with what was found under a failing one. `e2e/regress.mjs` counts them, and the `PAGE-ERROR` lines too: what the app threw and nothing caught, or what Angular's handler of errors said, while the suite ran. `connect` keeps them and says them as the suite ends, so nothing is to be done for them in the suite; a check that passes while the app throws is no pass.
+- Say `SKIP  <why>` and exit with 0 when the machine lacks what the suite takes.
+- Give the suite a line in the table of `e2e/regress.mjs`, with the config its instance is to start with. The config may be made for the run (`config: ({ out, key }) => ...`), naming files under the run's folder; and what must stand before the instance starts is put there by `beforeStart ({ out, key })`, as the logs older than the setting keeps that `log-retention` finds removed at the start.
+- To read what the app holds, `ng.getComponent(element)` gives the component of an element (`ng.getComponent(document.querySelector('app-root')).config`, `...app`, and so on down).
+- Code run through `page.evaluate` is outside Angular's zone: nothing is redrawn because of it. What a user does with a real click or a key is. After a change made from `page.evaluate`, make a real click before reading what is shown.
+- A click is sent as the mouse moving to the middle of the element and the button going down and up (`Input.dispatchMouseEvent`); a key as `Input.dispatchKeyEvent` going down and up. Pick the element by what it shows, in the language of the interface or in either language, not by its place.
+- `e2e/cdp-lib.mjs` has `prepare(page)`, which opens a terminal tab and waits until its session is up, if none is; `type`, `enter` and `focusTerminal`; and `TAB`, an expression for the terminal tab a compose bar is shown for.

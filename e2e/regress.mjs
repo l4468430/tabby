@@ -1,0 +1,309 @@
+// Runs the end-to-end suites against the app as built in this checkout, each in an instance of its
+// own that e2e/run.mjs starts off the screen, and sums up.
+//
+//   node e2e/regress.mjs               every suite
+//   node e2e/regress.mjs serial find   those whose names begin so
+//   node e2e/regress.mjs --list        the names, with what each suite checks
+//
+// Each instance is given the config its suite needs. The profiles, the pictures and the logs of a run
+// are kept together in a folder under the system's temporary one, told at the end.
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { systemLanguage } from './systemLanguage.mjs'
+
+const REPO = fileURLToPath(new URL('..', import.meta.url))
+const START_FAILED = 3
+
+const yaml = text => text.replace(/^\n/, '').replace(/^        /gm, '')
+/** A path as a config file takes it between quotes: with forward slashes, whatever the system writes */
+const quotedPath = file => `"${file.replace(/\\/g, '/')}"`
+/** A file as last written so many days ago */
+const fileDaysOld = (file, days, text = 'a line of log\n') => {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, text)
+    const then = new Date(Date.now() - days * 86_400_000)
+    utimesSync(file, then, then)
+}
+
+// The bridge of the session tools is asked over HTTP on these ports, each written into the config of
+// the instance that uses it. TABBY_TEST_*_PORT moves one, should another program have it.
+const BRIDGE_PORT = {
+    bridge: Number(process.env.TABBY_TEST_MCP_PORT || 18442),
+    coldBoot: Number(process.env.TABBY_TEST_COLD_PORT || 18431),
+    audit: Number(process.env.TABBY_TEST_AUDIT_PORT || 18429),
+}
+const bridgeOn = port => yaml(`
+        sessionTools:
+          aiBridge:
+            enabled: true
+            port: ${port}
+            requireAuth: false
+            defaultAccess: write
+            approvalMode: never
+    `)
+const quickCommands = names => yaml(`
+        sessionTools:
+          quickCommands:
+${names.map(name => `            - name: ${name}
+              command: echo ${name.toUpperCase()}
+              addNewLine: true
+`).join('')}`)
+
+const SUITES = [
+    {
+        name: 'log-viewer',
+        file: 'log-viewer-triggers-bridge.e2e.mjs',
+        what: 'the search of the log viewer, a trigger that fires once across a config save, the bridge over HTTP',
+        // the suite edits the rule's pattern to NEWMARK later on: the rule must start on BOOTMARK
+        config: yaml(`
+        sessionTools:
+          triggers:
+            enabled: true
+            rules:
+              - name: OnceRule
+                pattern: BOOTMARK
+                action: notify
+                response: ONCE-FIRED
+                cooldownMs: 0
+                once: true
+          aiBridge:
+            enabled: true
+            port: ${BRIDGE_PORT.bridge}
+            requireAuth: false
+            defaultAccess: write
+            approvalMode: never
+          log:
+            autoStartTypes:
+              - ssh
+              - serial
+              - telnet
+    `),
+        env: { TABBY_TEST_MCP_PORT: String(BRIDGE_PORT.bridge) },
+    },
+    { name: 'status-bar-timer', file: 'status-bar-timer.e2e.mjs', what: 'the status bar reads its entries only while shown, by one timer' },
+    { name: 'serial', file: 'serial.e2e.mjs', what: 'the serial plugin on a real COM port: a custom baud rate, local echo, the title, waiting for a device' },
+    { name: 'find-typing', file: 'find-while-typing.e2e.mjs', what: 'the find dialog as the text is typed, F3, a match across a wrapped line, whole word' },
+    { name: 'quick-commands', file: 'quick-commands-manage.e2e.mjs', what: 'quick commands run, edited, moved and deleted from their menu, in the panel and on the bar', config: quickCommands(['alpha', 'bravo', 'charlie']) },
+    {
+        name: 'quick-commands-panel',
+        file: 'quick-commands-panel.e2e.mjs',
+        what: 'the panel of the quick commands: floating and docked, dragged, resized, recording, collapsed',
+        config: yaml(`
+        sessionTools:
+          quickCommands:
+            - name: wlan0-status
+              command: wifi wpa_cli -i wlan0 -x 9877 status
+              group: WiFi
+              addNewLine: true
+            - name: echo-hello
+              command: echo HELLO_FROM_PANEL
+              group: Test
+              addNewLine: true
+            - name: float-macro
+              command: |-
+                echo FLOAT_REC_1
+                echo FLOAT_REC_2
+              addNewLine: true
+              lineByLine: true
+              lineDelayMs: 200
+    `),
+    },
+    { name: 'quick-commands-delete', file: 'quick-commands-delete-many.e2e.mjs', what: 'quick commands deleted, one from its row or several picked out together', config: quickCommands(['alpha', 'bravo', 'charlie', 'delta']) },
+    { name: 'quick-command-bar', file: 'quick-command-bar-recording.e2e.mjs', what: 'the record and stop buttons of the quick command bar, and the pauses typed between the commands kept for the replay' },
+    { name: 'find-dialog', file: 'find-dialog.e2e.mjs', what: 'the find dialog of the terminal: dragged, next under output, focus, where it reopens' },
+    { name: 'find-view', file: 'find-from-view.e2e.mjs', what: 'a search starts from what is in view' },
+    { name: 'find-history', file: 'find-history.e2e.mjs', what: 'the list of the recent searches of the find dialog' },
+    { name: 'scrollback', file: 'scrollback.e2e.mjs', what: 'scrolling back to read while the terminal keeps printing: the view stays, by wheel, scrollbar, key or selection, and through a resize; it follows again at the bottom or on input; rows printed below the view are counted and said by a notice that goes back down when clicked' },
+    { name: 'selector', file: 'selector.e2e.mjs', what: 'the selector popups, as they were' },
+    { name: 'status-bar-entries', file: 'status-bar-entries.e2e.mjs', what: 'every entry of the status bar still works, and quickly' },
+    { name: 'status-bar-click', file: 'status-bar-swallowed-click.e2e.mjs', what: 'a click on the status bar is not swallowed while its entries are redrawn' },
+    { name: 'serial-names', file: 'serial-port-names.e2e.mjs', what: 'a serial tab is named after its port, and a port in use says so' },
+    { name: 'serial-send-file', file: 'serial-send-file.e2e.mjs', what: 'a file sent over the serial port with XMODEM and YMODEM from the toolbar, on a real COM port: waiting for the device to ask, keys typed meanwhile, how the file goes, how it ended, and the device having it whole' },
+    { name: 'session-tools', file: 'session-tools-basics.e2e.mjs', what: 'the status bar entry, the placeholder dialog, the quick command bar, an output trigger' },
+    { name: 'bridge', file: 'bridge-server.e2e.mjs', what: 'the MCP server of the bridge: over HTTP, over stdio, access and approval' },
+    { name: 'bridge-cold-boot', file: 'bridge-cold-boot.e2e.mjs', what: 'the MCP server of the bridge is up from a cold start, before any terminal is', config: bridgeOn(BRIDGE_PORT.coldBoot), env: { TABBY_TEST_COLD_PORT: String(BRIDGE_PORT.coldBoot) } },
+    { name: 'bridge-serial', file: 'bridge-serial.e2e.mjs', what: 'the tools of the bridge for a serial session, on a real COM port: DTR and RTS set, Break held, each asked about and audited', config: bridgeOn(BRIDGE_PORT.bridge), env: { TABBY_TEST_MCP_PORT: String(BRIDGE_PORT.bridge) } },
+    { name: 'settings-focus', file: 'settings-focus-audit.e2e.mjs', what: 'the page of the session tools in the settings, control by control, the focus never dropping', env: { TABBY_TEST_AUDIT_PORT: String(BRIDGE_PORT.audit) } },
+    {
+        name: 'pattern-hints',
+        file: 'pattern-hints.e2e.mjs',
+        what: 'a pattern that will not work is said so under its rule in the settings, as typed for real: an expression that does not parse, one written with slashes and flags',
+        config: yaml(`
+        profiles:
+          - type: serial
+            name: E2E-Serial
+            options:
+              port: COM1
+              baudrate: 115200
+              databits: 8
+              stopbits: 1
+              parity: none
+              rtscts: false
+              xon: false
+              xoff: false
+              xany: false
+              slowSend: false
+        sessionTools:
+          highlight:
+            enabled: true
+            rules:
+              - { enabled: true, pattern: '(', isRegex: true, foreground: '#ff5252', bold: true }
+              - { enabled: true, pattern: '/error/i', isRegex: true, foreground: '#ff5252', bold: true }
+              - { enabled: true, pattern: 'ERROR|WARN', isRegex: true, foreground: '#ff5252', bold: true }
+              - { enabled: true, pattern: '(', isRegex: false, foreground: '#ff5252', bold: true }
+          triggers:
+            enabled: true
+            rules:
+              - { name: broken, pattern: '[a-', isRegex: true, action: notify, response: said, cooldownMs: 0 }
+              - { name: fine, pattern: 'login:', isRegex: false, action: notify, response: said, cooldownMs: 0 }
+    `),
+    },
+    { name: 'settings-search', file: 'settings-search.e2e.mjs', what: 'the search of the settings: read out of sight, typed into, gone from to a row; what each kind of connection has set in it, on no page, found and gone to the page of the profiles' },
+    {
+        name: 'insert-variables',
+        file: 'insert-variables.e2e.mjs',
+        what: 'the variables of a log file name and the tokens of a timestamp format, offered under their inputs and put where the caret is',
+        config: yaml(`
+        sessionTools:
+          log:
+            enabled: true
+    `),
+    },
+    {
+        name: 'log-retention',
+        file: 'log-retention.e2e.mjs',
+        what: 'the logs older than the retention setting keeps are removed, at the start and from the settings; files that are no logs, and those a logger is writing, stay',
+        // the logs of this instance go to a directory of its own, laid out before it starts
+        config: ({ out }) => yaml(`
+        sessionTools:
+          log:
+            enabled: true
+            directory: ${quotedPath(join(out, 'log-fixtures'))}
+            retentionDays: 30
+    `),
+        // as the directory is before the app starts: a log older than the setting keeps, one written today, a file that is no log, and one under a subdirectory
+        beforeStart: ({ out }) => {
+            const directory = join(out, 'log-fixtures')
+            fileDaysOld(join(directory, 'at-start-old.log'), 40)
+            fileDaysOld(join(directory, 'at-start-new.log'), 0)
+            fileDaysOld(join(directory, 'at-start-old.txt'), 400)
+            fileDaysOld(join(directory, 'sub', 'at-start-old.log'), 40)
+        },
+    },
+    {
+        name: 'profiles',
+        file: 'profiles.e2e.mjs',
+        what: 'one click on a profile opens its editor, two open its connection',
+        config: yaml(`
+        profiles:
+          - type: local
+            name: E2E-Local
+    `),
+    },
+    {
+        name: 'language',
+        file: 'language.e2e.mjs',
+        what: 'the language of the interface: the system\'s own when none is chosen, the one chosen otherwise',
+        // once with no language in the config, for the system's own, and once with one chosen
+        runs: [
+            { label: 'as the system says', lang: null, expect: systemLanguage() },
+            { label: 'as chosen', lang: 'en-US', expect: 'en-US' },
+        ],
+        env: expected => ({ TABBY_EXPECT_LANG: expected }),
+    },
+    {
+        name: 'translations',
+        file: 'translations.e2e.mjs',
+        what: 'the Chinese catalogs: they load, and every row of the settings is said in Chinese',
+        runs: [{ label: 'zh-CN', lang: 'zh-CN' }, { label: 'zh-TW', lang: 'zh-TW' }],
+    },
+]
+
+const args = process.argv.slice(2)
+if (args.includes('--list') || args.includes('--help')) {
+    console.log('The end-to-end suites, each in an instance of its own (npm run e2e -- <name>...):')
+    for (const suite of SUITES) {
+        console.log(`  ${suite.name.padEnd(24)} ${suite.what}${suite.runs ? `  [${suite.runs.map(run => run.label).join('; ')}]` : ''}`)
+    }
+    process.exit(0)
+}
+const wanted = args.filter(arg => !arg.startsWith('-'))
+const unknown = wanted.filter(name => !SUITES.some(suite => suite.name.startsWith(name)))
+if (unknown.length) {
+    console.error(`No suite is called: ${unknown.join(', ')}. node e2e/regress.mjs --list names them.`)
+    process.exit(2)
+}
+const chosen = SUITES.filter(suite => !wanted.length || wanted.some(name => suite.name.startsWith(name)))
+
+const defaultLang = process.env.TABBY_TEST_LANG || 'zh-CN'
+const basePort = Number(process.env.TABBY_TEST_CDP_PORT || 9333)
+const out = join(tmpdir(), 'tabby-e2e', new Date().toISOString().replace(/[:.]/g, '-'))
+mkdirSync(join(out, 'logs'), { recursive: true })
+
+// every run under a name of its own; TABBY_TEST_SERIAL_SKIP and TABBY_TEST_SERIAL_BUSY go through as they are
+const runs = chosen.flatMap(suite => (suite.runs ?? [{}]).map((run, i) => ({ suite, run, key: `${suite.name}${suite.runs ? `-${i + 1}` : ''}` })))
+const started = Date.now()
+const rows = []
+runs.forEach(({ suite, run, key }, i) => {
+    const expected = run.expect ?? null
+    if (suite.name === 'language' && !expected) {
+        const why = 'the language of this system is not one the app has, and which one it takes then is not told here'
+        console.log(`${key.padEnd(26)} SKIP  ${why}`)
+        rows.push({ key, label: suite.name, skipped: why })
+        return
+    }
+    const place = { out, key }
+    const env = {
+        ...process.env,
+        // an empty TABBY_TEST_LANG leaves no language in the config: the app takes the system's own
+        TABBY_TEST_LANG: run.lang === null ? '' : (run.lang ?? defaultLang),
+        TABBY_TEST_CONFIG: typeof suite.config === 'function' ? suite.config(place) : (suite.config || ''),
+        ...(typeof suite.env === 'function' ? suite.env(expected) : suite.env),
+        ...(typeof run.env === 'function' ? run.env(expected) : run.env),
+    }
+    // what must stand before the instance starts
+    if (typeof suite.beforeStart === 'function') {
+        suite.beforeStart(place)
+    }
+    const command = [join(REPO, 'e2e', 'run.mjs'), String(basePort + i), join(out, 'profiles', key), join(out, 'shots', key), join(REPO, 'e2e', 'suites', suite.file)]
+    const t0 = Date.now()
+    let res
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        res = spawnSync(process.execPath, command, { cwd: REPO, env, encoding: 'utf8', timeout: 20 * 60 * 1000, maxBuffer: 256 * 1024 * 1024 })
+        // an instance that did not come up says nothing of the app: it is started once more
+        if (res.status !== START_FAILED) {
+            break
+        }
+        console.log(`${key.padEnd(26)} the instance did not come up${attempt === 1 ? ', starting it again' : ''}`)
+    }
+    const output = (res.stdout || '') + (res.stderr || '') + (res.error ? `\n(runner: ${res.error.message})\n` : '')
+    writeFileSync(join(out, 'logs', `${key}.log`), output, 'utf8')
+    const lines = output.split(/\r?\n/)
+    const pass = lines.filter(line => /^PASS\s/.test(line)).length
+    // what the page threw during the run counts as failed checks too: e2e/cdp-lib.mjs says them as the suite ends
+    const fail = lines.filter(line => /^(FAIL|PAGE-ERROR)\s/.test(line)).length
+    const skipped = lines.find(line => /^SKIP\s/.test(line))?.replace(/^SKIP\s+/, '').trim() ?? ''
+    const code = res.status === null ? `signal ${res.signal}` : String(res.status)
+    const secs = Math.round((Date.now() - t0) / 1000)
+    rows.push({ key, label: `${suite.name}${run.label ? ` (${run.label})` : ''}`, pass, fail, skipped, code, secs })
+    console.log(`${key.padEnd(26)} ${skipped ? 'SKIP' : fail || res.status !== 0 ? 'FAIL' : 'ok'}   PASS ${String(pass).padStart(3)}  FAIL ${String(fail).padStart(3)}  ${String(secs).padStart(3)}s  ${suite.file}${skipped ? `  (${skipped})` : ''}`)
+})
+
+const green = rows.filter(row => !row.skipped && !row.fail && row.code === '0').length
+const skipped = rows.filter(row => row.skipped)
+const bad = rows.filter(row => !row.skipped && (row.fail || row.code !== '0'))
+console.log(`\n${green} of ${rows.length} runs green, ${skipped.length} skipped, ${rows.reduce((sum, row) => sum + (row.pass || 0), 0)} checks passed, ${rows.reduce((sum, row) => sum + (row.fail || 0), 0)} failed, in ${Math.round((Date.now() - started) / 1000)} s`)
+for (const row of skipped) {
+    console.log(`  skipped, ${row.label}: ${row.skipped}`)
+}
+console.log(`profiles, pictures and logs: ${out}`)
+for (const row of bad) {
+    console.log(`\n--- ${row.label} (exit ${row.code}) ---`)
+    for (const line of readFileSync(join(out, 'logs', `${row.key}.log`), 'utf8').split(/\r?\n/).filter(line => /^(FAIL|PAGE-ERROR)\s/.test(line) || /Error|runner:/.test(line)).slice(0, 30)) {
+        console.log(line.slice(0, 400))
+    }
+}
+process.exitCode = bad.length ? 1 : 0

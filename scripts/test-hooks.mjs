@@ -19,23 +19,9 @@ export class SubscriptionContainer {
 export const Platform = { Linux: 'Linux', macOS: 'macOS', Windows: 'Windows', Web: 'Web' }
 `
 
-// The middleware base class plugin middleware builds on, without the Angular app around it.
-const TABBY_TERMINAL_STUB = `
-class Subject {
-    constructor () { this.handlers = [] }
-    subscribe (fn) { this.handlers.push(fn); return { unsubscribe () { } } }
-    next (value) { for (const fn of this.handlers) fn(value) }
-    complete () { }
-}
-export class SessionMiddleware {
-    constructor () { this.outputToSession = new Subject(); this.outputToTerminal = new Subject() }
-    get outputToSession$ () { return this.outputToSession }
-    get outputToTerminal$ () { return this.outputToTerminal }
-    feedFromSession (data) { this.outputToTerminal.next(data) }
-    feedFromTerminal (data) { this.outputToSession.next(data) }
-    close () { this.outputToSession.complete(); this.outputToTerminal.complete() }
-}
-`
+// The middleware of the terminal plugin, which is all of it that plugin internals use at run
+// time, is loaded for real: it needs nothing but rxjs and the core stub.
+const TABBY_TERMINAL = new URL('../tabby-terminal/src/api/middleware.ts', import.meta.url).href
 
 // Records what the renderer sends to the main process; tests read and reset `sent`.
 const ELECTRON_STUB = `
@@ -62,7 +48,7 @@ export function resolve (specifier, context, nextResolve) {
         return { url: 'tabby-test-stub:electron', shortCircuit: true }
     }
     if (specifier === 'tabby-terminal') {
-        return { url: 'tabby-test-stub:tabby-terminal', shortCircuit: true }
+        return { url: TABBY_TERMINAL, shortCircuit: true }
     }
     if (/^\.\.?\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier) && context.parentURL?.endsWith('.ts')) {
         for (const candidate of [`${specifier}.ts`, `${specifier}/index.ts`]) {
@@ -81,9 +67,6 @@ export function load (url, context, nextLoad) {
     }
     if (url === 'tabby-test-stub:electron') {
         return { format: 'module', source: ELECTRON_STUB, shortCircuit: true }
-    }
-    if (url === 'tabby-test-stub:tabby-terminal') {
-        return { format: 'module', source: TABBY_TERMINAL_STUB, shortCircuit: true }
     }
     if (url.startsWith('file:') && url.endsWith('.ts') && !url.includes('/node_modules/')) {
         const fileName = fileURLToPath(url)
