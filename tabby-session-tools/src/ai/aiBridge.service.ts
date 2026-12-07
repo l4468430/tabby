@@ -7,14 +7,33 @@ import { BaseTerminalTabComponent, XTermFrontend } from 'tabby-terminal'
 import { getSessionToolsConfig, type AiAccessLevel, type AiBridgeConfig } from '../api'
 import { SessionToolsMiddleware } from '../middleware/sessionToolsMiddleware'
 import { AiApproveModalComponent } from './aiApproveModal.component'
-import { assessCommandRisk } from './commandRisk'
+import { assessCommandRisk, type CommandRisk } from './commandRisk'
 import { CommandRunnerHost, startRunCommand, startWaitFor } from './commandRunner'
 import { resolveKeySequence, SUPPORTED_KEY_NAMES } from './keyMap'
 import { generateMcpToken, McpHttpServer } from './mcpHttpServer'
 import { McpRouter } from './mcpProtocol'
 import { OutputRingBuffer } from './outputRingBuffer'
+import { screenRows } from './screenRows'
 
 const MAX_AUDIT_ENTRIES = 200
+
+/** What is at stake when the modem lines of a serial port are set, or Break is sent on it: asked about in every mode but the one that never asks */
+const SERIAL_LINES_RISK: CommandRisk = { level: 'high', reason: _('Changing the modem lines of a serial port: a low DTR resets many devices') }
+const SERIAL_BREAK_RISK: CommandRisk = { level: 'high', reason: _('A Break signal: many devices take it as a reset or an interrupt') }
+
+/** How long Break may be held for the bridge */
+const MAX_BREAK_MS = 5000
+
+/**
+ * What the bridge needs of a serial session, as `tabby-serial` has its class: a tab whose session
+ * has these is spoken of as a serial one.
+ */
+interface SerialLineSession {
+    readonly dtr: boolean
+    readonly rts: boolean
+    setLines: (lines: { dtr?: boolean, rts?: boolean }) => Promise<void>
+    holdBreak: (durationMs: number) => Promise<void>
+}
 
 export interface AiAuditEntry {
     at: number
@@ -411,20 +430,14 @@ export class AiBridgeService {
         }
         const xterm = tab.frontend.xterm
         const buffer = xterm.buffer.active
-        const totalRows = buffer.length
-        const maxRows = Math.max(1, Math.min(500, lines))
-        const endRow = Math.min(totalRows - 1, Math.max(buffer.baseY + xterm.rows - 1, buffer.baseY + buffer.cursorY))
-        const startRow = Math.max(0, endRow - maxRows + 1)
+        // the rows read end at the last one that says anything, so none below it is left empty to trim
+        const { startRow, endRow } = screenRows(buffer, xterm.rows, lines)
         const out: string[] = []
         for (let r = startRow; r <= endRow; r++) {
             const line = buffer.getLine(r)
             if (line) {
                 out.push(line.translateToString(true))
             }
-        }
-        // Trim trailing empty screen lines below the cursor
-        while (out.length > buffer.cursorY + 1 && !out[out.length - 1].trim()) {
-            out.pop()
         }
         return {
             cols: xterm.cols,
@@ -436,11 +449,28 @@ export class AiBridgeService {
         }
     }
 
-    private async requestApproval (entry: AiTabEntry, toolName: string, command: string): Promise<{ allowed: boolean, reason?: string }> {
+    /** The lines of a serial session as they are; undefined where there are none to read */
+    private serialLinesOf (tab: BaseTerminalTabComponent<any>): { dtr: boolean, rts: boolean } | undefined {
+        const session = tab.session as unknown as Partial<SerialLineSession> | null | undefined
+        return typeof session?.dtr === 'boolean' && typeof session.rts === 'boolean' ? { dtr: session.dtr, rts: session.rts } : undefined
+    }
+
+    /** The serial session a tab holds, for a tool that sets its lines; it says when the tab is none, or is disconnected */
+    private serialSessionOf (entry: AiTabEntry): SerialLineSession {
+        const session = entry.tab.session as unknown as Partial<SerialLineSession> | null | undefined
+        if (entry.tab.profile.type !== 'serial' || typeof session?.setLines !== 'function' || typeof session.holdBreak !== 'function') {
+            throw new Error(`Session "${entry.tabId}" is not a serial one: its lines cannot be set.`)
+        }
+        if (!entry.tab.session?.open) {
+            throw new Error(`Session "${entry.tabId}" is disconnected`)
+        }
+        return session as SerialLineSession
+    }
+
+    private async requestApproval (entry: AiTabEntry, toolName: string, command: string, risk: CommandRisk = assessCommandRisk(command)): Promise<{ allowed: boolean, reason?: string }> {
         if (this.cfg.approvalMode === 'never') {
             return { allowed: true }
         }
-        const risk = assessCommandRisk(command)
         const needsPrompt = this.cfg.approvalMode === 'always' || risk.level === 'high'
         if (!needsPrompt) {
             return { allowed: true }
@@ -452,7 +482,7 @@ export class AiBridgeService {
             instance.toolName = toolName
             instance.command = command
             instance.highRisk = risk.level === 'high'
-            instance.riskReason = risk.reason ?? ''
+            instance.riskReason = risk.reason ? this.translate.instant(risk.reason) : ''
             const result = await modal.result.catch(() => false)
             return result === true
         })
@@ -475,7 +505,7 @@ export class AiBridgeService {
     private registerTools (): void {
         this.router.registerTool({
             name: 'list_sessions',
-            description: 'List open Tabby terminal sessions accessible to AI, including tabNumber (1-based tab bar index), title, profile name, type (local/ssh/serial/telnet), connection target (host/COM port), focused flag, and access level.',
+            description: 'List open Tabby terminal sessions accessible to AI, including tabNumber (1-based tab bar index), title, profile name, type (local/ssh/serial/telnet), connection target (host/COM port), focused flag, access level, and for a serial session its DTR and RTS lines.',
             inputSchema: { type: 'object', properties: {} },
         }, () => {
             const sessions = this.authorizedTabs().map(item => {
@@ -492,6 +522,8 @@ export class AiBridgeService {
                     access: item.access,
                     focused: entry.callbacks.isFocused(),
                     alternateScreen: item.tab.alternateScreenActive,
+                    // the lines of a serial port as they are, for the tools that set them
+                    lines: item.tab.profile.type === 'serial' ? this.serialLinesOf(item.tab) : undefined,
                     busy: item.busy,
                     latestSeq: entry.ring.latestSeq,
                 }
@@ -512,7 +544,7 @@ export class AiBridgeService {
                 type: 'object',
                 properties: {
                     tabId: tabIdSchema,
-                    lines: { type: 'number', description: 'Number of lines to read from the bottom of the active buffer (default 60, max 500)' },
+                    lines: { type: 'number', description: 'Number of lines to read, counted back from the last line the screen shows that says anything, usually the cursor (default 60, max 500)' },
                 },
             },
         }, args => {
@@ -752,6 +784,90 @@ export class AiBridgeService {
             entry.callbacks.sendWithoutRecording(seq)
             this.recordAudit(entry.tab.profile.name, 'send_key', key, 'sent')
             return { sent: true, key }
+        })
+
+        this.router.registerTool({
+            name: 'serial_set_lines',
+            description: 'Set the modem lines of a serial session: dtr (Data Terminal Ready) and rts (Request To Send), each raised (true) or lowered (false). A line left out stays as it is. Needs write access, and is asked about unless approvals are off: a low DTR resets many devices. list_sessions shows the lines as they are.',
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    tabId: tabIdSchema,
+                    dtr: { type: 'boolean', description: 'true raises DTR, false lowers it' },
+                    rts: { type: 'boolean', description: 'true raises RTS, false lowers it' },
+                },
+            },
+        }, async args => {
+            const entry = this.requireAuthorized(args.tabId, true)
+            const session = this.serialSessionOf(entry)
+            const dtr = typeof args.dtr === 'boolean' ? args.dtr : undefined
+            const rts = typeof args.rts === 'boolean' ? args.rts : undefined
+            if (dtr === undefined && rts === undefined) {
+                throw new Error('Give dtr, rts or both.')
+            }
+            const asked = [
+                dtr === undefined ? '' : `DTR ${dtr ? 'raised' : 'lowered'}`,
+                rts === undefined ? '' : `RTS ${rts ? 'raised' : 'lowered'}`,
+            ].filter(Boolean).join(', ')
+            // said as the user reads it in the question put to them; the audit keeps the English
+            const shown = [
+                dtr === undefined ? '' : this.translate.instant(dtr ? _('Raise {line}') : _('Lower {line}'), { line: 'DTR' }),
+                rts === undefined ? '' : this.translate.instant(rts ? _('Raise {line}') : _('Lower {line}'), { line: 'RTS' }),
+            ].filter(Boolean).join(', ')
+            const approval = await this.requestApproval(entry, 'serial_set_lines', shown, SERIAL_LINES_RISK)
+            if (!approval.allowed) {
+                this.recordAudit(entry.tab.profile.name, 'serial_set_lines', asked, 'denied_by_user')
+                return {
+                    isError: true,
+                    content: [{ type: 'text', text: 'Denied by user' }],
+                }
+            }
+            try {
+                await session.setLines({ dtr, rts })
+            } catch (error) {
+                const why = error instanceof Error ? error.message : String(error)
+                this.recordAudit(entry.tab.profile.name, 'serial_set_lines', asked, `failed: ${why}`)
+                throw new Error(`The port did not take the lines: ${why}`)
+            }
+            this.recordAudit(entry.tab.profile.name, 'serial_set_lines', asked, 'applied')
+            return { tabId: entry.tabId, dtr: session.dtr, rts: session.rts }
+        })
+
+        this.router.registerTool({
+            name: 'serial_break',
+            description: `Hold the Break condition on a serial session for durationMs (default 300, at most ${MAX_BREAK_MS}), then let it go. Many devices take it as a reset or an interrupt. Needs write access, and is asked about unless approvals are off.`,
+            inputSchema: {
+                type: 'object',
+                properties: {
+                    tabId: tabIdSchema,
+                    durationMs: { type: 'integer', description: `How long to hold Break, in milliseconds (default 300, at most ${MAX_BREAK_MS})` },
+                },
+            },
+        }, async args => {
+            const entry = this.requireAuthorized(args.tabId, true)
+            const session = this.serialSessionOf(entry)
+            const durationMs = args.durationMs === undefined ? 300 : Number(args.durationMs)
+            if (!Number.isFinite(durationMs) || durationMs < 1 || durationMs > MAX_BREAK_MS) {
+                throw new Error(`durationMs must be from 1 to ${MAX_BREAK_MS}.`)
+            }
+            const asked = `Break, ${durationMs} ms`
+            const approval = await this.requestApproval(entry, 'serial_break', this.translate.instant(_('Break for {durationMs} ms'), { durationMs }), SERIAL_BREAK_RISK)
+            if (!approval.allowed) {
+                this.recordAudit(entry.tab.profile.name, 'serial_break', asked, 'denied_by_user')
+                return {
+                    isError: true,
+                    content: [{ type: 'text', text: 'Denied by user' }],
+                }
+            }
+            try {
+                await session.holdBreak(durationMs)
+            } catch (error) {
+                const why = error instanceof Error ? error.message : String(error)
+                this.recordAudit(entry.tab.profile.name, 'serial_break', asked, `failed: ${why}`)
+                throw new Error(`The port did not take Break: ${why}`)
+            }
+            this.recordAudit(entry.tab.profile.name, 'serial_break', asked, 'held')
+            return { tabId: entry.tabId, held: true, durationMs }
         })
     }
 }
