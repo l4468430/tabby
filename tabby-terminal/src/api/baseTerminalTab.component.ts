@@ -26,8 +26,6 @@ import { getTerminalBackgroundColor, normalizePasteLineEndings } from '../helper
 
 
 const INACTIVE_TAB_UNLOAD_DELAY = 1000 * 30
-const OSC_FOCUS_IN = Buffer.from('\x1b[I')
-const OSC_FOCUS_OUT = Buffer.from('\x1b[O')
 
 /**
  * A class to base your custom terminal tabs on
@@ -123,6 +121,9 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     disableDynamicTitle = false
 
     alternateScreenActive = false
+
+    /** Rows printed below the view since it was last at the bottom: said by the notice that goes back down when clicked */
+    newRowsBelow = 0
 
     /** The find dialog while it is open, by its template reference; importing its class here would make a cycle */
     @ViewChild('findDialog', { 'static': false }) findDialog?: FindDialogComponent
@@ -225,6 +226,12 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         if (this.frontend && this.config.store.terminal.searchOptions.clearHighlightsOnClose) {
             this.frontend.cancelSearch()
         }
+    }
+
+    /** Back to the bottom of the terminal, as its notice of new rows below the view is clicked; the keys go on to the terminal */
+    goToBottom (): void {
+        this.frontend?.scrollToBottom()
+        this.frontend?.focus()
     }
 
     /**
@@ -444,6 +451,10 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         ) ? XTermWebGLFrontend : XTermFrontend
         this.frontend = new cls(this.injector)
 
+        this.frontend.newRowsBelow$.subscribe(rows => {
+            this.newRowsBelow = rows
+        })
+
         this.frontendReady$.pipe(first()).subscribe(() => {
             this.onFrontendReady()
         })
@@ -563,13 +574,22 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
 
     /**
      * Feeds input into the active session
+     *
+     * What is sent is taken to be the user's doing, and brings the view back to the bottom when the
+     * setting says input does, from whatever caller it comes: a hotkey, a quick command, a paste.
+     *
+     * What the terminal sends of its own is the other case, and is passed as `fromTerminal`: it is
+     * input only when the frontend says the terminal announced it as the user's. An answer the
+     * terminal gives a program is not input. A shell asks where its cursor is whenever its window is
+     * made another size, and that answer brought the view back to the bottom too, so reading
+     * something scrolled back to ended with every resize of the window.
      */
-    sendInput (data: string|Buffer): void {
+    sendInput (data: string|Buffer, fromTerminal = false): void {
         if (!(data instanceof Buffer)) {
             data = Buffer.from(data, 'utf-8')
         }
         this.session?.feedFromTerminal(data)
-        if (this.config.store.terminal.scrollOnInput && !data.equals(OSC_FOCUS_IN) && !data.equals(OSC_FOCUS_OUT)) {
+        if (this.config.store.terminal.scrollOnInput && (!fromTerminal || this.frontend?.inputFromUser)) {
             this.frontend?.scrollToBottom()
         }
     }
@@ -867,7 +887,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         })
 
         this.termContainerSubscriptions.subscribe(this.frontend.input$, data => {
-            this.sendInput(data)
+            this.sendInput(data, true)
         })
 
         this.termContainerSubscriptions.subscribe(this.frontend.resize$.pipe(auditTime(100)), ({ columns, rows }) => {

@@ -160,6 +160,14 @@ export class XTermFrontend extends Frontend {
     private disposed = false
     private flowControl: FlowControl
     private pinnedToBottom = true
+    /** The frame on which the pin is next read off the view, if one is waited for */
+    private pinnedStateFrame?: number
+    /** Whether the terminal announced what it sends next as the user's own input */
+    private userInputAnnounced = false
+    /** Rows output has put below the view since it was last at the bottom */
+    private unseenRows = 0
+    /** The frame on which that count is next passed on, when rows came since the last one was */
+    private unseenRowsFrame?: number
     private pendingRendererRecovery = false
     private rendererRecoveryAttempts = 0
 
@@ -212,11 +220,16 @@ export class XTermFrontend extends Frontend {
             return result
         }
 
+        // The terminal tells what the user typed or pasted from what it answers a program on its own,
+        // and sends both by onData: the first it announces as it sends it.
+        this.xtermCore.coreService.onUserInput(() => { this.userInputAnnounced = true })
         this.xterm.onBinary(data => {
-            this.input.next(Buffer.from(data, 'binary'))
+            this.sendInput(Buffer.from(data, 'binary'), true)
         })
         this.xterm.onData(data => {
-            this.input.next(Buffer.from(data, 'utf-8'))
+            const fromUser = this.userInputAnnounced
+            this.userInputAnnounced = false
+            this.sendInput(Buffer.from(data, 'utf-8'), fromUser)
         })
         this.xterm.onResize(({ cols, rows }) => {
             this.resize.next({ rows, columns: cols })
@@ -259,13 +272,13 @@ export class XTermFrontend extends Frontend {
 
             // Ctrl-/
             if (event.type === 'keydown' && event.key === '/' && event.ctrlKey) {
-                this.input.next(Buffer.from('\u001f', 'binary'))
+                this.sendInput(Buffer.from('\u001f', 'binary'), true)
                 return false
             }
 
             // Ctrl-@
             if (event.type === 'keydown' && event.key === '@' && event.ctrlKey) {
-                this.input.next(Buffer.from('\u0000', 'binary'))
+                this.sendInput(Buffer.from('\u0000', 'binary'), true)
                 return false
             }
 
@@ -323,7 +336,7 @@ export class XTermFrontend extends Frontend {
             ) {
                 const left = event.key === 'ArrowLeft'
                 const seq = this.hostApp.platform === Platform.macOS ? left ? '\x1bb' : '\x1bf' : left ? '\x1b[1;5D' : '\x1b[1;5C'
-                this.input.next(Buffer.from(seq, 'binary'))
+                this.sendInput(Buffer.from(seq, 'binary'), true)
                 return false
             }
 
@@ -340,19 +353,37 @@ export class XTermFrontend extends Frontend {
         this.xtermCore._scrollToBottom = this.xtermCore.scrollToBottom.bind(this.xtermCore)
         this.xtermCore.scrollToBottom = () => null
 
-        // NOTE: xterm.onScroll only fires for content-driven scroll (new lines),
-        // NOT for user wheel/keyboard scroll (xterm.js #3864, #3201). During
-        // fast output, viewportY transiently equals baseY during xterm's
-        // internal processing, so onScroll would falsely re-pin. We do NOT
-        // use onScroll for pin state. Re-pinning happens only via:
-        //   - wheel/keyboard event listeners (below)
-        //   - explicit scrollToBottom() calls
+        // Every scroll reports the position it leaves the view at, whatever brought it about: lines
+        // newly printed, a turn of the wheel, the scrollbar dragged, Shift+PageUp, a selection carried
+        // past the edge of the screen. So the pin is read off each one. A listener for the wheel and
+        // the hotkeys alone left it as it was after any other scroll: the view dragged up the
+        // scrollbar stayed pinned in the terminal's mind, and the next output pulled it back down.
+        this.xterm.onScroll(() => this.followScroll())
+
+        // Every row that output scrolls in goes by the buffer service's scroll: a line printed, a line
+        // wrapped past the edge of the screen, a line fed at the bottom of a margin. Away from the
+        // bottom, each is a row the user has not seen yet, counted for the notice that says so. What
+        // a change of the screen's size moves does not go by here.
+        const scroll = this.xtermCore._bufferService.scroll.bind(this.xtermCore._bufferService)
+        this.xtermCore._bufferService.scroll = (erasedAttr: unknown, willAttributeBeApplied?: boolean) => {
+            scroll(erasedAttr, willAttributeBeApplied)
+            if (!this.pinnedToBottom && this.xterm.buffer.active.type === 'normal') {
+                this.unseenRows++
+                if (this.unseenRowsFrame === undefined) {
+                    this.unseenRowsFrame = requestAnimationFrame(() => {
+                        this.unseenRowsFrame = undefined
+                        this.newRowsBelow.next(this.unseenRows)
+                    })
+                }
+            }
+        }
 
         const doResize = () => {
             try {
                 if (this.xterm.element && getComputedStyle(this.xterm.element).getPropertyValue('height') !== 'auto') {
                     const savedPinned = this.pinnedToBottom
                     const savedViewportY = this.xterm.buffer.active.viewportY
+                    const savedLength = this.xterm.buffer.active.length
 
                     this.fitAddon.fit()
                     // xterm only re-syncs the scroll area when cols/rows change, not cell size
@@ -361,10 +392,24 @@ export class XTermFrontend extends Frontend {
                     if (savedPinned) {
                         this.xtermCore._scrollToBottom()
                     } else {
-                        // Restore the previous scroll position after fit
-                        const maxScroll = this.xterm.buffer.active.baseY
-                        const targetY = Math.min(savedViewportY, maxScroll)
-                        this.xterm.scrollToLine(targetY)
+                        // Bring the view back to the text it showed. The row is set outright, in the
+                        // scroll area and in the terminal: the fit leaves the scroll area where it
+                        // stood and shifts the terminal's row by as many rows as the screen grew or
+                        // shrank, so a scroll counted from the scroll area would count that twice and
+                        // land rows short of the text that was being read. With the buffer full and
+                        // the screen made shorter, rows are let go at the top and all behind them move
+                        // up by as many.
+                        const buffer = this.xterm.buffer.active
+                        const letGo = Math.max(0, savedLength - (this.xterm.options.scrollback ?? 0) - this.xterm.rows)
+                        const targetY = Math.max(0, Math.min(savedViewportY - letGo, buffer.baseY))
+                        if (this.xtermCore._viewport) {
+                            this.xtermCore._viewport.scrollToLine(targetY, true)
+                            if (buffer.viewportY !== targetY) {
+                                this.xtermCore._bufferService.scrollLines(targetY - buffer.viewportY)
+                            }
+                        } else {
+                            this.xterm.scrollToLine(targetY)
+                        }
                     }
 
                     // fitAddon.fit() resizes the renderer's drawing buffer,
@@ -439,7 +484,51 @@ export class XTermFrontend extends Frontend {
     }
 
     private updatePinnedState (): void {
+        // The alternate screen has nothing to scroll back to, and the view of the normal one waits
+        // behind it for the program to be done: whether that is at the bottom is left as it was.
+        if (this.xterm.buffer.active.type === 'alternate') {
+            return
+        }
         this.pinnedToBottom = this.isAtBottom()
+        if (this.pinnedToBottom) {
+            this.setUnseenRows(0)
+        }
+    }
+
+    /** Says how many rows are below the view since it was last at the bottom; a count on its way is replaced */
+    private setUnseenRows (rows: number): void {
+        if (this.unseenRowsFrame !== undefined) {
+            cancelAnimationFrame(this.unseenRowsFrame)
+            this.unseenRowsFrame = undefined
+        }
+        if (rows !== this.unseenRows) {
+            this.unseenRows = rows
+            this.newRowsBelow.next(rows)
+        }
+    }
+
+    /**
+     * Keeps the pin in step with the view as it is scrolled, by whatever hand. Away from the bottom
+     * it unpins at once, so that output arriving before the next frame does not pull the view back
+     * down; whether it pins again is read on the next frame, when the scroll has settled.
+     */
+    private followScroll (): void {
+        if (!this.isAtBottom()) {
+            this.pinnedToBottom = false
+        }
+        if (this.pinnedStateFrame === undefined) {
+            this.pinnedStateFrame = requestAnimationFrame(() => {
+                this.pinnedStateFrame = undefined
+                this.updatePinnedState()
+            })
+        }
+    }
+
+    /** Sends what reaches the session as input, saying whether the user brought it about */
+    private sendInput (data: Buffer, fromUser: boolean): void {
+        this.inputIsFromUser = fromUser
+        this.input.next(data)
+        this.inputIsFromUser = false
     }
 
     async attach (host: HTMLElement, profile: BaseTerminalProfile): Promise<void> {
@@ -520,10 +609,9 @@ export class XTermFrontend extends Frontend {
             return
         }
 
-        // User-initiated scroll detection: only wheel and keyboard events
-        // should unpin. xterm.onScroll is content-driven only and must never
-        // unpin (see constructor comment). Use capture phase — xterm.js
-        // handles wheel/key events on its internal viewport element and may
+        // The wheel unpins before the terminal has had the scroll: every scroll is read as it
+        // happens (followScroll), but a write may arrive between the two. Use capture phase —
+        // xterm.js handles wheel events on its internal viewport element and may
         // stop propagation, so bubbling listeners on host would never fire.
         const wheelHandler = (event: WheelEvent) => {
             // Immediately unpin on scroll-up so that writes arriving before
@@ -639,6 +727,9 @@ export class XTermFrontend extends Frontend {
             clearTimeout(this.viewportRepaintTimer)
             this.viewportRepaintTimer = null
         }
+        if (this.unseenRowsFrame !== undefined) {
+            cancelAnimationFrame(this.unseenRowsFrame)
+        }
         if (this.element) {
             this.detach(this.element)
         }
@@ -721,6 +812,8 @@ export class XTermFrontend extends Frontend {
         // The terminal keeps the selection it had, on rows that are gone now: a search would go
         // on from there and land on what is not there, the rows being counted round.
         this.xterm.clearSelection()
+        // Nothing is left behind the view, so it is at the bottom, whatever was scrolled back for
+        this.updatePinnedState()
     }
 
     resetTerminalModes (): void {
@@ -767,6 +860,7 @@ export class XTermFrontend extends Frontend {
     scrollToBottom (): void {
         this.pinnedToBottom = true
         this.xtermCore._scrollToBottom()
+        this.setUnseenRows(0)
     }
 
     private configureColors (scheme: TerminalColorScheme | null): void {

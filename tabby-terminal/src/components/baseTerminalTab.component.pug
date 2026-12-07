@@ -1,5 +1,16 @@
 .terminal-toolbar-spacer
 .content(#content, [style.opacity]='frontendIsReady ? 1 : 0')
+    // First in the terminal's box, before what the terminal itself puts there: the rule on the last of
+    // its children below is for that.
+    button.btn.btn-sm.btn-secondary.new-output-notice(
+        *ngIf='newRowsBelow > 0',
+        type='button',
+        [ngbTooltip]='"Click to go back to the bottom"|translate',
+        (mousedown)='$event.preventDefault()',
+        (click)='goToBottom()',
+    )
+        i.fas.fa-arrow-down
+        span.ms-1 {{ 'New lines: {count}'|translate:{ count: newRowsBelow } }}
 .find-dialog-backdrop(
     *ngIf='showSearchPanel && frontend && hasFocus && config.store.terminal.searchOptions.modal',
     (mousedown)='blockBehindFindDialog($event)',

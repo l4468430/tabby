@@ -18,6 +18,16 @@
             background: black !important;
             color: white !important;
         }
+
+        // The notice of rows printed below a view scrolled back: over the bottom right of the
+        // terminal, going back down when clicked
+        > .new-output-notice {
+            position: absolute;
+            right: 20px;
+            bottom: 12px;
+            z-index: 7;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+        }
     }
 
     $toolbarHeight: 40px;

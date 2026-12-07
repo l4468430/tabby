@@ -41,6 +41,9 @@ export abstract class Frontend {
     protected bell = new Subject<void>()
     protected contentUpdated = new Subject<void>()
     protected input = new Subject<Buffer>()
+    /** Whether what is being sent on input$ is the user's own; set while it is sent, and read then */
+    protected inputIsFromUser = false
+    protected newRowsBelow = new Subject<number>()
     protected resize = new ReplaySubject<ResizeEvent>(1)
     protected dragOver = new Subject<DragEvent>()
     protected drop = new Subject<DragEvent>()
@@ -53,6 +56,17 @@ export abstract class Frontend {
     get bell$ (): Observable<void> { return this.bell }
     get contentUpdated$ (): Observable<void> { return this.contentUpdated }
     get input$ (): Observable<Buffer> { return this.input }
+    /**
+     * Whether what goes out on input$ is the user's own, typed or pasted. The terminal sends its
+     * answers to a program the same way, and those are not: it says where its cursor is whenever a
+     * shell asks, as one does when its window is made another size.
+     */
+    get inputFromUser (): boolean { return this.inputIsFromUser }
+    /**
+     * The rows output has put below the view since the view was last scrolled back, each time that
+     * changes; 0 once the view is at the bottom again.
+     */
+    get newRowsBelow$ (): Observable<number> { return this.newRowsBelow }
     get resize$ (): Observable<ResizeEvent> { return this.resize }
     get dragOver$ (): Observable<DragEvent> { return this.dragOver }
     get drop$ (): Observable<DragEvent> { return this.drop }
@@ -70,6 +84,7 @@ export abstract class Frontend {
             this.bell,
             this.contentUpdated,
             this.input,
+            this.newRowsBelow,
             this.resize,
             this.dragOver,
             this.drop,
