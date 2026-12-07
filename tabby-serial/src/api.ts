@@ -7,6 +7,7 @@ import { BaseSession, ConnectableTerminalProfile, InputProcessingOptions, InputP
 import { SerialService } from './services/serial.service'
 import { closeSerialPort } from './closePort'
 import { changePortBaudRate } from './baudRate'
+import { LineSettings, ModemLines } from './modemLines'
 import { classifySerialOpenError, SERIAL_OPEN_FAILURE_HINTS, sameSerialPort, SerialOpenError } from './serialErrors'
 
 export interface SerialProfile extends ConnectableTerminalProfile {
@@ -45,9 +46,8 @@ class SlowFeedMiddleware extends SessionMiddleware {
 
 export class SerialSession extends BaseSession {
     serial: SerialPortStream|null
-    /** The DTR and RTS lines as this session set them last; a port opens with both lines set */
-    dtr = true
-    rts = true
+    /** The modem lines — DTR, RTS and Break — as this session would have them; a port opens with both lines raised */
+    readonly modemLines: ModemLines
 
     /** Whether incoming bytes are currently formatted as a hex dump */
     get hexOutput (): boolean {
@@ -73,6 +73,10 @@ export class SerialSession extends BaseSession {
 
     constructor (injector: Injector, public profile: SerialProfile) {
         super(injector.get(LogService).create(`serial-${profile.options.port}`))
+        // A failure to set the lines is logged: it must not reach the port's error handler, which ends the session
+        this.modemLines = new ModemLines(() => this.serial, error => {
+            this.logger.warn(`Cannot set the modem lines of ${this.profile.options.port}: ${error.message}`)
+        })
         this.serialService = injector.get(SerialService)
 
         this.zone = injector.get(NgZone)
@@ -209,35 +213,43 @@ export class SerialSession extends BaseSession {
         return changePortBaudRate(this.serial, baudRate)
     }
 
+    /** The DTR line as this session set it last */
+    get dtr (): boolean {
+        return this.modemLines.dtr
+    }
+
+    /** The RTS line as this session set it last */
+    get rts (): boolean {
+        return this.modemLines.rts
+    }
+
     /** Raises or lowers the Data Terminal Ready line; many devices reset on a low DTR */
     setDTR (on: boolean): void {
-        this.dtr = on
-        this.applyModemLines()
+        this.modemLines.setDTR(on)
     }
 
     /** Raises or lowers the Request To Send line */
     setRTS (on: boolean): void {
-        this.rts = on
-        this.applyModemLines()
+        this.modemLines.setRTS(on)
     }
 
     /** Holds the Break condition for a moment, which many devices take as a reset or interrupt signal */
     sendBreak (durationMs = 300): void {
-        this.applyModemLines(true)
-        setTimeout(() => this.applyModemLines(false), durationMs)
+        this.modemLines.sendBreak(durationMs)
     }
 
     /**
-     * Sets the modem lines as the session wants them. Every call names all of them, because the
-     * library fills in what is left out with its own defaults (DTR and RTS set). A failure, e.g. on
-     * a device without modem lines, is logged: it must not reach the port's error handler.
+     * Sets DTR and RTS as given, and resolves once the port has them, or rejects with the port's
+     * word for why it has not — for a caller that has to know, where the toolbar's buttons only
+     * have it logged.
      */
-    private applyModemLines (brk = false): void {
-        this.serial?.set({ brk, cts: false, dtr: this.dtr, rts: this.rts }, error => {
-            if (error) {
-                this.logger.warn(`Cannot set the modem lines of ${this.profile.options.port}: ${error.message}`)
-            }
-        })
+    setLines (lines: LineSettings): Promise<void> {
+        return this.modemLines.setLines(lines)
+    }
+
+    /** Holds Break for `durationMs` and resolves once it is let go; rejects as `setLines` does */
+    holdBreak (durationMs = 300): Promise<void> {
+        return this.modemLines.holdBreak(durationMs)
     }
 
     /**
