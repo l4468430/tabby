@@ -10,8 +10,8 @@ import { getSessionToolsConfig, type ComposeSendScope, type HighlightRule, type 
 import { ComposeHistoryService } from '../compose/composeHistory.service'
 import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
 import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
-import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
-import { formatTimestamp } from '../logging/timestamp'
+import { buildLogFilePath, expandLogFileNamePart, LogFileNameContext } from '../logging/logFileName'
+import { expandPercentDateTokens, formatTimestamp } from '../logging/timestamp'
 import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand, pausesFit } from '../quick/quickSend'
 import { askQuickCommand } from '../quick/quickCommandEditor'
 import { moveAt } from '../quick/quickCommandList'
@@ -47,6 +47,12 @@ const SAMPLE_CONTEXT: LogFileNameContext = {
     date: new Date(2026, 10, 29, 9, 30, 5),
 }
 
+/** A variable or token offered under an input: clicked, it is put where the caret is, and its tip says what it gives */
+interface Insertable {
+    text: string
+    tip: string
+}
+
 /** @hidden */
 @Component({
     templateUrl: './sessionToolsSettingsTab.component.pug',
@@ -58,7 +64,14 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     /** Which session types start recording automatically, by type */
     autoStartTypes: Record<string, boolean> = {}
 
-    fileNameVariables = '{name} {type} {host} {user} {port} {date} {time} %n %Y%m%d %H%M%S'
+    /** The variables a log file name may hold */
+    fileNameVariables: Insertable[]
+    /** What Xshell writes for the same, `%n` and its date tokens */
+    xshellNameTokens: Insertable[]
+    /** The tokens the format of a timestamp is written with */
+    formatTokens: Insertable[]
+    /** The date tokens as Xshell writes them, for the same format */
+    xshellFormatTokens: Insertable[]
     timestampTokens = 'YYYY YY MM DD HH hh mm ss SSS'
 
     /** The highlight rules, edited here and written to the config as a whole */
@@ -100,6 +113,18 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
         // a rule written by hand may leave "enabled" out, which means on: the list shows it as on
         this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule, enabled: triggerRuleEnabled(rule) }))
+        // what each variable and token gives is worked out once: the sample session does not change
+        const offered = (sampleOf: (text: string) => string) => (text: string): Insertable => ({
+            text,
+            tip: this.translate.instant(_('Put where the caret is. In the result above it is {sample}'), { sample: sampleOf(text) }),
+        })
+        const inTheName = offered(text => expandLogFileNamePart(text, SAMPLE_CONTEXT))
+        const inTheTime = offered(text => formatTimestamp(text, SAMPLE_CONTEXT.date))
+        const inTheXshellTime = offered(text => expandPercentDateTokens(text, SAMPLE_CONTEXT.date))
+        this.fileNameVariables = ['{name}', '{type}', '{host}', '{user}', '{port}', '{date}', '{time}', '{year}', '{month}', '{day}', '{hour}', '{minute}', '{second}'].map(inTheName)
+        this.xshellNameTokens = ['%n', '%Y', '%m', '%d', '%H', '%M', '%S'].map(inTheName)
+        this.formatTokens = this.timestampTokens.split(' ').map(inTheTime)
+        this.xshellFormatTokens = ['%Y', '%y', '%m', '%d', '%H', '%I', '%M', '%S', '%L'].map(inTheXshellTime)
         for (const type of KNOWN_SESSION_TYPES) {
             this.autoStartTypes[type] = this.cfg.log.autoStartTypes.includes(type)
         }
@@ -199,6 +224,20 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         } finally {
             this.pruneBusy = false
         }
+    }
+
+    /**
+     * Puts a variable or token in an input where its caret is, in place of what is selected there,
+     * and leaves the caret after it. It goes in as if typed: the setting follows and is saved.
+     */
+    insertInto (input: HTMLInputElement, text: string): void {
+        const start = input.selectionStart ?? input.value.length
+        const end = input.selectionEnd ?? start
+        input.value = input.value.slice(0, start) + text + input.value.slice(end)
+        const caret = start + text.length
+        input.focus()
+        input.setSelectionRange(caret, caret)
+        input.dispatchEvent(new Event('input'))
     }
 
     /** Shows the list of Xshell keys and what binding them would change */

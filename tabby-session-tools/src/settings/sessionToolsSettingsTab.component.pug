@@ -43,15 +43,29 @@ div
     .form-line.flex-wrap(*ngIf='cfg.log.enabled')
         .header.w-100
             .title(translate) Log file name
-            .description(
-                translate='Variables: {vars}',
-                [translateParams]='{vars: fileNameVariables}'
-            )
+            .description(translate) A variable in braces gives the session's own, and Xshell's %n the name. Click one to put it where the caret is.
         input.form-control.w-100(
             type='text',
+            #fileNameInput,
             [(ngModel)]='cfg.log.fileNamePattern',
             (ngModelChange)='save()'
         )
+        .d-flex.flex-wrap.gap-1.align-items-center.w-100.mt-1
+            span.text-muted.me-1(translate) Variables
+            button.btn.btn-sm.btn-outline-secondary.py-0.font-monospace(
+                type='button',
+                *ngFor='let variable of fileNameVariables',
+                (click)='insertInto(fileNameInput, variable.text)',
+                [ngbTooltip]='variable.tip'
+            ) {{ variable.text }}
+        .d-flex.flex-wrap.gap-1.align-items-center.w-100
+            span.text-muted.me-1(translate) Xshell style
+            button.btn.btn-sm.btn-outline-secondary.py-0.font-monospace(
+                type='button',
+                *ngFor='let token of xshellNameTokens',
+                (click)='insertInto(fileNameInput, token.text)',
+                [ngbTooltip]='token.tip'
+            ) {{ token.text }}
         small.w-100.text-muted.mt-1(translate) Result
         code.d-block.w-100 {{ fileNamePreview }}
 
@@ -143,9 +157,26 @@ div.mt-4
             )
         input.form-control.w-100(
             type='text',
+            #formatInput,
             [(ngModel)]='cfg.timestamp.format',
             (ngModelChange)='save()'
         )
+        .d-flex.flex-wrap.gap-1.align-items-center.w-100.mt-1
+            span.text-muted.me-1(translate) Tokens
+            button.btn.btn-sm.btn-outline-secondary.py-0.font-monospace(
+                type='button',
+                *ngFor='let token of formatTokens',
+                (click)='insertInto(formatInput, token.text)',
+                [ngbTooltip]='token.tip'
+            ) {{ token.text }}
+        .d-flex.flex-wrap.gap-1.align-items-center.w-100
+            span.text-muted.me-1(translate) Xshell style
+            button.btn.btn-sm.btn-outline-secondary.py-0.font-monospace(
+                type='button',
+                *ngFor='let token of xshellFormatTokens',
+                (click)='insertInto(formatInput, token.text)',
+                [ngbTooltip]='token.tip'
+            ) {{ token.text }}
         small.w-100.text-muted.mt-1(translate) Result
         code.d-block.w-100 {{ timestampPreview }}
 
