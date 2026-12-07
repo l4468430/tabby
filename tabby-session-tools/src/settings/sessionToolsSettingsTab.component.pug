@@ -270,90 +270,95 @@ div.mt-4
             .title(translate) Rules
             .description(translate) A rule colors every occurrence of its keyword. Where matches overlap, the one that starts first wins.
         .d-flex.flex-column.gap-2.w-100
-            .input-group.rule-row(*ngFor='let rule of rules; trackBy: trackByIndex')
-                .input-group-text
-                    input.form-check-input.m-0(
-                        type='checkbox',
-                        [(ngModel)]='rule.enabled',
-                        (ngModelChange)='commitRules()',
-                        [title]='"Enabled"|translate'
+            .d-flex.flex-column.gap-1(*ngFor='let rule of rules; let i = index; trackBy: trackByIndex')
+                .input-group.rule-row
+                    .input-group-text
+                        input.form-check-input.m-0(
+                            type='checkbox',
+                            [(ngModel)]='rule.enabled',
+                            (ngModelChange)='commitRules()',
+                            [title]='"Enabled"|translate'
+                        )
+                    input.form-control(
+                        type='text',
+                        [placeholder]='"Keyword or regular expression"|translate',
+                        [class.is-invalid]='ruleProblems[i]?.kind === "error"',
+                        [(ngModel)]='rule.pattern',
+                        (ngModelChange)='commitRules()'
                     )
-                input.form-control(
-                    type='text',
-                    placeholder='Keyword or regular expression',
-                    [(ngModel)]='rule.pattern',
-                    (ngModelChange)='commitRules()'
-                )
-                input.form-control.form-control-color(
-                    type='color',
-                    [(ngModel)]='rule.foreground',
-                    (ngModelChange)='commitRules()',
-                    [title]='"Text color"|translate'
-                )
-                input.form-control.form-control-color(
-                    *ngIf='rule.background',
-                    type='color',
-                    [(ngModel)]='rule.background',
-                    (ngModelChange)='commitRules()',
-                    [title]='"Background color"|translate'
-                )
-                .d-flex(ngbDropdown, container='body')
-                    button.btn.btn-link.btn-sm(ngbDropdownToggle, [ngbTooltip]='"Options"|translate')
-                        i.fas.fa-fw.fa-cog
-                    .dropdown-menu-right(ngbDropdownMenu)
-                        a.dropdown-item(
-                            href='#',
-                            (click)='setRegex(rule, false); false',
-                            [class.active]='!rule.isRegex'
-                        )
-                            i.fas.fa-fw([class.fa-check]='!rule.isRegex')
-                            span(translate) Exact match
-                        a.dropdown-item(
-                            href='#',
-                            (click)='setRegex(rule, true); false',
-                            [class.active]='rule.isRegex'
-                        )
-                            i.fas.fa-fw([class.fa-check]='rule.isRegex')
-                            span(translate) Regex
-                        a.dropdown-item(
-                            href='#',
-                            (click)="toggleFlag(rule, 'caseSensitive'); false",
-                            [class.active]='rule.caseSensitive'
-                        )
-                            i.fas.fa-fw([class.fa-check]='rule.caseSensitive')
-                            span(translate) Case sensitive
-                        a.dropdown-item(
-                            href='#',
-                            (click)="toggleFlag(rule, 'bold'); false",
-                            [class.active]='rule.bold'
-                        )
-                            i.fas.fa-fw([class.fa-check]='rule.bold')
-                            span(translate) Bold
-                        a.dropdown-item(
-                            href='#',
-                            (click)="toggleFlag(rule, 'wholeWord'); false",
-                            [class.active]='rule.wholeWord'
-                        )
-                            i.fas.fa-fw([class.fa-check]='rule.wholeWord')
-                            span(translate) Whole word
-                        a.dropdown-item(
-                            href='#',
-                            (click)='setRuleGroup(rule); false'
-                        )
-                            i.fas.fa-fw.fa-folder
-                            span {{ rule.group ? ('Group: ' + rule.group) : ('Group…'|translate) }}
-                        a.dropdown-item(
-                            href='#',
-                            (click)='toggleBackground(rule); false',
-                            [class.active]='rule.background'
-                        )
-                            i.fas.fa-fw([class.fa-check]='rule.background')
-                            span(translate) Background color
-                button.btn.btn-link.btn-sm(
-                    (click)='deleteRule(rule)',
-                    [ngbTooltip]='"Delete"|translate'
-                )
-                    i.fas.fa-fw.fa-trash-alt
+                    input.form-control.form-control-color(
+                        type='color',
+                        [(ngModel)]='rule.foreground',
+                        (ngModelChange)='commitRules()',
+                        [title]='"Text color"|translate'
+                    )
+                    input.form-control.form-control-color(
+                        *ngIf='rule.background',
+                        type='color',
+                        [(ngModel)]='rule.background',
+                        (ngModelChange)='commitRules()',
+                        [title]='"Background color"|translate'
+                    )
+                    .d-flex(ngbDropdown, container='body')
+                        button.btn.btn-link.btn-sm(ngbDropdownToggle, [ngbTooltip]='"Options"|translate')
+                            i.fas.fa-fw.fa-cog
+                        .dropdown-menu-right(ngbDropdownMenu)
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setRegex(rule, false); false',
+                                [class.active]='!rule.isRegex'
+                            )
+                                i.fas.fa-fw([class.fa-check]='!rule.isRegex')
+                                span(translate) Exact match
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setRegex(rule, true); false',
+                                [class.active]='rule.isRegex'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.isRegex')
+                                span(translate) Regex
+                            a.dropdown-item(
+                                href='#',
+                                (click)="toggleFlag(rule, 'caseSensitive'); false",
+                                [class.active]='rule.caseSensitive'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.caseSensitive')
+                                span(translate) Case sensitive
+                            a.dropdown-item(
+                                href='#',
+                                (click)="toggleFlag(rule, 'bold'); false",
+                                [class.active]='rule.bold'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.bold')
+                                span(translate) Bold
+                            a.dropdown-item(
+                                href='#',
+                                (click)="toggleFlag(rule, 'wholeWord'); false",
+                                [class.active]='rule.wholeWord'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.wholeWord')
+                                span(translate) Whole word
+                            a.dropdown-item(
+                                href='#',
+                                (click)='setRuleGroup(rule); false'
+                            )
+                                i.fas.fa-fw.fa-folder
+                                span {{ rule.group ? ('Group: ' + rule.group) : ('Group…'|translate) }}
+                            a.dropdown-item(
+                                href='#',
+                                (click)='toggleBackground(rule); false',
+                                [class.active]='rule.background'
+                            )
+                                i.fas.fa-fw([class.fa-check]='rule.background')
+                                span(translate) Background color
+                    button.btn.btn-link.btn-sm(
+                        (click)='deleteRule(rule)',
+                        [ngbTooltip]='"Delete"|translate'
+                    )
+                        i.fas.fa-fw.fa-trash-alt
+                .small.ps-2(*ngIf='ruleProblems[i]', [class.text-danger]='ruleProblems[i].kind === "error"', [class.text-warning]='ruleProblems[i].kind === "warning"')
+                    i.fas.fa-fw.me-1([class.fa-exclamation-circle]='ruleProblems[i].kind === "error"', [class.fa-exclamation-triangle]='ruleProblems[i].kind === "warning"')
+                    |  {{ ruleProblems[i].message }}
             .d-flex.gap-2.flex-wrap
                 button.btn.btn-secondary.btn-sm((click)='addRule()')
                     i.fas.fa-plus
@@ -512,7 +517,7 @@ div.mt-4
 
     .form-line.flex-wrap(*ngIf='cfg.triggers.enabled')
         .d-flex.flex-column.gap-2.w-100
-            .d-flex.flex-column.gap-1.p-2.rounded.border(*ngFor='let rule of triggerRules; trackBy: trackByIndex')
+            .d-flex.flex-column.gap-1.p-2.rounded.border(*ngFor='let rule of triggerRules; let i = index; trackBy: trackByIndex')
                 .d-flex.align-items-center.gap-2
                     input.form-check-input.mt-0(
                         type='checkbox',
@@ -529,6 +534,7 @@ div.mt-4
                     input.form-control.form-control-sm.font-monospace(
                         type='text',
                         [placeholder]='"Output pattern (e.g. login:)"|translate',
+                        [class.is-invalid]='triggerProblems[i]?.kind === "error"',
                         [(ngModel)]='rule.pattern',
                         (ngModelChange)='commitTriggerRules()'
                     )
@@ -553,6 +559,9 @@ div.mt-4
                         [ngbTooltip]='"Delete"|translate'
                     )
                         i.fas.fa-fw.fa-trash-alt
+                .small.ps-4(*ngIf='triggerProblems[i]', [class.text-danger]='triggerProblems[i].kind === "error"', [class.text-warning]='triggerProblems[i].kind === "warning"')
+                    i.fas.fa-fw.me-1([class.fa-exclamation-circle]='triggerProblems[i].kind === "error"', [class.fa-exclamation-triangle]='triggerProblems[i].kind === "warning"')
+                    |  {{ triggerProblems[i].message }}
                 .d-flex.align-items-center.gap-2.ps-4
                     select.form-control.form-control-sm(
                         style='width: auto; min-width: 6.5rem',

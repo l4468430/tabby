@@ -15,6 +15,7 @@ import { expandPercentDateTokens, formatTimestamp } from '../logging/timestamp'
 import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand, pausesFit } from '../quick/quickSend'
 import { askQuickCommand } from '../quick/quickCommandEditor'
 import { moveAt } from '../quick/quickCommandList'
+import { patternProblem, type PatternOptions } from '../patternCheck'
 import { DEFAULT_TRIGGER_COOLDOWN_MS, normalizeTriggerRule, triggerRuleEnabled } from '../triggers/triggerEngine'
 import { AiAuditEntry, AiBridgeService } from '../ai/aiBridge.service'
 import { SessionToolsService } from '../sessionTools.service'
@@ -47,6 +48,12 @@ const SAMPLE_CONTEXT: LogFileNameContext = {
     date: new Date(2026, 10, 29, 9, 30, 5),
 }
 
+/** What is the matter with a rule's pattern, as the page says it under the rule */
+interface RuleProblem {
+    kind: 'error' | 'warning'
+    message: string
+}
+
 /** A variable or token offered under an input: clicked, it is put where the caret is, and its tip says what it gives */
 interface Insertable {
     text: string
@@ -64,6 +71,14 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     /** Which session types start recording automatically, by type */
     autoStartTypes: Record<string, boolean> = {}
 
+    /** For each rule of the highlight rules, what is the matter with its pattern as written, or null */
+    ruleProblems: (RuleProblem | null)[] = []
+
+    /** For each rule of the output triggers, the same */
+    triggerProblems: (RuleProblem | null)[] = []
+
+    timestampTokens = 'YYYY YY MM DD HH hh mm ss SSS'
+
     /** The variables a log file name may hold */
     fileNameVariables: Insertable[]
     /** What Xshell writes for the same, `%n` and its date tokens */
@@ -72,7 +87,6 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
     formatTokens: Insertable[]
     /** The date tokens as Xshell writes them, for the same format */
     xshellFormatTokens: Insertable[]
-    timestampTokens = 'YYYY YY MM DD HH hh mm ss SSS'
 
     /** The highlight rules, edited here and written to the config as a whole */
     rules: HighlightRule[]
@@ -113,6 +127,7 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
         // a rule written by hand may leave "enabled" out, which means on: the list shows it as on
         this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule, enabled: triggerRuleEnabled(rule) }))
+        this.rereadPatterns()
         // what each variable and token gives is worked out once: the sample session does not change
         const offered = (sampleOf: (text: string) => string) => (text: string): Insertable => ({
             text,
@@ -190,7 +205,34 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.quickCommands = this.cfg.quickCommands.map(command => ({ ...command }))
         // a rule written by hand may leave "enabled" out, which means on: the list shows it as on
         this.triggerRules = this.cfg.triggers.rules.map(rule => ({ ...rule, enabled: triggerRuleEnabled(rule) }))
+        this.rereadPatterns()
         this.notifications.notice(this.translate.instant(_('Imported {count} settings'), { count: changed }))
+    }
+
+    /**
+     * Reads the pattern of every rule now that one may have changed, and says under the rule what
+     * will not work. An expression that does not parse is skipped by the engines without a word,
+     * and the rule only seems never to match.
+     */
+    private rereadPatterns (): void {
+        const say = (pattern: string, options: PatternOptions): RuleProblem | null => {
+            const problem = patternProblem(pattern, options)
+            if (!problem) {
+                return null
+            }
+            if (problem.kind === 'invalid') {
+                return {
+                    kind: 'error',
+                    message: this.translate.instant(_('Not a valid regular expression, and skipped until it is fixed: {reason}'), { reason: problem.reason }),
+                }
+            }
+            return {
+                kind: 'warning',
+                message: this.translate.instant(_('Written as /expression/flags? The slashes and what follows them are matched as typed: give only the expression itself.')),
+            }
+        }
+        this.ruleProblems = this.rules.map(rule => say(rule.pattern, { isRegex: rule.isRegex, caseSensitive: rule.caseSensitive, wholeWord: rule.wholeWord }))
+        this.triggerProblems = this.triggerRules.map(rule => say(rule.pattern, { isRegex: rule.isRegex, caseSensitive: rule.caseSensitive }))
     }
 
     save (): void {
@@ -264,6 +306,7 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
 
     commitRules (): void {
         this.cfg.highlight.rules = this.rules
+        this.rereadPatterns()
         this.save()
     }
 
@@ -420,6 +463,7 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
 
     commitTriggerRules (): void {
         this.cfg.triggers.rules = this.triggerRules
+        this.rereadPatterns()
         this.save()
     }
 
