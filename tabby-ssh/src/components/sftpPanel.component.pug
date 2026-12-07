@@ -86,4 +86,5 @@
                 .mode {{getModeString(item)}}
         .alert.alert-info.text-center.mt-3(*ngIf='fileList !== null && filteredFileList.length === 0 && showFilter && filterText.trim() !== ""')
             i.fas.fa-search.me-2
-            span(translate) No files match the filter "{{filterText}}"
+            // the key is given here, with the filter as its parameter: read off the content of the element, it would be read before the filter is in it
+            span([translate]="'No files match the filter \"{filterText}\"'", [translateParams]='{ filterText: filterText }')

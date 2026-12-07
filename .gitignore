@@ -44,3 +44,7 @@ tabby-uac/**/x64/
 
 # fetched from Microsoft by build-release.bat; the setup program embeds it
 build/vc_redist.exe
+
+# Python, for the reference device the XMODEM/YMODEM tests speak to
+__pycache__/
+*.pyc
