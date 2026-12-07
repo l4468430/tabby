@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common'
 import { FormsModule } from '@angular/forms'
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap'
 import { ToastrModule } from 'ngx-toastr'
+import { NgxFilesizeModule } from 'ngx-filesize'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import TabbyCoreModule, { ConfigProvider, HotkeysService, ProfilesService, TabRecoveryProvider, HotkeyProvider, ProfileProvider, TranslateService, type PartialProfile } from 'tabby-core'
 import TabbyTerminalModule from 'tabby-terminal'
@@ -23,6 +24,7 @@ import type { SerialProfile } from './api'
         CommonModule,
         FormsModule,
         ToastrModule,
+        NgxFilesizeModule,
         TabbyCoreModule,
         TabbyTerminalModule,
     ],

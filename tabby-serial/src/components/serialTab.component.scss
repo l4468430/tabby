@@ -5,3 +5,15 @@
         width: auto;
     }
 }
+
+// how the sending of a file goes, in the toolbar
+.transfer {
+    display: flex;
+    align-items: center;
+
+    .progress {
+        width: 80px;
+        height: 6px;
+        margin: 0;
+    }
+}

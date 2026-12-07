@@ -275,7 +275,9 @@ export class ElectronPlatformService extends PlatformService {
         return Promise.all(paths.map(async p => {
             const transfer = new ElectronFileUpload(p, this.electron)
             await wrapPromise(this.zone, transfer.open())
-            this.fileTransferStarted.next(transfer)
+            if (!options?.quiet) {
+                this.fileTransferStarted.next(transfer)
+            }
             return transfer
         }))
     }

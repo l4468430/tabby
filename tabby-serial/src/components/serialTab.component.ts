@@ -6,6 +6,8 @@ import { accessSync, constants } from 'fs'
 import { Platform, SelectorService } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SerialSession, SerialProfile } from '../api'
+import { SerialFileTransfer } from '../fileTransfer/serialFileTransfer'
+import { XyModemEnd, XyModemProgress, XyModemProtocol } from '../fileTransfer/xymodem'
 import { SerialOpenError } from '../serialErrors'
 import { SerialService } from '../services/serial.service'
 import { serialPortTitle } from '../portTitle'
@@ -14,6 +16,12 @@ import { rememberBaudRate } from '../lastBaudRates'
 
 /** How often to look for a missing serial device while waiting for it */
 const DEVICE_POLL_INTERVAL = 2000
+
+/** The most that is sent at once over XMODEM or YMODEM: the file is read whole before it goes */
+const MAX_TRANSFER_BYTES = 256 * 1024 * 1024
+
+/** The name of a way of sending as it is written, XMODEM and YMODEM */
+const protocolLabel = (protocol: XyModemProtocol): string => protocol.toUpperCase()
 
 /** @hidden */
 @Component({
@@ -27,6 +35,13 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     Platform = Platform
     /** The device was missing when the port was opened; it is looked for until it is back */
     waitingForDevice = false
+    /** The file being sent over XMODEM or YMODEM, while one is */
+    transfer: SerialFileTransfer|null = null
+    transferProgress: XyModemProgress|null = null
+    /** How fast the file goes, in bytes a second since the device began taking it; told as the transfer moves on */
+    transferSpeed = 0
+    /** When the device took its first block, to tell the speed from */
+    private sendingSince = 0
     private devicePollTimer: ReturnType<typeof setInterval>|null = null
     private checkingDevice = false
     /** The reconnect that is in progress, if any */
@@ -43,7 +58,10 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         // The tab is named after the port, which says what is open. A title a device sends is not
         // put in its place: nothing here would tell which plug the tab has open any more.
         this.disableDynamicTitle = true
-        this.subscribeUntilDestroyed(this.destroyed$, () => this.stopWaitingForDevice())
+        this.subscribeUntilDestroyed(this.destroyed$, () => {
+            this.stopWaitingForDevice()
+            this.transfer?.cancel()
+        })
     }
 
     ngOnInit () {
@@ -124,6 +142,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         // Set before the old session is destroyed: its end may ask for a reconnect right away
         this.reconnecting = new Promise<void>(resolve => { finish = resolve })
         try {
+            // a file on its way does not go over a port that is closing
+            this.transfer?.cancel()
             await this.session?.destroy()
             await super.reconnect()
         } finally {
@@ -237,10 +257,155 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     protected onSessionDestroyed (): void {
         if (this.frontend) {
             // Session was closed abruptly
+            this.transfer?.cancel()
             this.write('\r\n' + colors.black.bgWhite(' SERIAL ') + ` session closed\r\n`)
 
             super.onSessionDestroyed()
             this.waitForGoneDevice()
+        }
+    }
+
+    /**
+     * Sends a file over XMODEM or YMODEM, as U-Boot takes it: with `loadx` for the first, with
+     * `loady` for the second. The device is waited for to ask for the file, and until it does what
+     * is typed still goes to it: the command that has it ask can be typed after the file is picked.
+     * From then on nothing typed goes to the port, that it not land among the bytes of the file.
+     */
+    async sendFile (protocol: XyModemProtocol): Promise<void> {
+        const session = this.session
+        if (!session?.open || this.transfer) {
+            return
+        }
+        const picked = await this.pickFile()
+        if (!picked) {
+            return
+        }
+        const { name, data } = picked
+        if (this.session !== session || !session.open) {
+            // the port closed while the file was picked
+            this.say(this.translate.instant(_('{name} is not sent: the port is closed'), { name }))
+            return
+        }
+
+        const transfer = this.transfer = new SerialFileTransfer(session, protocol, {
+            name,
+            size: data.length,
+            read: async (offset, length) => data.subarray(offset, offset + length),
+        }, () => {
+            this.say(this.translate.instant(_('Keys are not sent while the file goes')))
+        })
+        this.subscribeUntilDestroyed(transfer.progress, progress => {
+            // the news comes from outside Angular: the toolbar is told about it from inside. The speed
+            // is told here too, of the moment: read off the clock as it were drawn, it would change
+            // between one look of Angular and the next
+            this.zone.run(() => {
+                if (progress.phase === 'sending' && !this.sendingSince) {
+                    this.sendingSince = Date.now()
+                }
+                this.transferProgress = progress
+                this.transferSpeed = this.sendingSince ? progress.sent * 1000 / Math.max(1, Date.now() - this.sendingSince) : 0
+            })
+        })
+        this.say(this.translate.instant(_('Sending {name} by {protocol}: waiting for the device to ask for it'), { name, protocol: protocolLabel(protocol) }))
+        const end = await transfer.run()
+        const said = this.howItEnded(end, name)
+        this.zone.run(() => {
+            if (this.transfer === transfer) {
+                this.transfer = null
+                this.transferProgress = null
+                this.transferSpeed = 0
+                this.sendingSince = 0
+            }
+            this.say(said.message)
+        })
+        if (said.farFromHere) {
+            this.showDesktopNotification(name, said.message)
+        }
+    }
+
+    /**
+     * The file the user picks, read whole. Null when nothing is picked, or when what was the matter
+     * with it is said: a file too large for the memory it would be held in, or one that cannot be read.
+     */
+    private async pickFile (): Promise<{ name: string, data: Buffer }|null> {
+        const t = (text: string, params: object = {}) => this.translate.instant(text, params)
+        // not put in the list of the app's file transfers: how the sending goes is shown in the toolbar
+        const chosen = await this.platform.startUpload({ multiple: false, quiet: true }).catch((e: unknown) => {
+            this.notifications.error(t(_('The file to send could not be chosen')), e instanceof Error ? e.message : String(e))
+            return null
+        })
+        if (!chosen) {
+            return null
+        }
+        const upload = chosen[0]
+        // nothing was picked
+        if (!upload) {
+            return null
+        }
+        const name = upload.getName()
+        try {
+            if (upload.getSize() > MAX_TRANSFER_BYTES) {
+                this.say(t(_('{name} has more than {limit} bytes: it is too large to be sent here'), { name, limit: MAX_TRANSFER_BYTES }))
+                return null
+            }
+            return { name, data: Buffer.from(await upload.readAll()) }
+        } catch (e) {
+            this.say(t(_('Cannot read {name}'), { name }) + ': ' + (e instanceof Error ? e.message : String(e)))
+            return null
+        } finally {
+            upload.close()
+        }
+    }
+
+    /** Ends the sending where it stands */
+    cancelTransfer (): void {
+        this.transfer?.cancel()
+    }
+
+    /** How much of the file the device has acknowledged, in percent */
+    get transferPercent (): number {
+        const progress = this.transferProgress
+        if (!progress) {
+            return 0
+        }
+        return progress.phase === 'done' ? 100 : progress.total ? Math.floor(100 * progress.sent / progress.total) : 0
+    }
+
+    /**
+     * What is said in the terminal of how the sending ended, and whether the user may have gone
+     * elsewhere meanwhile, as after waiting for a device that never asked.
+     */
+    private howItEnded (end: XyModemEnd, name: string): { message: string, farFromHere: boolean } {
+        const t = (text: string, params: object = {}) => this.translate.instant(text, params)
+        switch (end.outcome) {
+            case 'sent': {
+                const seconds = this.sendingSince ? (Date.now() - this.sendingSince) / 1000 : 0
+                return { message: t(_('{name} sent in {seconds} s'), { name, seconds: Math.round(seconds * 10) / 10 }), farFromHere: true }
+            }
+            case 'cancelled':
+                return { message: t(_('Sending {name} was cancelled'), { name }), farFromHere: false }
+            case 'refused':
+                return { message: t(_('The device refused {name}'), { name }), farFromHere: true }
+            case 'unanswered':
+                if (end.block < 0) {
+                    return { message: t(_('The device did not acknowledge the end of {name}'), { name }), farFromHere: true }
+                }
+                if (end.block === 0) {
+                    return { message: t(_('The device did not acknowledge the header of {name}'), { name }), farFromHere: true }
+                }
+                return { message: t(_('The device did not acknowledge block {block} of {name}'), { block: end.block, name }), farFromHere: true }
+            case 'not started':
+                return { message: t(_('The device did not ask for {name} in {minutes} min'), { name, minutes: Math.round(end.waitedMs / 60_000) }), farFromHere: true }
+            case 'failed':
+                return { message: t(_('Cannot send {name}'), { name }) + ': ' + end.error.message, farFromHere: true }
+        }
+    }
+
+    /** Says something of the port in the terminal, as the port's own messages are said */
+    private say (message: string): void {
+        // the tab may have been closed while the file went
+        if (this.frontend) {
+            this.write(`\r\n${colors.black.bgWhite(' Serial ')} ${message}\r\n`)
         }
     }
 

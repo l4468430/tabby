@@ -115,6 +115,8 @@ export abstract class FileUpload extends FileTransfer {
 
 export interface FileUploadOptions {
     multiple: boolean
+    /** The upload does not go in the list of file transfers: what it is made for shows how it goes itself */
+    quiet?: boolean
 }
 
 export class DirectoryUpload {

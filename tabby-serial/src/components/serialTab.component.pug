@@ -10,7 +10,7 @@ terminal-toolbar([tab]='this')
         | {{ waitingText }}
         a.ms-2((click)='stopWaitingForDevice()', translate) Cancel
 
-    button.btn.btn-sm.btn-link.me-3((click)='changeBaudRate()', *ngIf='session && session.open && hostApp.platform !== Platform.Web')
+    button.btn.btn-sm.btn-link.me-3((click)='changeBaudRate()', *ngIf='session && session.open && hostApp.platform !== Platform.Web', [disabled]='!!transfer')
         span(translate) Change baud rate
 
     button.btn.btn-sm.btn-link.me-2(
@@ -31,19 +31,49 @@ terminal-toolbar([tab]='this')
         (click)='toggleDTR()',
         *ngIf='session && session.open && hostApp.platform !== Platform.Web',
         [class.btn-info]='session.dtr',
+        [disabled]='!!transfer',
         [ngbTooltip]='"Data Terminal Ready: many devices reset when it drops"|translate'
     ) DTR
     button.btn.btn-sm.btn-link.me-2(
         (click)='toggleRTS()',
         *ngIf='session && session.open && hostApp.platform !== Platform.Web',
         [class.btn-info]='session.rts',
+        [disabled]='!!transfer',
         [ngbTooltip]='"Request To Send"|translate'
     ) RTS
     button.btn.btn-sm.btn-link.me-3(
         (click)='sendBreak()',
         *ngIf='session && session.open && hostApp.platform !== Platform.Web',
+        [disabled]='!!transfer',
         [ngbTooltip]='"Hold the Break line for a moment; many devices take it as a reset signal"|translate'
     ) Break
+
+    // the menu while nothing is sent; its place is taken by how the sending goes while one is
+    .d-inline-block.me-3(
+        ngbDropdown,
+        container='body',
+        *ngIf='session && session.open && !transfer'
+    )
+        button.btn.btn-sm.btn-link(
+            ngbDropdownToggle,
+            [ngbTooltip]='"Send a file with XMODEM or YMODEM, as U-Boot takes it with loadx and loady"|translate'
+        )
+            i.fas.fa-file-export
+            span.ms-1(translate) Send file
+        div(ngbDropdownMenu)
+            button.dropdown-item((click)='sendFile("xmodem")')
+                | XMODEM
+                span.text-muted.ms-2 U-Boot: loadx
+            button.dropdown-item((click)='sendFile("ymodem")')
+                | YMODEM
+                span.text-muted.ms-2 U-Boot: loady
+
+    .transfer.me-3(*ngIf='transfer')
+        span.me-2(*ngIf='transferProgress?.phase === "waiting"', translate) Waiting for the device to ask for the file…
+        span.me-2.text-nowrap(*ngIf='transferProgress?.phase !== "waiting"') {{ transferPercent }}% · {{ transferSpeed | filesize }}/s
+        .progress(*ngIf='transferProgress?.phase !== "waiting"')
+            .progress-bar([style.width.%]='transferPercent')
+        a.ms-2((click)='cancelTransfer()', translate) Cancel
 
     button.btn.btn-sm.btn-link.me-2((click)='disconnect()', *ngIf='session && session.open')
         i.fas.fa-times
