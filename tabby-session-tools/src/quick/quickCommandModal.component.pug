@@ -63,8 +63,17 @@
             min='0',
             step='50',
             style='max-width: 10rem',
-            [(ngModel)]='lineDelayMs'
+            [(ngModel)]='lineDelayMs',
+            [disabled]='usePauses'
         )
+
+    // offered for a command recorded with the pauses between its lines, and only while it still has as many lines
+    .mb-3.ms-4(*ngIf='lineByLine && pauses.length')
+        .form-check.mb-1
+            input.form-check-input#quick-keep-pauses(type='checkbox', [(ngModel)]='keepPauses', [disabled]='!pausesFit')
+            label.form-check-label(for='quick-keep-pauses', translate) Keep the pauses as recorded
+        small.d-block.text-muted.ms-4 {{ pausesText }}
+        small.d-block.text-warning.ms-4(*ngIf='!pausesFit', translate) The command has not as many lines as were recorded: the delay between lines is used
 
     .mb-2(*ngIf='allowDestination')
         label.form-label(translate) Save to

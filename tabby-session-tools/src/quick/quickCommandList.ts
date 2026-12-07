@@ -22,6 +22,7 @@ export function quickCommandKey (command: QuickCommand): string {
         command.group ?? '',
         !!command.lineByLine,
         command.lineDelayMs ?? null,
+        command.linePauses ?? null,
         command.scope ?? '',
     ])
 }

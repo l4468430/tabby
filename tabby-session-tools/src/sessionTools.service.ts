@@ -455,7 +455,7 @@ export class SessionToolsService {
         if (!payloads.length) {
             return
         }
-        const delays = quickCommandDelays(payloads, lineByLine, command.lineDelayMs)
+        const delays = quickCommandDelays(payloads, lineByLine, command.lineDelayMs, command.linePauses)
         this.deliverPayloads(targets, payloads, delays)
     }
 
@@ -537,6 +537,7 @@ export class SessionToolsService {
             addNewLine: true,
             lineByLine: result.lineByLine,
             lineDelayMs: result.lineDelayMs,
+            linePauses: result.pauses,
         })
     }
 
@@ -615,6 +616,7 @@ export class SessionToolsService {
             group: initial?.group,
             lineByLine: initial?.lineByLine,
             lineDelayMs: initial?.lineDelayMs,
+            linePauses: initial?.linePauses,
             scope: initial?.scope,
         }, {
             title: _('Save as quick command'),

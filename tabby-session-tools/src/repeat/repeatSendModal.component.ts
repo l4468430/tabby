@@ -2,7 +2,7 @@ import { Component, ElementRef, Input, OnInit, ViewChild } from '@angular/core'
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap'
 
 import type { QuickCommand } from '../api'
-import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, suggestedQuickCommandName } from '../quick/quickSend'
+import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizedPauses, pausesFit, suggestedQuickCommandName } from '../quick/quickSend'
 import { DEFAULT_REPEAT_QUIET_MS, MIN_REPEAT_INTERVAL_MS } from './repeatSender'
 
 export interface RepeatSendModalResult {
@@ -16,6 +16,8 @@ export interface RepeatSendModalResult {
     addNewLine: boolean
     lineByLine: boolean
     lineDelayMs: number
+    /** The pauses between the lines as the quick command picked recorded them, when they fit its text */
+    linePauses?: number[]
 }
 
 /** Configures a per-session repeated send timer */
@@ -39,6 +41,8 @@ export class RepeatSendModalComponent implements OnInit {
     addNewLine = true
     lineByLine = false
     lineDelayMs = DEFAULT_QUICK_LINE_DELAY_MS
+    /** The pauses between the lines of the quick command picked, as it recorded them */
+    private pickedPauses: number[] = []
 
     constructor (private modal: NgbActiveModal) { }
 
@@ -77,6 +81,7 @@ export class RepeatSendModalComponent implements OnInit {
         this.lineDelayMs = typeof command.lineDelayMs === 'number' && Number.isFinite(command.lineDelayMs) && command.lineDelayMs >= 0
             ? Math.round(command.lineDelayMs)
             : DEFAULT_QUICK_LINE_DELAY_MS
+        this.pickedPauses = normalizedPauses(command.linePauses) ?? []
     }
 
     onFormKeydown (event: KeyboardEvent): void {
@@ -97,6 +102,8 @@ export class RepeatSendModalComponent implements OnInit {
         const label = chosen && chosen.command === this.text && this.label.trim()
             ? this.label.trim()
             : suggestedQuickCommandName(this.text) || this.text.trim()
+        // the pauses as recorded go along only while the text still has as many lines as they are for
+        const linePauses = pausesFit({ command: this.text, lineByLine: this.lineByLine, linePauses: this.pickedPauses }) ? this.pickedPauses : undefined
         this.modal.close({
             text: this.text,
             label,
@@ -110,6 +117,7 @@ export class RepeatSendModalComponent implements OnInit {
             lineDelayMs: Number.isFinite(this.lineDelayMs) && this.lineDelayMs >= 0
                 ? Math.round(this.lineDelayMs)
                 : DEFAULT_QUICK_LINE_DELAY_MS,
+            linePauses,
         } as RepeatSendModalResult)
     }
 

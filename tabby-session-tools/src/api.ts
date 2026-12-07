@@ -84,6 +84,11 @@ export interface QuickCommand {
     lineByLine?: boolean
     /** Milliseconds to wait between lines when sending line by line */
     lineDelayMs?: number
+    /**
+     * The pauses between the lines as they were recorded, one after each line but the last, in
+     * milliseconds. Sent line by line, the command waits these rather than `lineDelayMs`.
+     */
+    linePauses?: number[]
     /** Where the command goes: the current pane, the broadcast sessions, or every tab */
     scope?: ComposeSendScope
 }

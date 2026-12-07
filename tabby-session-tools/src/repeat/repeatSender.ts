@@ -26,6 +26,8 @@ export interface RepeatSendConfig {
     addNewLine: boolean
     lineByLine: boolean
     lineDelayMs: number
+    /** The pauses between the lines as they were recorded, waited rather than `lineDelayMs` when they are one fewer than the lines */
+    linePauses?: number[]
 }
 
 export interface RepeatSendState {
@@ -76,7 +78,7 @@ export class RepeatSender {
             : DEFAULT_QUICK_LINE_DELAY_MS
         this.config = { ...config, intervalMs, maxRuns, quietMs, lineDelayMs }
         this.payloads = quickCommandPayloads(this.config.text, this.config.addNewLine, this.config.lineByLine)
-        const cumulative = quickCommandDelays(this.payloads, this.config.lineByLine, this.config.lineDelayMs)
+        const cumulative = quickCommandDelays(this.payloads, this.config.lineByLine, this.config.lineDelayMs, this.config.linePauses)
         this.stepDelays = cumulative.map((ms, index) => (index === 0 ? 0 : Math.max(0, ms - cumulative[index - 1])))
     }
 

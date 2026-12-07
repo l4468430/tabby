@@ -12,7 +12,7 @@ import { HotkeyPresetModalComponent } from '../hotkeyPresetModal.component'
 import { hasPresetBackup, undoPreset } from '../hotkeyPreset'
 import { buildLogFilePath, LogFileNameContext } from '../logging/logFileName'
 import { formatTimestamp } from '../logging/timestamp'
-import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand } from '../quick/quickSend'
+import { DEFAULT_QUICK_LINE_DELAY_MS, isMultiLineCommand, normalizeQuickCommand, pausesFit } from '../quick/quickSend'
 import { askQuickCommand } from '../quick/quickCommandEditor'
 import { moveAt } from '../quick/quickCommandList'
 import { DEFAULT_TRIGGER_COOLDOWN_MS, normalizeTriggerRule, triggerRuleEnabled } from '../triggers/triggerEngine'
@@ -427,6 +427,8 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         if (command.lineByLine) {
             Reflect.deleteProperty(command, 'lineByLine')
             Reflect.deleteProperty(command, 'lineDelayMs')
+            // the pauses as recorded are waited between the lines, or not at all
+            Reflect.deleteProperty(command, 'linePauses')
         } else {
             command.lineByLine = true
             command.lineDelayMs ??= DEFAULT_QUICK_LINE_DELAY_MS
@@ -446,8 +448,12 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
             parts.push(this.translate.instant(_('{count} lines'), { count }))
         }
         if (command.lineByLine) {
-            const delay = command.lineDelayMs ?? DEFAULT_QUICK_LINE_DELAY_MS
-            parts.push(this.translate.instant(_('Line by line · {ms} ms'), { ms: delay }))
+            if (pausesFit(command)) {
+                parts.push(this.translate.instant(_('Line by line · pauses as recorded')))
+            } else {
+                const delay = command.lineDelayMs ?? DEFAULT_QUICK_LINE_DELAY_MS
+                parts.push(this.translate.instant(_('Line by line · {ms} ms'), { ms: delay }))
+            }
         }
         if (command.scope === 'broadcast') {
             parts.push(this.translate.instant(_('Broadcast sessions')))

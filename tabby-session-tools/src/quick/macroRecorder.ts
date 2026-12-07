@@ -9,10 +9,14 @@ export interface MacroRecorderCallbacks {
     isPasswordPrompt?: () => boolean
     /** Returns true when a full-screen alternate-screen app (vim, top, etc.) is active */
     isAlternateScreen?: () => boolean
+    /** The time in milliseconds; the clock of the system unless given */
+    now?: () => number
 }
 
 export interface MacroRecordingResult {
     commands: string[]
+    /** The pause after each command but the last, as typed: from the Enter that sent one to the Enter that sent the next */
+    pauses: number[]
     commandText: string
     lineByLine: boolean
     lineDelayMs: number
@@ -33,6 +37,9 @@ export class MacroRecorder {
     private pending = ''
     private dirty = false
     private commands: string[] = []
+    /** When the Enter was pressed that sent the last command recorded */
+    private enteredAt?: number
+    private pauses: number[] = []
 
     constructor (private callbacks: MacroRecorderCallbacks = {}) { }
 
@@ -49,16 +56,22 @@ export class MacroRecorder {
         this.pending = ''
         this.dirty = false
         this.commands = []
+        this.enteredAt = undefined
+        this.pauses = []
     }
 
     stop (): MacroRecordingResult {
         this.recording = false
         const commands = [...this.commands]
+        const pauses = [...this.pauses]
         this.pending = ''
         this.dirty = false
         this.commands = []
+        this.enteredAt = undefined
+        this.pauses = []
         return {
             commands,
+            pauses,
             commandText: commands.join('\n'),
             lineByLine: commands.length > 1,
             lineDelayMs: DEFAULT_QUICK_LINE_DELAY_MS,
@@ -70,6 +83,8 @@ export class MacroRecorder {
         this.pending = ''
         this.dirty = false
         this.commands = []
+        this.enteredAt = undefined
+        this.pauses = []
     }
 
     /** Feeds raw UTF-8 terminal input; returns any commands committed by Enter in this chunk */
@@ -96,6 +111,7 @@ export class MacroRecorder {
                 if (line) {
                     this.commands.push(line)
                     added.push(line)
+                    this.noteEnter()
                 }
                 continue
             }
@@ -134,5 +150,17 @@ export class MacroRecorder {
             this.pending += char
         }
         return added
+    }
+
+    /**
+     * Notes that a command was sent now. The time since the one before it is the pause between the
+     * two, kept for the replay: a device is given as long to answer as it was given when typed.
+     */
+    private noteEnter (): void {
+        const now = this.callbacks.now?.() ?? Date.now()
+        if (this.enteredAt !== undefined) {
+            this.pauses.push(Math.max(0, now - this.enteredAt))
+        }
+        this.enteredAt = now
     }
 }

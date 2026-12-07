@@ -32,12 +32,38 @@ export function quickCommandPayloads (text: string, addNewLine: boolean, lineByL
     return nonEmpty.map((line, index) => line + (index < nonEmpty.length - 1 ? '\r' : tail))
 }
 
-/** How long to wait before each payload when sending a quick command, in milliseconds */
-export function quickCommandDelays (payloads: string[], lineByLine: boolean, lineDelayMs?: number): number[] {
+/** The pauses as a quick command keeps them: whole milliseconds; undefined unless every one is a number, none below 0 */
+export function normalizedPauses (pauses: unknown): number[] | undefined {
+    if (!Array.isArray(pauses) || !pauses.every(pause => typeof pause === 'number' && Number.isFinite(pause) && pause >= 0)) {
+        return undefined
+    }
+    return (pauses as number[]).map(pause => Math.round(pause))
+}
+
+/**
+ * How long to wait before each payload when sending a quick command, in milliseconds. Sent line by
+ * line with the pauses as recorded, one after each line but the last, each line waits for the one
+ * that followed the line before it; otherwise for the same delay after every line.
+ */
+export function quickCommandDelays (payloads: string[], lineByLine: boolean, lineDelayMs?: number, pauses?: number[]): number[] {
+    const recorded = lineByLine ? normalizedPauses(pauses) : undefined
+    if (recorded && recorded.length === payloads.length - 1) {
+        let at = 0
+        return payloads.map((_, index) => index === 0 ? 0 : (at += recorded[index - 1]))
+    }
     const delay = typeof lineDelayMs === 'number' && Number.isFinite(lineDelayMs) && lineDelayMs >= 0
         ? lineDelayMs
         : DEFAULT_QUICK_LINE_DELAY_MS
     return composeDelays(payloads, lineByLine, delay)
+}
+
+/** Whether a quick command, sent line by line, waits the pauses as recorded: it has one fewer line than pauses */
+export function pausesFit (command: Pick<QuickCommand, 'command' | 'lineByLine' | 'linePauses'>): boolean {
+    if (!command.lineByLine || !command.linePauses?.length) {
+        return false
+    }
+    const lines = command.command.replace(/\r\n?/g, '\n').split('\n').filter(line => line.trim()).length
+    return command.linePauses.length === lines - 1
 }
 
 /** A single-line summary of a (possibly multi-line) command for menus and lists */
@@ -135,6 +161,10 @@ export function normalizeQuickCommand (raw: unknown): QuickCommand | null {
     }
     if (typeof item.lineDelayMs === 'number' && Number.isFinite(item.lineDelayMs) && item.lineDelayMs >= 0) {
         command.lineDelayMs = Math.round(item.lineDelayMs)
+    }
+    const pauses = normalizedPauses(item.linePauses)
+    if (pauses?.length) {
+        command.linePauses = pauses
     }
     if (typeof item.scope === 'string' && (VALID_SCOPES as readonly string[]).includes(item.scope)) {
         const scope = item.scope as ComposeSendScope
