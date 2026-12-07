@@ -73,7 +73,8 @@ export abstract class ProfileProvider<P extends Profile> {
 
     abstract getBuiltinProfiles (): Promise<PartialProfile<P>[]>
 
-    abstract getNewTabParameters (profile: P): Promise<NewTabParameters<BaseTabComponent>>
+    /** What a new tab of the profile is opened with; null when the user backs out of what was asked for it, and nothing is opened */
+    abstract getNewTabParameters (profile: P): Promise<NewTabParameters<BaseTabComponent>|null>
 
     getSuggestedName (profile: PartialProfile<P>): string|null {
         return null

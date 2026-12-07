@@ -88,7 +88,8 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         ]
     }
 
-    async getNewTabParameters (profile: SerialProfile): Promise<NewTabParameters<SerialTabComponent>> {
+    /** Null when the user backs out of the port or the rate asked for: nothing is opened then */
+    async getNewTabParameters (profile: SerialProfile): Promise<NewTabParameters<SerialTabComponent>|null> {
         // No device set: ask. The web build picks its own port when the session starts.
         const askForPort = !profile.options.port && this.hostApp.platform !== Platform.Web
         if (askForPort || !profile.options.baudrate) {
@@ -99,16 +100,21 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             const ports = await this.serial.listPorts()
             if (!ports.length) {
                 this.notifications.error(this.translate.instant('No serial ports found'))
-                throw new Error('No serial ports found')
+                return null
             }
-            profile.options.port = ports.length === 1 ? ports[0].name : await this.selector.show(
+            const port = ports.length === 1 ? ports[0].name : await this.selector.show(
                 this.translate.instant('Select a serial port'),
                 ports.map(p => ({
                     name: p.name,
                     description: p.description,
                     result: p.name,
                 })),
-            )
+            ).catch(() => null)
+            // the list was dismissed
+            if (!port) {
+                return null
+            }
+            profile.options.port = port
         }
 
         // Fall back to the rate this port was last opened with before asking
@@ -117,7 +123,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             const rate = await pickBaudRate(this.selector, this.translate)
             if (rate === null) {
                 // the list was dismissed, or what was typed into it is no rate
-                throw new Error('No baud rate chosen')
+                return null
             }
             profile.options.baudrate = rate
         }
