@@ -93,6 +93,25 @@ div
 
     .form-line(*ngIf='cfg.log.enabled')
         .header
+            .title(translate) Keep logs for
+            .description(translate) Days since a log was last written. Older ones are removed when the app starts. 0 keeps them all.
+        .input-group
+            input.form-control(
+                type='number',
+                min='0',
+                [(ngModel)]='cfg.log.retentionDays',
+                (ngModelChange)='save()'
+            )
+            span.input-group-text(translate) days
+            button.btn.btn-outline-secondary(
+                type='button',
+                [disabled]='pruneBusy || !(cfg.log.retentionDays > 0)',
+                (click)='pruneLogsNow()',
+                translate
+            ) Remove old logs now
+
+    .form-line(*ngIf='cfg.log.enabled')
+        .header
             .title(translate) Timestamp every line
             .description(
                 translate='Format: {format}',

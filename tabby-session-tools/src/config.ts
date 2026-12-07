@@ -14,6 +14,7 @@ export class SessionToolsConfigProvider extends ConfigProvider {
                 logInput: false,
                 rotation: 'none',
                 maxSizeMB: 10,
+                retentionDays: 0,
             },
             timestamp: {
                 format: 'YYYY-MM-DD HH:mm:ss',

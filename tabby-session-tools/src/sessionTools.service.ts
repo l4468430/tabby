@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
 import * as path from 'path'
-import { Observable, Subject, Subscription, fromEvent } from 'rxjs'
+import { Observable, Subject, Subscription, fromEvent, first } from 'rxjs'
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import {
     AppService,
@@ -57,6 +57,7 @@ import { TriggerEngine, triggerRuleActive } from './triggers/triggerEngine'
 import { AiBridgeService } from './ai/aiBridge.service'
 import { LogViewerTabComponent } from './logViewer/logViewerTab.component'
 import { buildLogFilePath, logFileNameContextFromProfile, patternVariesByTime, resolveLogDirectory, rotatedLogFilePath, suffixedLogFilePath } from './logging/logFileName'
+import { pruneLogs, PruneLogsResult } from './logging/logRetention'
 import { MemoryStorage } from './compose/composeHistory'
 import { formatTimestamp } from './logging/timestamp'
 import { compileHighlightRules, highlightLine } from './processing/highlight'
@@ -70,6 +71,8 @@ const QUICK_INPUTS_KEY = 'sessionTools.quickCommandInputs'
 const COMMAND_HISTORY_KEY = 'sessionTools.commandHistory'
 /** How long the output must have come to rest for the prompt to be made out, in milliseconds */
 const SUGGEST_REST_MS = 150
+/** How often the logs older than the retention setting keeps are looked for while the app goes on */
+const LOG_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000
 
 /** window.localStorage, which refuses to work in a few setups; failing to persist must never break the app */
 class LocalStorage {
@@ -199,6 +202,8 @@ export class SessionToolsService {
         // for the status bar: the lock keys, as the keyboard reports them
         document.addEventListener('keydown', this.trackLockKeys)
         document.addEventListener('keyup', this.trackLockKeys)
+        // the logs older than the retention setting keeps are removed once the app is up
+        this.scheduleLogPruning()
     }
 
     private readonly trackLockKeys = (event: KeyboardEvent): void => {
@@ -1244,6 +1249,36 @@ export class SessionToolsService {
 
     openLogFolder (tab: BaseTerminalTabComponent<any>): void {
         this.platform.openPath(this.getLogDirectory(tab))
+    }
+
+    /**
+     * Removes the logs older than the retention setting keeps, in the directory of the logs.
+     * The files loggers are writing now stay, however old they look. Says what went and what would
+     * not; nothing is removed while the setting says 0 days.
+     */
+    async pruneLogs (): Promise<PruneLogsResult> {
+        const settings = this.tools.log
+        const open = [...this.states.values()]
+            .map(state => state.middleware?.logFilePath)
+            .filter((file): file is string => !!file)
+        const result = await pruneLogs({ directory: resolveLogDirectory(settings.directory), days: settings.retentionDays, open })
+        if (result.removed.length || result.errors.length) {
+            this.logger.info(`Logs older than ${settings.retentionDays} days: ${result.removed.length} removed, ${result.errors.length} would not go`)
+        }
+        return result
+    }
+
+    /** Looks for such logs once the app is up, and each day for as long as it goes on */
+    private scheduleLogPruning (): void {
+        const look = () => {
+            this.pruneLogs().catch(error => this.logger.warn('The old logs could not be removed', error))
+        }
+        // said whenever it is asked, after the app came up as before it
+        this.app.ready$.pipe(first()).subscribe(() => {
+            look()
+            // for as long as the app goes on: the service is not ended before it
+            setInterval(look, LOG_PRUNE_INTERVAL_MS)
+        })
     }
 
     /** Opens the file the tab's session is being recorded to in its default program */

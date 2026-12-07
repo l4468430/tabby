@@ -25,6 +25,11 @@ export interface SessionLogConfig {
     rotation: LogRotation
     /** Size at which a file is closed and the next one started, in megabytes (rotation `size`) */
     maxSizeMB: number
+    /**
+     * Days a log file is kept since it was last written; 0 keeps them all. Those older are removed
+     * when the app starts, and when asked for from the settings.
+     */
+    retentionDays: number
 }
 
 export interface TimestampConfig {

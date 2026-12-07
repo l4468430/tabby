@@ -172,6 +172,35 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         this.config.save()
     }
 
+    /** Whether the old logs are being removed right now, so that it is not asked for twice at once */
+    pruneBusy = false
+
+    /** Removes the logs the retention setting says are too old, now, and says how many went */
+    async pruneLogsNow (): Promise<void> {
+        if (this.pruneBusy) {
+            return
+        }
+        this.pruneBusy = true
+        try {
+            const days = this.cfg.log.retentionDays
+            if (!(days > 0)) {
+                this.notifications.notice(this.translate.instant(_('Logs are kept for good: the retention is 0 days.')))
+                return
+            }
+            const result = await this.sessionTools.pruneLogs()
+            if (result.errors.length) {
+                this.notifications.error(this.translate.instant(_('{count} files could not be removed'), { count: result.errors.length }), result.errors.map(e => e.file).join('\n'))
+            }
+            if (result.removed.length) {
+                this.notifications.notice(this.translate.instant(_('Removed {count} old logs'), { count: result.removed.length }))
+            } else if (!result.errors.length) {
+                this.notifications.notice(this.translate.instant(_('No log is older than {days} days'), { days }))
+            }
+        } finally {
+            this.pruneBusy = false
+        }
+    }
+
     /** Shows the list of Xshell keys and what binding them would change */
     async showHotkeyPreset (): Promise<void> {
         await this.ngbModal.open(HotkeyPresetModalComponent, { size: 'lg' }).result.catch(() => false)
