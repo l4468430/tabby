@@ -31,6 +31,8 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 
 ----
 
+> **This is a fork of Tabby** with additions for embedded and serial work: session tools, more in the serial terminal, a find dialog after Xshell's. See [What this fork adds](#what-this-fork-adds).
+
 [**Tabby**](https://tabby.sh) (formerly **Terminus**) is a highly configurable terminal emulator, SSH and serial client for Windows, macOS and Linux
 
 * Integrated SSH and Telnet client and connection manager
@@ -49,6 +51,7 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 
 # Contents <!-- omit in toc -->
 
+- [What this fork adds](#what-this-fork-adds)
 - [What Tabby is and isn't](#what-tabby-is-and-isnt)
 - [Terminal features](#terminal-features)
 - [SSH Client](#ssh-client)
@@ -57,6 +60,89 @@ This README is also available in: <a  href="./README.es-ES.md">:es: Spanish</a> 
 - [Plugins](#plugins)
 - [Themes](#themes)
 - [Contributing](#contributing)
+
+<a name="fork"></a>
+# What this fork adds
+
+This is a fork of [Tabby](https://github.com/Eugeny/tabby) with additions for the day's work on embedded devices and remote hosts. They are in the `master-dev` branch; the rest of this README describes Tabby itself.
+
+The pictures are of the app as it runs, with its interface in English; the [Chinese README](./README.zh-CN.md#本分支新增的功能) has the same ones in Chinese. What a device prints in them is sample text, let into a serial session as a device would send it.
+
+![A terminal, with the compose bar under it, the quick commands docked on the right and the status bar](docs/fork/en-US/overview.png)
+
+## Session tools
+
+One page of the settings, and tools that every profile can also set for itself:
+
+* **Session log**: what a session prints goes into a file, with a timestamp on every line if wanted. The file's name takes variables, and Xshell's `%n`. Logs are split per connection, per day or by size, kept for a number of days, and what is typed can be recorded too.
+* **Timestamps**: a timestamp on every line in the terminal, in a format of its own.
+* **Compose bar**: an input box under every terminal pane. Enter sends, Shift+Enter starts a new line, and Up and Down browse what was sent before. A button chooses where the text goes: this pane, the broadcast sessions or every tab. Several lines can go out one by one, with a pause between them. The history of what was sent can be kept across restarts, shared by all sessions or kept per profile.
+* **Quick commands**: texts sent often, in a bar under each pane, in the toolbar menu, in the command palette and in the right-click menu. They are grouped, can ask for a value when run (`${name}`), and a profile can have its own. A panel lists them, floating or docked to a side of the window. Commands typed in a row can be recorded as one, pauses included.
+* **Repeat send**: a command sent again and again at an interval, to this tab only, until it is stopped in the status bar.
+* **Keyword highlighting**: keywords or regular expressions, colored in every line of output.
+* **Inline suggestions**: the rest of a command from the command history is suggested in gray as it is typed; → or End takes it.
+* **Command history**: every line finished with Enter is kept, with its time and session, and can be run again from the list a hotkey opens.
+* **Notes** on a profile, shown under its tab's title.
+* **Auto reconnect**, with a notification when the connection is back.
+* **Keyboard shortcuts**: an Xshell shortcut scheme, which binds in Tabby the keys Xshell uses (Alt-N for a new session, Alt-O to open one, Alt-C to disconnect, Ctrl-Shift-R to reconnect…), to confirm from a list and to undo.
+
+## Output triggers
+
+![The settings of the session tools: quick commands and two output triggers](docs/fork/en-US/session-tools.png)
+
+A rule matches what a session prints, as text or a regular expression, and sends a reply or shows a notice: a key when the device asks `Hit any key to stop autoboot`, a warning on `Kernel panic`. Each rule has a cooldown, and can fire once per connection. A pattern that will not work is said so under its rule.
+
+## Session logs in a viewer
+
+![The log of a serial session in its own tab, with timestamps, searched for mmc](docs/fork/en-US/log-viewer.png)
+
+The log of a session opens in a tab of its own, timestamps and all, and is searched with the find dialog. A Log menu on the tab's header starts and stops the recording.
+
+## AI terminal bridge (MCP)
+
+![The settings of the AI terminal bridge: the server running on port 18423, access and confirmation](docs/fork/en-US/ai-bridge.png)
+
+A local MCP server on `127.0.0.1` lets an AI client work in the terminals: it can list the sessions, read the screen and the output, search and wait for text, run commands, send input and keys, and set DTR, RTS and Break of a serial port. Each tab's access is its own (off, read-only, or read and execute), commands can be asked about first, a token can be required, and every call is written to an audit log. The settings page copies the configuration for the client.
+
+## Serial terminal
+
+![A serial tab on COM1 with its toolbar, and the menu of sending a file open](docs/fork/en-US/serial.png)
+
+* Any baud rate, changed while the port is open. The rate a port was last opened with is remembered.
+* Local echo, and buttons for DTR, RTS and Break.
+* A tab named after its port, `COM1 @ 115200`.
+* A file sent over the port with XMODEM or YMODEM, as U-Boot takes it with `loadx` and `loady`.
+* An open failure is explained, and a port in use is told from one denied.
+* When a device is unplugged, the tab waits for it and is connected again when it is back.
+
+## Find dialog
+
+![The find dialog over the log of a device booting, with every error lit](docs/fork/en-US/find.png)
+
+After Xshell's, in place of the search bar. It searches the current tab or all of them, downwards or upwards, for text or a regular expression, as a whole word or in any case, and wraps around. The matches are lit and counted as the text is typed, across wrapped rows too; F3 and Shift+F3 go to the next one and the previous one. The searches made before are kept in a list. It can be modal, keeping the keyboard until it is closed. It follows the match it is on while the session keeps printing, and stays quick on a stream with no line end in it.
+
+## Reading while it prints
+
+![A terminal scrolled back to its top, with a notice of 24 new lines at the bottom](docs/fork/en-US/scrollback.png)
+
+Scrolled back to read, the view stays where it is while the session goes on printing. The rows printed below are counted in a notice, which goes back down when clicked.
+
+## Settings that can be searched
+
+![The settings with a search for log, and its results](docs/fork/en-US/settings-search.png)
+
+The settings have a search: what is looked for is found in the pages and in what each kind of connection has set, and a result goes to its row. One click on a profile opens its editor, and two open its connection.
+
+## Also in this fork
+
+* A status bar at the bottom of the window, with the session, its log, its encoding and the cursor position.
+* The terminal is cleared from its menu, and by a hotkey where one is set.
+* Ctrl and the wheel zoom the terminal, and the zoom level is kept.
+* Login scripts that survive output split in packets, with delays between the lines. Local shells have login scripts too.
+* The color schemes of macOS Terminal.
+* The interface takes the system's language. The Chinese catalogs, simplified and traditional, are complete.
+* Menus drawn by Chromium follow the theme on Windows.
+* `build-release.bat` and `build-release.sh` make the release on Windows and on Linux; `run.bat` and `run.sh` start Tabby from the sources.
 
 <a name="about"></a>
 

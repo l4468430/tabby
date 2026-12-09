@@ -106,3 +106,7 @@ process.exitCode = failures ? 1 : 0
 - Code run through `page.evaluate` is outside Angular's zone: nothing is redrawn because of it. What a user does with a real click or a key is. After a change made from `page.evaluate`, make a real click before reading what is shown.
 - A click is sent as the mouse moving to the middle of the element and the button going down and up (`Input.dispatchMouseEvent`); a key as `Input.dispatchKeyEvent` going down and up. Pick the element by what it shows, in the language of the interface or in either language, not by its place.
 - `e2e/cdp-lib.mjs` has `prepare(page)`, which opens a terminal tab and waits until its session is up, if none is; `type`, `enter` and `focusTerminal`; and `TAB`, an expression for the terminal tab a compose bar is shown for.
+
+## The pictures of the README
+
+`node e2e/readme-shots.mjs` takes the pictures under `docs/fork/`: one instance per language, `zh-CN` and `en-US`, each started by `e2e/run.mjs` off the screen with a config that has what the pictures show. What is typed is typed for real, and what a device prints is sample text, let into a serial session on `COM1`. The exit code is 0 when every picture was taken. `SHOTS_LANG` names one language only.
