@@ -45,6 +45,39 @@ export class CopyPasteContextMenu extends TabContextMenuItemProvider {
     }
 }
 
+/**
+ * The way to clear the terminal for whoever looks in its menu rather than in the hotkeys: the
+ * hotkey does the same, and on Windows and Linux comes bound to no key.
+ * @hidden
+ */
+@Injectable()
+export class ClearContextMenu extends TabContextMenuItemProvider {
+    // right after Copy and Paste, where what is on the screen is dealt with
+    weight = -9
+
+    constructor (
+        private translate: TranslateService,
+    ) {
+        super()
+    }
+
+    async getItems (tab: BaseTabComponent, tabHeader?: boolean): Promise<MenuItemOptions[]> {
+        if (!(tab instanceof BaseTerminalTabComponent)) {
+            return []
+        }
+        // the menu of a tab's header is of the tab: this is of what the tab shows
+        if (tabHeader) {
+            return []
+        }
+        return [
+            {
+                label: this.translate.instant('Clear terminal'),
+                click: (): void => tab.clearTerminal(),
+            },
+        ]
+    }
+}
+
 /** @hidden */
 @Injectable()
 export class MiscContextMenu extends TabContextMenuItemProvider {

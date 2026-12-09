@@ -332,18 +332,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
                     break
                 }
                 case 'clear':
-                    this.forEachFocusedTerminalPane(tab => {
-                        const tabProfile = tab.profile
-                        const shellType: string = tabProfile.options?.shellType ?? ''
-                        const shellArgs: string[] = tabProfile.options?.args ?? []
-                        if (this.hostApp.platform === Platform.Windows && (shellType === 'powershell' || shellArgs.some(arg => arg.includes('clink')))) {
-                            // Windows PowerShell and cmd(Clink): send Ctrl+L to PTY (natively clears)
-                            tab.sendInput('\x0c')
-                        } else {
-                            // Windows cmd(stock) and macOS/Linux: clear xterm buffer only
-                            tab.frontend?.clear()
-                        }
-                    })
+                    this.forEachFocusedTerminalPane(tab => tab.clearTerminal())
                     break
                 // the zoom level belongs to every terminal at once
                 case 'zoom-in':
@@ -734,6 +723,23 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.notifications.notice(this.translate.instant('Copied'))
         } else {
             this.notifications.error(this.translate.instant('Shell does not support current path detection'))
+        }
+    }
+
+    /**
+     * Clears the terminal, from its menu or with its hotkey. A shell that keeps a picture of the
+     * screen of its own - PowerShell, and cmd with Clink - is asked to clear it itself with Ctrl+L:
+     * the buffer cleared behind its back, it would draw its prompt back where it believes the screen
+     * ends. Every other session - cmd as it comes, a shell over SSH, a serial port - has the buffer
+     * cleared here, and is told nothing.
+     */
+    clearTerminal (): void {
+        const shellType: string = this.profile.options?.shellType ?? ''
+        const shellArgs: string[] = this.profile.options?.args ?? []
+        if (this.hostApp.platform === Platform.Windows && (shellType === 'powershell' || shellArgs.some(arg => arg.includes('clink')))) {
+            this.sendInput('\x0c')
+        } else {
+            this.frontend?.clear()
         }
     }
 

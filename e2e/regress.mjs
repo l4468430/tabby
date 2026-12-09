@@ -84,6 +84,19 @@ const SUITES = [
         env: { TABBY_TEST_MCP_PORT: String(BRIDGE_PORT.bridge) },
     },
     { name: 'status-bar-timer', file: 'status-bar-timer.e2e.mjs', what: 'the status bar reads its entries only while shown, by one timer' },
+    {
+        name: 'clear-terminal',
+        file: 'clear-terminal.e2e.mjs',
+        what: 'clearing the terminal from its menu, with a right click made for real: a shell that clears its own screen is asked to, a serial port has its buffer cleared and is told nothing; and with its hotkey, pressed for real',
+        // the menu on a right click, as Windows has it off by default; and a key for the clearing, which has none on Windows
+        config: yaml(`
+        terminal:
+          rightClick: menu
+        hotkeys:
+          clear:
+            - Ctrl-Shift-K
+    `),
+    },
     { name: 'serial', file: 'serial.e2e.mjs', what: 'the serial plugin on a real COM port: a custom baud rate, local echo, the title, waiting for a device' },
     { name: 'find-typing', file: 'find-while-typing.e2e.mjs', what: 'the find dialog as the text is typed, F3, a match across a wrapped line, whole word' },
     { name: 'quick-commands', file: 'quick-commands-manage.e2e.mjs', what: 'quick commands run, edited, moved and deleted from their menu, in the panel and on the bar', config: quickCommands(['alpha', 'bravo', 'charlie']) },
