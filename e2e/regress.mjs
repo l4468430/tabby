@@ -116,6 +116,16 @@ const SUITES = [
     { name: 'find-dialog', file: 'find-dialog.e2e.mjs', what: 'the find dialog of the terminal: dragged, next under output, focus, where it reopens' },
     { name: 'find-view', file: 'find-from-view.e2e.mjs', what: 'a search starts from what is in view' },
     { name: 'find-history', file: 'find-history.e2e.mjs', what: 'the list of the recent searches of the find dialog' },
+    {
+        name: 'find-stream',
+        file: 'find-stream.e2e.mjs',
+        what: 'a search on a stream with no line end, found more times than are kept, while output keeps coming in: the page keeps answering, the keys are acted on',
+        // a scrollback of seven thousand rows: the stream fills it soon, there is more of it than matches are kept, and rows are let go of at the top while the search is on
+        config: yaml(`
+        terminal:
+          scrollbackLines: 7000
+    `),
+    },
     { name: 'scrollback', file: 'scrollback.e2e.mjs', what: 'scrolling back to read while the terminal keeps printing: the view stays, by wheel, scrollbar, key or selection, and through a resize; it follows again at the bottom or on input; rows printed below the view are counted and said by a notice that goes back down when clicked' },
     { name: 'selector', file: 'selector.e2e.mjs', what: 'the selector popups, as they were' },
     { name: 'status-bar-entries', file: 'status-bar-entries.e2e.mjs', what: 'every entry of the status bar still works, and quickly' },

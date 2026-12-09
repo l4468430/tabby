@@ -53,11 +53,51 @@ export interface SearchMatchPart {
 }
 
 /**
- * A line of text wrapped over more rows than this is looked through row by row, as it used to be.
- * Such a line is a stream that prints no line ends, and joining all of it for every look at the
- * rows in view would cost more than the matches across its rows are worth.
+ * Rows read together at the most. The rows of one line of text, wrapped over several of them, are
+ * read as one line, so that a match carrying over from one row to the next is found. A line
+ * wrapped over more rows than this is read in stretches of this many rows, cut where a row is a
+ * multiple of this, wherever the line began: a stream that prints no line ends for thousands of
+ * rows is not joined whole, and which rows a row is read with is known from the row alone, so the
+ * rows in view are read as the whole buffer was without going back to where the line began.
  */
 export const MAX_WRAPPED_ROWS = 200
+
+/** Rows of the buffer read as one line of text: the row the first of them is on, and them in order */
+export interface RowGroup {
+    start: number
+    lines: SearchLine[]
+}
+
+/**
+ * The groups of rows that lie between `from` and `to`, as the search reads them: the rows of one
+ * line of text together, a line longer than MAX_WRAPPED_ROWS in stretches of that many rows, cut
+ * at the rows that are a multiple of it. A row that goes on from the one before it is read with
+ * the rows of its line that are left above it, back to that cut at the most, and a group is read
+ * whole also where the rows asked for end before it does, so that a match carrying on past them is
+ * found. Each row is read once, and the one after each group once more, to know whether it goes on
+ * from it.
+ */
+export function * rowGroups (buffer: SearchBuffer, from: number, to: number): Generator<RowGroup> {
+    let row = Math.max(0, from)
+    const least = row - row % MAX_WRAPPED_ROWS
+    while (row > least && buffer.getLine(row)?.isWrapped) {
+        row--
+    }
+    let line = buffer.getLine(row)
+    while (line && row < to) {
+        const lines = [line]
+        // where the group ends at the latest: the row after the next cut
+        const most = row - row % MAX_WRAPPED_ROWS + MAX_WRAPPED_ROWS
+        let next = buffer.getLine(row + 1)
+        while (next?.isWrapped && row + lines.length < most) {
+            lines.push(next)
+            next = buffer.getLine(row + lines.length)
+        }
+        yield { start: row, lines }
+        row += lines.length
+        line = next
+    }
+}
 
 /** A position in the buffer: a row and a column */
 export interface SearchPosition {
@@ -134,6 +174,23 @@ export function rowMatches (line: SearchLine, pattern: RegExp, wholeWordOnly: bo
     return matches
 }
 
+/** The index of the last of `starts`, which are in order, that is not above `index`; 0 when all are */
+function rowStartingAtOrBefore (starts: number[], index: number): number {
+    let low = 0
+    let high = starts.length - 1
+    let found = 0
+    while (low <= high) {
+        const middle = (low + high) >> 1
+        if (starts[middle] <= index) {
+            found = middle
+            low = middle + 1
+        } else {
+            high = middle - 1
+        }
+    }
+    return found
+}
+
 /**
  * Where `pattern` is found in a line of text that the terminal shows on `lines`, rows in order: a
  * line of its own, or one wrapped over several rows. A match is given where it starts, with what
@@ -161,7 +218,7 @@ export function lineMatches (lines: SearchLine[], firstRow: number, pattern: Reg
             continue
         }
         const parts: SearchMatchPart[] = []
-        for (let i = 0; i < lines.length && starts[i] < to; i++) {
+        for (let i = rowStartingAtOrBefore(starts, from); i < lines.length && starts[i] < to; i++) {
             const rowFrom = Math.max(from, starts[i])
             const rowTo = Math.min(to, starts[i] + texts[i].length)
             if (rowFrom >= rowTo) {
@@ -183,35 +240,66 @@ export function lineMatches (lines: SearchLine[], firstRow: number, pattern: Reg
 }
 
 /**
- * Every match of the pattern on every line of the buffer, from the top. A line of text is read
- * once, however many rows the terminal wraps it over, and is searched as one line, so that a
- * match that carries over from one of its rows to the next is found. xterm's search addon starts
- * a wrapped line over from its first row for every row of it, which takes a time that grows with
- * the square of the line's length: a log that prints no line ends for a few thousand rows has a
- * search take a minute there.
+ * Every match of the pattern on every line of the buffer, from the top, read in the groups
+ * `rowGroups` gives. xterm's search addon starts a wrapped line over from its first row for every
+ * row of it, which takes a time that grows with the square of the line's length: a log that prints
+ * no line ends for a few thousand rows has a search take a minute there.
  */
 export function scanRows (buffer: SearchBuffer, pattern: RegExp, wholeWordOnly: boolean): Scan {
     const matches: SearchMatch[] = []
-    let row = 0
-    let line = buffer.getLine(0)
-    while (line) {
-        // the rows of one line of text, from its first row on
-        const lines = [line]
-        let next = buffer.getLine(row + 1)
-        while (lines.length < MAX_WRAPPED_ROWS && next?.isWrapped) {
-            lines.push(next)
-            next = buffer.getLine(row + lines.length)
-        }
-        for (const match of lineMatches(lines, row, pattern, wholeWordOnly)) {
+    for (const { start, lines } of rowGroups(buffer, 0, buffer.length)) {
+        for (const match of lineMatches(lines, start, pattern, wholeWordOnly)) {
             if (matches.length >= MAX_MATCHES) {
                 return { matches, complete: false }
             }
             matches.push(match)
         }
-        row += lines.length
-        line = next
     }
     return { matches, complete: true }
+}
+
+/**
+ * What is painted on the rows in view for the parts of the matches there. Parts on one row that
+ * overlap or touch are painted as one. Every part painted is an element of the page, and many
+ * thousands of them at once bring the terminal to a halt: past `limit` pieces, each row is painted
+ * from its first part to its last as one, which is one stretch of colour anyway where matches
+ * come so thick.
+ */
+export function highlightRuns (parts: SearchMatchPart[], limit: number): SearchMatchPart[] {
+    const partsOfRow = new Map<number, SearchMatchPart[]>()
+    for (const part of parts) {
+        const onRow = partsOfRow.get(part.row)
+        if (onRow) {
+            onRow.push(part)
+        } else {
+            partsOfRow.set(part.row, [part])
+        }
+    }
+    const rows = [...partsOfRow.entries()].sort(([a], [b]) => a - b)
+    const fromFirstToLast = (onRow: SearchMatchPart[]): SearchMatchPart => {
+        let col = onRow[0].col
+        let end = col + onRow[0].width
+        for (const part of onRow) {
+            col = Math.min(col, part.col)
+            end = Math.max(end, part.col + part.width)
+        }
+        return { row: onRow[0].row, col, width: end - col }
+    }
+    const joined = (onRow: SearchMatchPart[]): SearchMatchPart[] => {
+        const runs: SearchMatchPart[] = []
+        let run: SearchMatchPart | null = null
+        for (const part of [...onRow].sort((a, b) => a.col - b.col)) {
+            if (run && part.col <= run.col + run.width) {
+                run.width = Math.max(run.width, part.col + part.width - run.col)
+            } else {
+                run = { row: part.row, col: part.col, width: part.width }
+                runs.push(run)
+            }
+        }
+        return runs
+    }
+    const runs = rows.flatMap(([, onRow]) => joined(onRow))
+    return runs.length > limit ? rows.map(([, onRow]) => fromFirstToLast(onRow)) : runs
 }
 
 /** The first match at or after a position; the count of matches when there is none */

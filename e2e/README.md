@@ -2,7 +2,7 @@
 
 These check the app as a user sees it. Each suite starts the app once, with a profile of its own and its window kept out of sight (a corner of one pixel until its page is up, then off the screen), and drives it with real mouse clicks and real keystrokes, sent through the DevTools protocol. It reads what the app shows and what it holds, and says `PASS` or `FAIL` for each thing checked.
 
-They were written for what this fork adds to Tabby: the session tools (the compose bar, quick commands, logging and its viewer, output triggers, the AI terminal bridge with its MCP server), the serial plugin, the find dialog, scrolling back to read under output, the status bar, the search of the settings, and the Chinese catalogs.
+They were written for what this fork adds to Tabby: the session tools (the compose bar, quick commands, logging and its viewer, output triggers, the AI terminal bridge with its MCP server), the serial plugin, the find dialog (also on a stream with no line end in it, found more times than are kept, while output keeps coming in), scrolling back to read under output, the status bar, the search of the settings, and the Chinese catalogs.
 
 The user's own instance is not touched: another profile, another folder, ports of their own. A serial port another program has open gives way to the next one, and with no serial port to use the serial suites say `SKIP` and pass.
 

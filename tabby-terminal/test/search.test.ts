@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { lineMatches, MAX_MATCHES, MAX_WRAPPED_ROWS, nextMatchIndex, previousMatchIndex, rowMatches, scanRows, searchPattern, type SearchBuffer, type SearchLine, type SearchMatch } from '../src/search'
+import { highlightRuns, lineMatches, MAX_MATCHES, MAX_WRAPPED_ROWS, nextMatchIndex, previousMatchIndex, rowGroups, rowMatches, scanRows, searchPattern, type SearchBuffer, type SearchLine, type SearchMatch, type SearchMatchPart } from '../src/search'
 
 // --- fake rows ----------------------------------------------------------------------------------
 
@@ -131,6 +131,67 @@ test('more matches than are kept are not looked for, the rows after them not bei
     assert.ok(read < 400, `only ${read} rows were read`)
     // each row once, and the one after the last looked at, to know whether it goes on from it
     assert.equal(read, Math.ceil(MAX_MATCHES / 70) + 1)
+})
+
+// --- the groups the rows are read in, and what is painted on the rows in view --------------------------
+
+test('a line wrapped over more rows than are read together is cut at the rows that are a multiple of them, wherever the line began', () => {
+    // three lines of their own, then a line wrapped over five rows more than are read together
+    const texts = ['one', 'two', 'three', ...Array.from({ length: MAX_WRAPPED_ROWS + 5 }, () => 'ExxNEEDL')]
+    const lines = texts.map((text, i) => row(text, i > 3))
+    const buffer: SearchBuffer = { length: lines.length, getLine: (r: number) => lines[r] }
+    assert.deepEqual([...rowGroups(buffer, 0, buffer.length)].map(group => [group.start, group.lines.length]), [
+        [0, 1], [1, 1], [2, 1],
+        [3, MAX_WRAPPED_ROWS - 3],
+        [MAX_WRAPPED_ROWS, 8],
+    ])
+    // the group a row is read in is the same from whichever of its rows the reading starts
+    for (const from of [3, 100, MAX_WRAPPED_ROWS - 1, MAX_WRAPPED_ROWS, MAX_WRAPPED_ROWS + 4]) {
+        assert.equal([...rowGroups(buffer, from, buffer.length)][0].start, from < MAX_WRAPPED_ROWS ? 3 : MAX_WRAPPED_ROWS)
+    }
+    // so a match across the cut is not joined here either
+    const across = scanRows(buffer, searchPattern('NEEDLE')!).matches.some(match => {
+        const rows = match.parts?.map(part => part.row) ?? []
+        return rows.includes(MAX_WRAPPED_ROWS - 1) && rows.includes(MAX_WRAPPED_ROWS)
+    })
+    assert.equal(across, false)
+})
+
+test('the rows in view, read from wherever the view starts, hold the matches the whole buffer gave on them', () => {
+    // twenty lines of their own, then one line wrapped over fifty rows; a match carrying over from row 44 to row 45
+    const texts = Array.from({ length: 70 }, (_, i) => `row ${i} ${i % 3 === 0 ? 'needle' : 'haystack'} ends`)
+    texts[44] = 'row 44 nee'
+    texts[45] = 'dle row 45'
+    const lines = texts.map((text, i) => row(text, i > 20))
+    const buffer: SearchBuffer = { length: lines.length, getLine: (r: number) => lines[r] }
+    const pattern = searchPattern('needle')!
+    const all = scanRows(buffer, pattern, false).matches
+    const onRows = (from: number, to: number, matches: SearchMatch[]) => matches.flatMap(match => match.parts ?? [match]).filter(part => part.row >= from && part.row < to)
+    const views: [number, number][] = [[0, 10], [19, 21], [20, 44], [44, 45], [43, 46], [25, 70]]
+    for (const [from, to] of views) {
+        const inView: SearchMatch[] = []
+        // each group read once, whatever rows of it are in view
+        for (const { start, lines: group } of rowGroups(buffer, from, to)) {
+            inView.push(...lineMatches(group, start, pattern, false))
+        }
+        assert.deepEqual(onRows(from, to, inView), onRows(from, to, all), `rows ${from} up to ${to}`)
+    }
+    // the view of the one row a match begins on before it carries on to the next: its part on that row is found
+    const [only] = [...rowGroups(buffer, 44, 45)]
+    assert.equal(only.start, 20)
+    assert.ok(onRows(44, 45, lineMatches(only.lines, only.start, pattern, false)).some(part => part.col === 7 && part.width === 3))
+})
+
+test('parts that overlap or touch on a row are painted as one, and past the limit a row is painted from its first part to its last', () => {
+    const part = (onRow: number, col: number, width: number): SearchMatchPart => ({ row: onRow, col, width })
+    const parts = [part(2, 10, 5), part(1, 0, 3), part(2, 14, 6), part(2, 30, 2), part(1, 3, 2), part(0, 5, 1)]
+    assert.deepEqual(highlightRuns(parts, 10), [part(0, 5, 1), part(1, 0, 5), part(2, 10, 10), part(2, 30, 2)])
+    // four pieces are more than three: each row one piece
+    assert.deepEqual(highlightRuns(parts, 3), [part(0, 5, 1), part(1, 0, 5), part(2, 10, 22)])
+    // a stream with the text over and again: one piece a row, however many matches a row holds
+    const stream = Array.from({ length: 3 }, (unused, r) => Array.from({ length: 20 }, (_, c) => part(r, c * 5, 8))).flat()
+    assert.deepEqual(highlightRuns(stream, 10), [part(0, 0, 103), part(1, 0, 103), part(2, 0, 103)])
+    assert.deepEqual(highlightRuns([], 10), [])
 })
 
 // --- going from match to match -------------------------------------------------------------------

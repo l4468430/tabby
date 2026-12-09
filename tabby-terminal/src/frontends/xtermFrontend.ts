@@ -17,7 +17,7 @@ import { ImageAddon } from '@xterm/addon-image'
 import { BaseTerminalProfile } from '../api/interfaces'
 import { getXtermBackgroundColor } from '../helpers'
 import { generatePalette } from '../generatePalette'
-import { lineMatches, MAX_WRAPPED_ROWS, nextMatchIndex, previousMatchIndex, scanRows, searchPattern, type SearchLine, type SearchMatch, type SearchMatchPart, type SearchPosition } from '../search'
+import { highlightRuns, lineMatches, nextMatchIndex, previousMatchIndex, rowGroups, scanRows, searchPattern, type SearchMatch, type SearchMatchPart, type SearchPosition, type SearchSelection } from '../search'
 import { disposeWebglAddon } from './webglAddon'
 import './xterm.css'
 
@@ -27,6 +27,25 @@ const SEARCH_ACTIVE_MATCH = { background: '#2f7cf6', foreground: '#ffffff', over
 
 /** At most this many rows of the buffer have their matches marked in the overview ruler, from the top */
 const RULER_ROWS = 1000
+
+/**
+ * At most this many pieces of the matches are painted on the rows in view at once. Each is an
+ * element of the page, made anew when a row is scrolled to or written on: a text found on every
+ * other word fills a screen with thousands of them, and the terminal all but stands still while
+ * output keeps coming in. Past this many, each row is painted as one piece.
+ */
+const MAX_PAINTED_RUNS = 1000
+
+/** Where a painted piece of a match is: its row, the column it starts at, and how many columns it takes */
+const paintedAt = (row: number, col: number | undefined, width: number | undefined): string => `${row}:${col}:${width}`
+
+/** A piece of a match painted on a row in view: what shows it, the row it is on as long as that row is, and the columns it takes */
+interface ViewportPiece {
+    marker: IMarker
+    decoration: IDecoration
+    col: number
+    width: number
+}
 
 const COLOR_NAMES = [
     'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
@@ -126,13 +145,24 @@ export class XTermFrontend extends Frontend {
     /** The current match on the rows it carries over to, when it is wrapped over more than one */
     private activeExtraMarkers: IMarker[] = []
     private activeExtraDecorations: IDecoration[] = []
+    /** The match the search last landed on, as it was when it landed: with its marker it says where it is now */
+    private activeMatch: SearchMatch | null = null
+    /** While the search itself selects or stops selecting, which is no selection made by hand */
+    private selectingByTheSearch = false
+    /**
+     * Whether the selection was made by hand since the search last landed on a match: it is then
+     * where the user wants the search to go on from. The selection alone cannot be taken for where
+     * the search left it: xterm keeps it where it was when rows leave a buffer that is full, with
+     * other text under it, and says nothing.
+     */
+    private selectionByHand = false
     /** Marks in the overview ruler, one for each row with a match, from the top of the buffer */
     private rulerMarkers: IMarker[] = []
     private rulerDecorations: IDecoration[] = []
     /** The last search, whose matches are painted over the rows of the terminal that are in view */
     private viewportSearch: { term: string, options?: SearchOptions } | null = null
-    private viewportMarkers: IMarker[] = []
-    private viewportDecorations: IDecoration[] = []
+    /** The matches of the last search painted on the rows in view, each with the columns it takes */
+    private viewportPieces: ViewportPiece[] = []
     private viewportRepaintTimer: ReturnType<typeof setTimeout> | null = null
     /** The completion shown after the cursor, if any */
     private suggestion: InlineSuggestion | null = null
@@ -238,6 +268,9 @@ export class XTermFrontend extends Frontend {
             this.title.next(title)
         })
         this.xterm.onSelectionChange(() => {
+            if (!this.selectingByTheSearch) {
+                this.selectionByHand = true
+            }
             if (this.getSelection()) {
                 if (this.copyOnSelect && !this.preventNextOnSelectionChangeEvent) {
                     this.copySelection()
@@ -999,7 +1032,7 @@ export class XTermFrontend extends Frontend {
         if (selection && selection.end.y >= buffer.length) {
             // A selection on rows that are gone, after the buffer was cleared: the search would go
             // on from there and land on what is not there.
-            this.xterm.clearSelection()
+            this.byTheSearch(() => this.xterm.clearSelection())
         }
         // a search that goes on with the same text starts after the match it stands on, a new one at it
         const sameText = this.lastSearchedTerm === term
@@ -1007,23 +1040,34 @@ export class XTermFrontend extends Frontend {
         this.readMatches(pattern, term, searchOptions)
         if (!this.searchMatches.length) {
             this.searchIndex = -1
-            this.xterm.clearSelection()
+            this.byTheSearch(() => this.xterm.clearSelection())
             this.clearActiveMatch()
             this.paintMatches(term, searchOptions)
             return { resultCount: 0 }
         }
         // With nothing selected, the search starts from what is in view rather than from the top
         // of the buffer: a search that jumped to the first line ever printed is of no use to
-        // someone who scrolled back to read a passage. A selection, wherever it is, is where the
-        // search goes on from: it is the match the last search landed on, which output that has
-        // come in since may well have pushed out of view.
+        // someone who scrolled back to read a passage. A selection made by hand, wherever it is, is
+        // where the search goes on from, as the match the last search landed on is.
         //
         // A match the last search landed on is that only for the text it was found for. For a text
         // newly typed it is nothing: it is a match of another text, and taken for the place to start
         // from it may stand in the way of every match there is.
+        //
+        // Where that match is now is known by its marker, which goes with its row. The selection
+        // does not: when rows leave a buffer that is full, it stays where it was with other text
+        // under it, and nothing says so. So a search that goes on with its text starts from its
+        // match, unless the selection was made by hand since. When the match has left the buffer
+        // with its rows, the search starts from what is in view, as with nothing selected.
         const standingOnAMatch = this.searchIndex >= 0
         const standing = this.xterm.getSelectionPosition() ?? null
-        const selected = standing && (sameText || !standingOnAMatch) ? standing : null
+        const marker = this.activeMarker
+        const fromTheMatch = sameText && standingOnAMatch && !this.selectionByHand && !!marker
+        const matchGone = fromTheMatch && marker.isDisposed
+        let selected: SearchSelection | null = standing && (sameText || !standingOnAMatch) ? standing : null
+        if (fromTheMatch) {
+            selected = matchGone ? null : this.whereTheMatchIsNow()
+        }
         const origin = selected ? undefined : this.searchOrigin(way)
         const wrapAround = searchOptions?.wrapAround ?? true
         let nextIndex = way === 'next'
@@ -1039,10 +1083,22 @@ export class XTermFrontend extends Frontend {
                 : previousMatchIndex(this.searchMatches, null, sameText, undefined, true)
         }
         if (nextIndex < 0) {
-            // Past the last match, with no going round: the match the search stands on is shown
-            // again, brought back into view should output have pushed it out, so that it is
-            // plain where the search stopped
-            if (this.searchIndex >= 0 && this.searchIndex < this.searchMatches.length) {
+            if (matchGone) {
+                // there is nothing to show again: the match the search stood on is gone with its rows
+                this.searchIndex = -1
+                this.byTheSearch(() => this.xterm.clearSelection())
+                this.clearActiveMatch()
+            } else if (fromTheMatch) {
+                // Past the last match, with no going round: the match the search stands on is shown
+                // again where it is now, brought back into view should output have pushed it out,
+                // so that it is plain where the search stopped.
+                const again = this.landedMatchNow()
+                const at = again ? this.searchMatches.findIndex(match => match.row === again.row && match.col === again.col) : -1
+                if (again && at >= 0) {
+                    this.searchIndex = at
+                    this.selectMatch(again)
+                }
+            } else if (this.searchIndex >= 0 && this.searchIndex < this.searchMatches.length) {
                 this.selectMatch(this.searchMatches[this.searchIndex])
             }
             this.paintMatches(term, searchOptions)
@@ -1094,7 +1150,9 @@ export class XTermFrontend extends Frontend {
         this.clearActiveMatch()
         const buffer = this.xterm.buffer.active
         // the selection takes the row the match starts on; what carries over to the next rows is marked out the same
-        this.xterm.select(match.col, match.row, match.width)
+        this.byTheSearch(() => this.xterm.select(match.col, match.row, match.width))
+        this.activeMatch = match
+        this.selectionByHand = false
         this.markActive([match, ...(match.parts ?? []).slice(1)])
         if (match.row < buffer.viewportY || match.row >= buffer.viewportY + this.xterm.rows) {
             this.pinnedToBottom = false
@@ -1102,6 +1160,47 @@ export class XTermFrontend extends Frontend {
         } else {
             this.updatePinnedState()
         }
+    }
+
+    /** Does what changes the selection as the search does, which is no selection made by hand */
+    private byTheSearch (change: () => void): void {
+        this.selectingByTheSearch = true
+        try {
+            change()
+        } finally {
+            this.selectingByTheSearch = false
+        }
+    }
+
+    /**
+     * The match the search last landed on as it is now, its rows having moved up the buffer as rows
+     * left it; null when it is gone with them.
+     */
+    private landedMatchNow (): SearchMatch | null {
+        const match = this.activeMatch
+        const marker = this.activeMarker
+        if (!match || !marker || marker.isDisposed) {
+            return null
+        }
+        const moved = marker.line - match.row
+        if (moved === 0) {
+            return match
+        }
+        return {
+            ...match,
+            row: match.row + moved,
+            ...(match.parts ? { parts: match.parts.map(part => ({ ...part, row: part.row + moved })) } : {}),
+        }
+    }
+
+    /** From the first cell of the match the search last landed on to its last, where they are now */
+    private whereTheMatchIsNow (): SearchSelection {
+        const match = this.landedMatchNow()
+        if (!match) {
+            return { start: { x: 0, y: 0 }, end: { x: 0, y: 0 } }
+        }
+        const last = (match.parts ?? [match])[(match.parts ?? [match]).length - 1]
+        return { start: { x: match.col, y: match.row }, end: { x: last.col + last.width, y: last.row } }
     }
 
     /** Marks the current match in blue, on each of the rows it takes */
@@ -1137,6 +1236,7 @@ export class XTermFrontend extends Frontend {
         this.activeDecoration = null
         this.activeMarker?.dispose()
         this.activeMarker = null
+        this.activeMatch = null
         for (const decoration of this.activeExtraDecorations) {
             decoration.dispose()
         }
@@ -1191,6 +1291,7 @@ export class XTermFrontend extends Frontend {
         this.searchedVersion = -1
         this.searchMatches = []
         this.searchIndex = -1
+        this.selectionByHand = false
         this.viewportSearch = null
         this.paintViewport()
         this.focus()
@@ -1284,73 +1385,76 @@ export class XTermFrontend extends Frontend {
         }
     }
 
-    /** Paints every match of the last search on the rows in view */
+    /**
+     * What is to be painted on the rows from `firstRow` up to `lastRow`: where each piece of a
+     * match is, by row, column and width. The rows are read as the search read the buffer, each
+     * group of them once: a line of text wrapped over thousands of rows is not read over for every
+     * row of it that is in view. Nothing when no search is shown, or its text is no pattern.
+     */
+    private piecesInViewport (firstRow: number, lastRow: number): Map<string, SearchMatchPart> | null {
+        const search = this.viewportSearch
+        const pattern = search ? searchPattern(search.term, search.options) : null
+        if (!search || !pattern) {
+            return null
+        }
+        const parts: SearchMatchPart[] = []
+        const wholeWordOnly = !!search.options?.wholeWord
+        for (const { start, lines } of rowGroups(this.xterm.buffer.active, firstRow, lastRow)) {
+            for (const match of lineMatches(lines, start, pattern, wholeWordOnly)) {
+                parts.push(...(match.parts ?? [match]).filter(part => part.row >= firstRow && part.row < lastRow))
+            }
+        }
+        const pieces = new Map<string, SearchMatchPart>()
+        for (const run of highlightRuns(parts, MAX_PAINTED_RUNS)) {
+            pieces.set(paintedAt(run.row, run.col, run.width), run)
+        }
+        return pieces
+    }
+
+    /**
+     * Paints every match of the last search on the rows in view, and goes on doing so as others
+     * come into view. What is painted already and is to be painted still stays where its marker
+     * has it: only what came into view is made, and what left it, lost its row, or is a match no
+     * longer goes.
+     */
     private paintViewport (): void {
         this.forgetDroppedDecorations()
-        // Each decoration goes before its marker: a marker that is disposed first takes its line
-        // away, and the decoration is then not found in the list, which is ordered by it.
-        for (const decoration of this.viewportDecorations) {
-            decoration.dispose()
-        }
-        for (const marker of this.viewportMarkers) {
-            marker.dispose()
-        }
-        this.viewportMarkers = []
-        this.viewportDecorations = []
-        const search = this.viewportSearch
-        if (!search) {
-            return
-        }
-        const pattern = searchPattern(search.term, search.options)
-        if (!pattern) {
-            return
-        }
         const buffer = this.xterm.buffer.active
+        const wanted = this.piecesInViewport(buffer.viewportY, Math.min(buffer.viewportY + this.xterm.rows, buffer.length))
+        const staying = new Set<string>()
+        const pieces: ViewportPiece[] = []
+        for (const piece of this.viewportPieces) {
+            // a marker gone with its row leaves its piece no place
+            const place = piece.marker.isDisposed ? null : paintedAt(piece.marker.line, piece.col, piece.width)
+            if (place !== null && wanted?.has(place)) {
+                staying.add(place)
+                pieces.push(piece)
+            } else {
+                // the decoration before its marker: a marker that is disposed first takes its line away
+                piece.decoration.dispose()
+                piece.marker.dispose()
+            }
+        }
+        this.viewportPieces = pieces
         const cursorLine = buffer.baseY + buffer.cursorY
-        const firstRow = buffer.viewportY
-        const lastRow = Math.min(buffer.viewportY + this.xterm.rows, buffer.length)
-        const paint = (row: number, x: number, width: number): void => {
-            const marker = this.xterm.registerMarker(row - cursorLine)
+        for (const [place, run] of wanted ?? []) {
+            if (staying.has(place)) {
+                continue
+            }
+            const marker = this.xterm.registerMarker(run.row - cursorLine)
             const decoration = this.xterm.registerDecoration({
                 marker,
-                x,
-                width,
+                x: run.col,
+                width: run.width,
                 foregroundColor: SEARCH_MATCH.foreground,
                 backgroundColor: SEARCH_MATCH.background,
             })
             if (decoration) {
-                this.viewportMarkers.push(marker)
                 decoration.onRender(element => element.classList.add('xterm-find-result-decoration'))
-                this.viewportDecorations.push(decoration)
+                this.viewportPieces.push({ marker, decoration, col: run.col, width: run.width })
             } else {
                 marker.dispose()
             }
-        }
-        // A line of text wrapped over rows is looked at with all of its rows, from the first of
-        // them there is room for above the view to the last before the view ends, so that a match
-        // carrying over from one row to the next is painted on both.
-        let row = firstRow
-        while (row < lastRow) {
-            let start = row
-            while (start > 0 && buffer.getLine(start)?.isWrapped && row - start < MAX_WRAPPED_ROWS - 1) {
-                start--
-            }
-            const lines: SearchLine[] = []
-            for (let r = start; r < buffer.length && lines.length < MAX_WRAPPED_ROWS; r++) {
-                const line = buffer.getLine(r)
-                if (!line || (lines.length > 0 && !line.isWrapped)) {
-                    break
-                }
-                lines.push(line)
-            }
-            for (const match of lineMatches(lines, start, pattern, !!search.options?.wholeWord)) {
-                for (const part of match.parts ?? [match]) {
-                    if (part.row >= firstRow && part.row < lastRow) {
-                        paint(part.row, part.col, part.width)
-                    }
-                }
-            }
-            row = start + lines.length
         }
     }
 
