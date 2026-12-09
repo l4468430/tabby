@@ -6,15 +6,17 @@
 //
 // A suite is a script that takes the port and the folder for its pictures, and answers with its exit
 // code. The profile folder is made anew: the instance starts from an almost empty config.yaml, with
-// TABBY_TEST_CONFIG (YAML) appended to it, in the language TABBY_TEST_LANG names. Nothing of the
+// TABBY_TEST_CONFIG (YAML) merged into it, in the language TABBY_TEST_LANG names. Nothing of the
 // user's own instance is touched: another profile, another folder, and a port that answers already
-// is refused, not used.
+// is refused, not used. The session logs of the instance go to a folder of its own: at their default
+// they would be written into the Documents folder of whoever runs this, among that one's own logs.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { dump as dumpYAML, load as loadYAML } from 'js-yaml'
 import { connect } from './cdp-lib.mjs'
 
 const REPO = fileURLToPath(new URL('..', import.meta.url))
@@ -49,9 +51,39 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 rmSync(profileDir, { recursive: true, force: true })
 mkdirSync(profileDir, { recursive: true })
 mkdirSync(shotDir, { recursive: true })
+// What is given for the suite, over what every instance starts with. Given twice at the same level, a
+// key is refused by the app, so the two are merged here rather than written one after the other.
+const isRecord = value => !!value && typeof value === 'object' && !Array.isArray(value)
+const merge = (under, over) => {
+    const merged = { ...under }
+    for (const [key, value] of Object.entries(over)) {
+        merged[key] = isRecord(under?.[key]) && isRecord(value) ? merge(under[key], value) : value
+    }
+    return merged
+}
 const extraConfig = process.env.TABBY_TEST_CONFIG || ''
-const langLine = process.env.TABBY_TEST_LANG ? `language: ${process.env.TABBY_TEST_LANG}\n` : ''
-writeFileSync(join(profileDir, 'config.yaml'), `enableWelcomeTab: false\n${langLine}${extraConfig}\n`, 'utf8')
+let given = {}
+if (extraConfig.trim()) {
+    try {
+        given = loadYAML(extraConfig)
+    } catch (error) {
+        console.error(`TABBY_TEST_CONFIG is not YAML: ${error.message}`)
+        process.exit(2)
+    }
+    if (!isRecord(given)) {
+        console.error('TABBY_TEST_CONFIG is to be a mapping, one key over another')
+        process.exit(2)
+    }
+}
+const config = merge({
+    enableWelcomeTab: false,
+    sessionTools: { log: { directory: join(profileDir, 'logs') } },
+}, given)
+// an empty TABBY_TEST_LANG leaves no language in the config: the app takes the system's own
+if (process.env.TABBY_TEST_LANG) {
+    config.language = process.env.TABBY_TEST_LANG
+}
+writeFileSync(join(profileDir, 'config.yaml'), dumpYAML(config, { lineWidth: -1, sortKeys: false }), 'utf8')
 // Where the app is told it last left its window. It makes the window where that was, unless none of it
 // is on a display, when it centres it: so a corner of one pixel is kept on the primary one, top left,
 // until the page is up and moveOffScreen() takes the window off the screen altogether.

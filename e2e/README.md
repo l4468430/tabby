@@ -4,11 +4,11 @@ These check the app as a user sees it. Each suite starts the app once, with a pr
 
 They were written for what this fork adds to Tabby: the session tools (the compose bar, quick commands, logging and its viewer, output triggers, the AI terminal bridge with its MCP server), the serial plugin, the find dialog (also on a stream with no line end in it, found more times than are kept, while output keeps coming in), scrolling back to read under output, clearing the terminal from its menu, the status bar, the search of the settings, and the Chinese catalogs.
 
-The user's own instance is not touched: another profile, another folder, ports of their own. A serial port another program has open gives way to the next one, and with no serial port to use the serial suites say `SKIP` and pass.
+The user's own instance is not touched: another profile, another folder, ports of their own, and the session logs of an instance in a folder of its profile (`logs` under it), not among the user's own logs in the Documents folder. A serial port another program has open gives way to the next one, and with no serial port to use the serial suites say `SKIP` and pass.
 
 ## What it takes
 
-- The app built in this checkout: `npm run build` (or the webpack build of the plugins a suite goes through). The suites talk to the app's own code and templates, not to a packaged one.
+- The app built in this checkout: `npm run build` (or the webpack build of the plugins a suite goes through). The suites talk to the app's own code and templates, not to a packaged one. A run says at its start which bundles are older than the newest of their sources, and ends with the code 1 for them: what it tried is then not what is in the sources. Build the plugin again; a file only written again with nothing changed in it is taken so too, and the build leaves its bundle as it was.
 - Node 22 or newer: the suites use `fetch` and `WebSocket` as Node gives them.
 - Windows. The serial suites need COM ports, and some checks read a `cmd` prompt. On another system the suites that do not say `SKIP` may fail for what the shell does differently.
 - One run at a time: two would start their instances on the same ports.

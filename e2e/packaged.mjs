@@ -74,9 +74,13 @@ if (!expectedLang) {
 rmSync(profile, { recursive: true, force: true })
 mkdirSync(profile, { recursive: true })
 mkdirSync(shots, { recursive: true })
-// no language is chosen: the interface is to follow the system's own. The bridge is on from the start
+// no language is chosen: the interface is to follow the system's own. The bridge is on from the start.
+// The session logs go to a folder of the profile's: at their default they would be written into the
+// Documents folder of whoever runs this, among that one's own logs.
 writeFileSync(join(profile, 'config.yaml'), `enableWelcomeTab: false
 sessionTools:
+  log:
+    directory: ${JSON.stringify(join(profile, 'logs'))}
   aiBridge:
     enabled: true
     port: ${bridgePort}

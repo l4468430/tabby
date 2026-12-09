@@ -8,9 +8,9 @@
 // Each instance is given the config its suite needs. The profiles, the pictures and the logs of a run
 // are kept together in a folder under the system's temporary one, told at the end.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { systemLanguage } from './systemLanguage.mjs'
 
@@ -27,6 +27,54 @@ const fileDaysOld = (file, days, text = 'a line of log\n') => {
     const then = new Date(Date.now() - days * 86_400_000)
     utimesSync(file, then, then)
 }
+
+/** The file last written under a folder, or null when there is none such */
+const newestFile = folder => {
+    let newest = null
+    const walk = dir => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+            const file = join(dir, entry.name)
+            if (entry.isDirectory()) {
+                walk(file)
+            } else if (entry.isFile()) {
+                const mtime = statSync(file).mtimeMs
+                if (!newest || mtime > newest.mtimeMs) {
+                    newest = { file, mtimeMs: mtime }
+                }
+            }
+        }
+    }
+    try {
+        walk(folder)
+    } catch { /* nothing of it there: the plugin has no such folder */ }
+    return newest
+}
+const writtenAt = mtimeMs => {
+    const d = new Date(mtimeMs)
+    const two = n => String(n).padStart(2, '0')
+    return `${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+}
+/**
+ * The plugins whose bundle was built before the newest of their sources. What the suites then try is
+ * not what is in the sources, whatever the runs say of it. A file written again with nothing changed
+ * in it is taken so too: built once more, the bundle is as it was, and all is well.
+ */
+const builtBeforeTheirSources = () => readdirSync(REPO, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name.startsWith('tabby-'))
+    .flatMap(plugin => {
+        const bundle = join(REPO, plugin.name, 'dist', 'index.js')
+        if (!existsSync(bundle)) {
+            return []
+        }
+        const built = statSync(bundle).mtimeMs
+        const newest = ['src', 'locale']
+            .map(part => newestFile(join(REPO, plugin.name, part)))
+            .filter(Boolean)
+            .sort((a, b) => b.mtimeMs - a.mtimeMs)[0]
+        return newest && newest.mtimeMs > built
+            ? [{ plugin: plugin.name, built, source: relative(REPO, newest.file), written: newest.mtimeMs }]
+            : []
+    })
 
 // The bridge of the session tools is asked over HTTP on these ports, each written into the config of
 // the instance that uses it. TABBY_TEST_*_PORT moves one, should another program have it.
@@ -261,6 +309,11 @@ if (unknown.length) {
 }
 const chosen = SUITES.filter(suite => !wanted.length || wanted.some(name => suite.name.startsWith(name)))
 
+const stale = builtBeforeTheirSources()
+for (const { plugin, built, source, written } of stale) {
+    console.log(`${plugin}: built ${writtenAt(built)}, before ${source} was written (${writtenAt(written)}): what is in the sources is not what is tried`)
+}
+
 const defaultLang = process.env.TABBY_TEST_LANG || 'zh-CN'
 const basePort = Number(process.env.TABBY_TEST_CDP_PORT || 9333)
 const out = join(tmpdir(), 'tabby-e2e', new Date().toISOString().replace(/[:.]/g, '-'))
@@ -323,10 +376,14 @@ for (const row of skipped) {
     console.log(`  skipped, ${row.label}: ${row.skipped}`)
 }
 console.log(`profiles, pictures and logs: ${out}`)
+for (const { plugin, built, source, written } of stale) {
+    console.log(`\n--- ${plugin}: built before its newest source ---`)
+    console.log(`  its bundle is from ${writtenAt(built)}, and ${source} was written at ${writtenAt(written)}: build the plugin again (npm run build), and what is tried is what is in the sources`)
+}
 for (const row of bad) {
     console.log(`\n--- ${row.label} (exit ${row.code}) ---`)
     for (const line of readFileSync(join(out, 'logs', `${row.key}.log`), 'utf8').split(/\r?\n/).filter(line => /^(FAIL|PAGE-ERROR)\s/.test(line) || /Error|runner:/.test(line)).slice(0, 30)) {
         console.log(line.slice(0, 400))
     }
 }
-process.exitCode = bad.length ? 1 : 0
+process.exitCode = bad.length || stale.length ? 1 : 0
