@@ -95,7 +95,10 @@ expect('FH-8: picking an entry puts it in the search box and closes the list', a
 
 // With no history the button is disabled but keeps its size and place
 await page.evaluate(`(() => { const d = ng.getComponent(document.querySelector('terminal-find-dialog')); d.find.history = []; return true })()`)
-await sleep(250)
+// as above, a key going up in the window brings the change detection that shows it; and the button
+// is waited for to be disabled, not taken to be so after a moment, which under a load it may not be
+await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 8 })
+await page.until(`document.querySelector('terminal-find-dialog .find-history-toggle')?.disabled === true`, 20, 100)
 const d = await measure()
 expect('FH-9: with nothing to list the button is disabled but keeps its size and place', d, x => !!x && x.disabled && Math.abs(x.btnH - x.inputH) <= 1 && Math.abs(x.gap) <= 1)
 await page.shot(`${shotDir}/fh-03-history-disabled.png`)

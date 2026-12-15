@@ -240,7 +240,9 @@ await page.focusTerminal()
 await page.type('echo SCB_TYPED')
 await page.enter()
 const said = await page.until(`(() => { const b = ${FE}.xterm.buffer.active; for (let r = Math.max(0, b.length - 80); r < b.length; r++) { if (/^\\s*SCB_TYPED\\s*$/.test(b.getLine(r)?.translateToString(true) || '')) return true } return false })()`, 40, 250)
-expect('SCB-22: the command typed for real is run, and says its word', said, s => s === true)
+// not said: what the last rows show, what went to the session, and what has the focus, to tell why
+const found = said ? true : await page.evaluate(`(() => { const b = ${FE}.xterm.buffer.active; const rows = []; for (let r = Math.max(0, b.length - 8); r < b.length; r++) rows.push(b.getLine(r)?.translateToString(true) ?? ''); const a = document.activeElement; return { lastRows: rows, recentInputs: ${TAB}.recentInputs, focus: a ? a.tagName.toLowerCase() + '.' + String(a.className).split(/\\s+/).slice(0, 2).join('.') : null } })()`)
+expect('SCB-22: the command typed for real is run, and says its word', found, s => s === true)
 await follows('SCB-23: typing brought the view back to the bottom, and it follows the output')
 await sleep(400)
 
