@@ -1,7 +1,7 @@
 terminal-toolbar([tab]='this')
     i.fas.fa-xs.fa-circle.text-success.me-2(*ngIf='session && session.open')
     i.fas.fa-xs.fa-circle.text-danger.me-2(*ngIf='!session || !session.open')
-    strong {{profile.options.port}} ({{profile.options.baudrate}})
+    strong {{portLabel}} ({{profile.options.baudrate}})
 
     .me-auto
 
@@ -9,6 +9,21 @@ terminal-toolbar([tab]='this')
         i.fas.fa-hourglass-half.me-1
         | {{ waitingText }}
         a.ms-2((click)='stopWaitingForDevice()', translate) Cancel
+
+    // the port shared over the network: where, and whether a client is attached
+    span.me-3.text-nowrap(*ngIf='session && session.open && session.sharing', [ngbTooltip]='"The port is shared as RFC 2217: another machine reads the device, types to it, and sets the port, one client at a time"|translate')
+        i.fas.fa-xs.me-1([class.fa-circle]='true', [class.text-success]='!!session.shareClient', [class.text-warning]='!session.shareClient')
+        | {{ sharingText }}
+        a.ms-2((click)='stopSharingPort()', translate) Stop sharing
+
+    button.btn.btn-sm.btn-link.me-3(
+        (click)='sharePort()',
+        *ngIf='session && session.open && !session.sharing && !portIsElsewhere && hostApp.platform !== Platform.Web',
+        [disabled]='!!transfer',
+        [ngbTooltip]='"Share this port over the network, as RFC 2217: another machine can read the device, type to it, and change the baud rate and the lines"|translate'
+    )
+        i.fas.fa-broadcast-tower
+        span.ms-1(translate) Share
 
     button.btn.btn-sm.btn-link.me-3((click)='changeBaudRate()', *ngIf='session && session.open && hostApp.platform !== Platform.Web', [disabled]='!!transfer')
         span(translate) Change baud rate

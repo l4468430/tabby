@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { classifySerialOpenError, sameSerialPort, SERIAL_OPEN_FAILURE_HINTS, SerialOpenError } from '../src/serialErrors'
+import {
+    classifySerialOpenError, isNetworkFailure, NETWORK_OPEN_FAILURE_HINTS, sameSerialPort, SERIAL_OPEN_FAILURE_HINTS,
+    SerialOpenError,
+} from '../src/serialErrors'
 
 test('tells missing, busy, denied and broken ports apart from the driver\'s text', () => {
     assert.equal(classifySerialOpenError(new Error('Error: No such file or directory, cannot open /dev/ttyUSB0')), 'missing')
@@ -49,6 +52,17 @@ test('every cause except unknown has a hint that names the port', () => {
             assert.match(hint!, /\{port\}/)
         }
     }
+})
+
+test('the causes of a port on another machine are told from those of one of this machine', () => {
+    assert.equal(isNetworkFailure('refused'), true)
+    assert.equal(isNetworkFailure('word'), true)
+    assert.equal(isNetworkFailure('missing'), false)
+    assert.equal(isNetworkFailure('unknown'), false)
+    // each says what to do about it, and what is said of a port of this machine says nothing of another
+    assert.deepEqual(Object.keys(NETWORK_OPEN_FAILURE_HINTS).sort(), ['closed', 'host', 'refused', 'rejected', 'timeout', 'unreachable', 'unsupported', 'word'])
+    assert.match(NETWORK_OPEN_FAILURE_HINTS.refused, /Nothing listens there/)
+    assert.match(NETWORK_OPEN_FAILURE_HINTS.word, /word/)
 })
 
 test('the explained error keeps the cause and the sorted-out reason', () => {

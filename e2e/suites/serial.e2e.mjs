@@ -88,8 +88,8 @@ let asked = false
 for (const candidate of candidates) {
   asked = await pickPort(candidate)
   if (asked) { com = candidate; break }
-  await page.evaluate(`(async () => { const root = ng.getComponent(document.querySelector('app-root')); const t = ${TAB}; if (t) await root.app.closeTab(t, true); return true })()`)
-  await sleep(500)
+  await page.evaluate(`(async () => { const root = ng.getComponent(document.querySelector('app-root')); const t = ${TAB}; if (t) await root.app.closeTab(root.app.tabs.includes(t) ? t : t.parent, true); return true })()`)
+  await sleep(600)
 }
 if (!com) {
   console.log('SKIP  no port asked for a baud rate')
@@ -124,7 +124,7 @@ for (const candidate of candidates) {
   }
   const said = await page.evaluate(`(() => { const t = ${TAB}; if (!t || !t.frontend) return ''; const b = t.frontend.xterm.buffer.active; const lines = []; for (let i = 0; i < b.length; i++) { const s = (b.getLine(i)?.translateToString(true) || '').trim(); if (s) lines.push(s) } return lines.slice(-2).join(' | ').slice(0, 220) })()`)
   console.log(`        ${candidate} did not open: ${said}`)
-  await page.evaluate(`(async () => { const root = ng.getComponent(document.querySelector('app-root')); const t = ${TAB}; if (t) await root.app.closeTab(t, true); return true })()`)
+  await page.evaluate(`(async () => { const root = ng.getComponent(document.querySelector('app-root')); const t = ${TAB}; if (t) await root.app.closeTab(root.app.tabs.includes(t) ? t : t.parent, true); return true })()`)
   await sleep(600)
 }
 if (!open) {

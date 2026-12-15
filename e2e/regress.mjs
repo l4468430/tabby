@@ -85,6 +85,8 @@ const BRIDGE_PORT = {
 }
 // The telnet server of the `tab-recovery` suite listens on this port, started by the suite itself
 const TELNET_PORT = { echo: Number(process.env.TABBY_TEST_TELNET_PORT || 18599) }
+// The port the `serial-share` suite shares a COM port on, between its two instances, on 127.0.0.1
+const SHARE_PORT = Number(process.env.TABBY_TEST_SHARE_PORT || 18597)
 const bridgeOn = port => yaml(`
         sessionTools:
           aiBridge:
@@ -247,6 +249,58 @@ const SUITES = [
         `),
     },
     { name: 'session-tools', file: 'session-tools-basics.e2e.mjs', what: 'the status bar entry, the placeholder dialog, the quick command bar, an output trigger' },
+    {
+        name: 'serial-network',
+        file: 'serial-network.e2e.mjs',
+        what: 'a serial port on another machine, as RFC 2217 says, against a server of the suite\'s own on 127.0.0.1: a profile made for it in the editor and opened from the page of the profiles, typed to for real, a rate the server refuses and one it takes, lines set from here, the server letting the client go, the quick connect, a server not there',
+    },
+    {
+        name: 'serial-share',
+        file: 'serial-share.e2e.mjs',
+        what: 'a real COM port shared over the network, as RFC 2217 says, to a second instance of the app that the suite starts itself, on 127.0.0.1: typed to for real through both processes to the port, a rate and a line changed from there and really set on the port, a second client turned away, the tab closed; and shared from its profile, with a word',
+        // three profiles of a port: one shares nothing until asked from the toolbar, at the port named here; one shares with a word as soon as its port is open; one names no address to listen at, which shares nothing and says so
+        config: yaml(`
+        profiles:
+          - id: share-by-click
+            type: serial
+            name: SHARE-BUTTON
+            group: ''
+            options:
+              port: ''
+              baudrate: 115200
+              share:
+                enabled: false
+                host: 127.0.0.1
+                port: ${SHARE_PORT}
+                word: ''
+          - id: share-by-profile
+            type: serial
+            name: SHARE-WORD
+            group: ''
+            options:
+              port: COM1
+              baudrate: 115200
+              share:
+                enabled: true
+                host: 127.0.0.1
+                port: ${SHARE_PORT}
+                word: sesame
+          - id: share-nowhere
+            type: serial
+            name: SHARE-NOWHERE
+            group: ''
+            options:
+              port: COM1
+              baudrate: 115200
+              share:
+                enabled: true
+                host: ' '
+                word: ''
+        `),
+        // once shared from the toolbar, and once from the profile with a word
+        runs: [{ label: 'from the toolbar' }, { label: 'from the profile, with a word', env: { TABBY_TEST_SHARE_RUN: '2' } }],
+        env: { TABBY_TEST_SHARE_PORT: String(SHARE_PORT) },
+    },
     { name: 'bridge', file: 'bridge-server.e2e.mjs', what: 'the MCP server of the bridge: over HTTP, over stdio, access and approval' },
     { name: 'bridge-cold-boot', file: 'bridge-cold-boot.e2e.mjs', what: 'the MCP server of the bridge is up from a cold start, before any terminal is', config: bridgeOn(BRIDGE_PORT.coldBoot), env: { TABBY_TEST_COLD_PORT: String(BRIDGE_PORT.coldBoot) } },
     { name: 'bridge-serial', file: 'bridge-serial.e2e.mjs', what: 'the tools of the bridge for a serial session, on a real COM port: DTR and RTS set, Break held, each asked about and audited', config: bridgeOn(BRIDGE_PORT.bridge), env: { TABBY_TEST_MCP_PORT: String(BRIDGE_PORT.bridge) } },

@@ -1,7 +1,8 @@
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
+import type { NetworkPortFailure } from './net/networkPort'
 
-/** Why a serial port could not be opened */
-export type SerialOpenFailure = 'missing' | 'busy' | 'denied' | 'io' | 'unknown'
+/** Why a serial port could not be opened: one of this machine, or one on another */
+export type SerialOpenFailure = 'missing' | 'busy' | 'denied' | 'io' | 'unknown' | NetworkPortFailure
 
 /** An open failure with its cause sorted out, so the message can say what to do about it */
 export class SerialOpenError extends Error {
@@ -55,11 +56,32 @@ export function sameSerialPort (a: string|null|undefined, b: string|null|undefin
     return !!a && !!b && normalize(a) === normalize(b)
 }
 
-/** What to do about an open failure, for each cause; `{port}` stands for the device name */
+/**
+ * What to do about a port on another machine not being reached, or going, for each cause;
+ * `{port}` stands for the address of the port there.
+ */
+export const NETWORK_OPEN_FAILURE_HINTS: Record<NetworkPortFailure, string> = {
+    refused: _('{port} refused the connection. Nothing listens there: check the address and the port, and that the serial server is running.'),
+    unreachable: _('{port} cannot be reached from this machine. Check the network.'),
+    timeout: _('{port} did not answer in time. Check the network, the address and the port.'),
+    host: _('The host of {port} is not found. Check the address.'),
+    closed: _('{port} closed the connection.'),
+    word: _('{port} asks for a word, and the one in the profile is not it — or there is none.'),
+    unsupported: _('{port} speaks no RFC 2217: the data goes over, but the baud rate and the lines cannot be set from here.'),
+    rejected: _('{port} would not do as asked.'),
+}
+
+/** Whether an open failure is of a port on another machine */
+export function isNetworkFailure (reason: SerialOpenFailure): reason is NetworkPortFailure {
+    return reason in NETWORK_OPEN_FAILURE_HINTS
+}
+
+/** What to do about an open failure, for each cause; `{port}` stands for the device name, or for the address of a port on another machine */
 export const SERIAL_OPEN_FAILURE_HINTS: Record<SerialOpenFailure, string|null> = {
     missing: _('{port} does not exist. Check that the device is plugged in and that it has this name.'),
     busy: _('{port} is in use by another program. Close it there and reconnect.'),
     denied: _('Opening {port}: permission denied. On Linux, add your user to the dialout group and log in again.'),
     io: _('{port} could not be opened: input/output error. Unplug the device, plug it in again and reconnect.'),
     unknown: null,
+    ...NETWORK_OPEN_FAILURE_HINTS,
 }

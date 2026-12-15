@@ -3,14 +3,16 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
 import { Component, Injector } from '@angular/core'
 import { accessSync, constants } from 'fs'
-import { Platform, SelectorService } from 'tabby-core'
+import { Platform, SelectorOption, SelectorService } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
-import { SerialSession, SerialProfile } from '../api'
+import { SerialSession, SerialProfile, shareOptionsOf } from '../api'
 import { SerialFileTransfer } from '../fileTransfer/serialFileTransfer'
 import { XyModemEnd, XyModemProgress, XyModemProtocol } from '../fileTransfer/xymodem'
 import { SerialOpenError } from '../serialErrors'
 import { SerialService } from '../services/serial.service'
 import { serialPortTitle } from '../portTitle'
+import { isNetworkPort, serialPortLabel } from '../net/networkPort'
+import { isListenAddress } from '../listenAddress'
 import { pickBaudRate } from '../baudRate'
 import { rememberBaudRate } from '../lastBaudRates'
 
@@ -92,7 +94,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     /**
      * The tab's title: the port, and the rate once one is chosen. Profiles saved by older
      * versions are named after the driver's description ("串口：Prolific 7&24E76EFA8&83"),
-     * which does not say which plug the tab has open.
+     * which does not say which plug the tab has open. A port on another machine is named by
+     * its address there.
      */
     private profileTitle (): string {
         const portTitle = serialPortTitle(this.profile.options?.port, this.profile.options?.baudrate)
@@ -102,12 +105,34 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         return this.profile.name
     }
 
+    /** The port as the toolbar names it: the address for one on another machine, the name as it is otherwise */
+    get portLabel (): string | null | undefined {
+        return serialPortLabel(this.profile.options?.port)
+    }
+
+    /** Whether the port is one on another machine: nothing of it is shared, as its own machine may share it */
+    get portIsElsewhere (): boolean {
+        return !!this.session?.network
+    }
+
+    /** What the toolbar says while the port is shared: where, and whether a client is attached */
+    get sharingText (): string {
+        const session = this.session
+        if (!session?.sharing) {
+            return ''
+        }
+        const attached = session.shareClient ? ' · ' + this.translate.instant(_('client attached')) : ''
+        return this.translate.instant(_('Shared at {address}'), { address: session.shareAddress }) + attached
+    }
+
     async initializeSession () {
         super.initializeSession()
         this.stopWaitingForDevice()
 
         const session = new SerialSession(this.injector, this.profile)
         this.setSession(session)
+        // set before the port opens: its rate may change as soon as it is open, by the server of it or by a client it is shared with
+        session.onBaudRateChanged = rate => this.baudRateChanged(rate)
 
         this.startSpinner(this.translate.instant(_('Connecting')))
 
@@ -265,6 +290,71 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         }
     }
 
+    /** The port is shared over the network: asked where to listen, with the port and the word the profile has */
+    async sharePort (): Promise<void> {
+        const session = this.session
+        if (!session?.open || session.network) {
+            return
+        }
+        const set = shareOptionsOf(this.profile.options)
+        const host = await this.pickShareScope()
+        // the list was dismissed, or the session changed while it was open
+        if (host === null || this.session !== session || !session.open) {
+            return
+        }
+        try {
+            await session.startSharing({ host, port: set.port, word: set.word.trim() === '' ? undefined : set.word.trim() })
+        } catch (e) {
+            this.notifications.error(
+                this.translate.instant(_('Cannot share {port} at {address}'), { port: this.portLabel, address: `${host}:${set.port}` }),
+                e instanceof Error ? e.message : String(e),
+            )
+        }
+    }
+
+    /** Stops sharing the port; a client that is attached is let go */
+    async stopSharingPort (): Promise<void> {
+        await this.session?.stopSharing()
+    }
+
+    /**
+     * Where to listen for clients: this machine only, every network, or an address typed in.
+     * Null when the list is dismissed, or what was typed is no address.
+     */
+    private async pickShareScope (): Promise<string|null> {
+        return new Promise<string|null>(resolve => {
+            let settled = false
+            const settle = (host: string|null): void => {
+                if (!settled) {
+                    settled = true
+                    resolve(host)
+                }
+            }
+            const custom: SelectorOption<string|null> = {
+                name: '',
+                // offered once something is typed, with what was typed in it
+                freeInputPattern: this.translate.instant(_('Listen at %s')),
+                freeInputEquivalent: '',
+                weight: -1,
+                callback: filter => settle(isListenAddress(filter) ? filter.trim() : null),
+            }
+            const choices: SelectorOption<string|null>[] = [
+                { name: this.translate.instant(_('This machine only (127.0.0.1)')), result: '127.0.0.1', weight: 0 },
+                { name: this.translate.instant(_('Every network (0.0.0.0): other machines can connect')), result: '0.0.0.0', weight: 1 },
+                custom,
+            ]
+            this.selector.show<string|null>(this.translate.instant(_('Share the port: where to listen for clients')), choices).then(host => {
+                if (host !== undefined && host !== null) {
+                    settle(host)
+                    return
+                }
+                // The free entry was taken: it comes back with nothing, and says what was typed a
+                // moment later. Nothing coming is a list that gave no address after all.
+                setTimeout(() => settle(null), 100)
+            }, () => settle(null))
+        })
+    }
+
     /**
      * Sends a file over XMODEM or YMODEM, as U-Boot takes it: with `loadx` for the first, with
      * `loady` for the second. The device is waited for to ask for the file, and until it does what
@@ -418,7 +508,8 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
      */
     private waitForGoneDevice (): void {
         const port = this.profile.options.port
-        if (!port || this.isDisconnectedByHand || this.waitingForDevice) {
+        // a port on another machine has no device to wait for: a server that went is left to the usual handling
+        if (!port || isNetworkPort(port) || this.isDisconnectedByHand || this.waitingForDevice) {
             return
         }
         this.deviceIsBack().then(back => {
@@ -432,11 +523,12 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     }
 
     /**
-     * Changes the rate of the open port, and makes it the one the port is opened with from then on.
-     * A port that cannot do the new rate goes on at the old one.
+     * Changes the rate of the open port. A port that cannot do the new rate goes on at the old one.
+     * The port's session makes the new rate the one the profile goes on with, and tells of it,
+     * as it does of a change made by a client the port is shared with.
      */
     async changeBaudRate (): Promise<void> {
-        const port = this.profile.options.port
+        const port = this.portLabel
         const rate = await pickBaudRate(this.selector, this.translate, this.profile.options.baudrate)
         if (rate === null || !this.session?.open) {
             return
@@ -446,13 +538,17 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         } catch (e) {
             this.notifications.error(
                 this.translate.instant(_('Cannot switch {port} to {baudrate} baud'), { port, baudrate: rate }),
-                e instanceof Error ? e.message : String(e),
+                this.session.describePortFailure(e),
             )
-            return
         }
+    }
+
+    /** The rate of the open port changed, from here or from another end of it: it is gone on with from now on, and the title says it */
+    private baudRateChanged (rate: number): void {
         this.profile.options.baudrate = rate
-        rememberBaudRate(window.localStorage, port, rate)
-        // the rate is part of the title
+        if (this.profile.options.port) {
+            rememberBaudRate(window.localStorage, this.profile.options.port, rate)
+        }
         this.setTitle(this.profileTitle())
     }
 

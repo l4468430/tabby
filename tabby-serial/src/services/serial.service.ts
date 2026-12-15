@@ -2,11 +2,14 @@ import { Injectable, NgZone } from '@angular/core'
 import WSABinding from 'serialport-binding-webserialapi'
 import AbstractBinding from '@serialport/binding-abstract'
 import { autoDetect } from '@serialport/bindings-cpp'
+import type { BindingInterface } from '@serialport/bindings-interface'
 import { Observable, type Subscriber } from 'rxjs'
 import { HostAppService, Platform } from 'tabby-core'
 import { SerialPortInfo } from '../api'
 import { describeSerialPort } from '../portTitle'
 import { PORT_WATCH_INTERVAL, samePorts, watchPorts } from '../portsWatch'
+import { isNetworkPort } from '../net/networkPort'
+import { Rfc2217Binding } from '../net/rfc2217Binding'
 
 @Injectable({ providedIn: 'root' })
 export class SerialService {
@@ -22,6 +25,14 @@ export class SerialService {
 
     detectBinding (): typeof AbstractBinding {
         return this.hostApp.platform === Platform.Web ? WSABinding : autoDetect()
+    }
+
+    /**
+     * What opens the port: for one on another machine, the connection to its server — saying the
+     * word when it asks for one — and for one of this machine, the driver.
+     */
+    bindingFor (port: string | null | undefined, word?: string): BindingInterface {
+        return isNetworkPort(port) ? new Rfc2217Binding({ word }) : this.detectBinding()
     }
 
     async listPorts (): Promise<SerialPortInfo[]> {

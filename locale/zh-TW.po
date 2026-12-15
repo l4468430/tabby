@@ -17,6 +17,238 @@ msgid "\"{command}\" is still running. Close?"
 msgstr "\"{command}\" 正在執行。是否結束？"
 
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:78
+#: tabby-serial/src/api.ts:31
+msgid "0 for one that is free"
+msgstr "填 0 表示任意一個空閒通訊埠"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:19
+msgid "A port on another machine (RFC 2217)"
+msgstr "另一台機器上的序列埠（RFC 2217）"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:18
+msgid "A serial port of this machine"
+msgstr "這台機器上的序列埠"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:112
+msgid "Another address"
+msgstr "其他位址"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:84
+msgid "Asked of the server; kept by it where it cannot do it"
+msgstr "向伺服器請求；伺服器做不到時依它的"
+
+#: tabby-serial/src/api.ts:402
+msgid "asserted"
+msgstr "有效"
+
+#: tabby-serial/src/api.ts:55
+msgid "baud rate"
+msgstr "傳輸速率"
+
+#: tabby-serial/src/api.ts:559
+msgid "Cannot share the port at {host}:{port}: {reason}"
+msgstr "無法在 {host}:{port} 共用序列埠：{reason}"
+
+#: tabby-serial/src/components/serialTab.component.ts:309
+msgid "Cannot share {port} at {address}"
+msgstr "無法在 {address} 共用 {port}"
+
+#: tabby-serial/src/components/serialTab.component.ts:124
+msgid "client attached"
+msgstr "用戶端已連線"
+
+#: tabby-serial/src/profiles.ts:220
+msgid "Connect to %s"
+msgstr "連線到 %s"
+
+#: tabby-serial/src/api.ts:69
+msgid "data bits"
+msgstr "資料位元"
+
+#: tabby-serial/src/api.ts:402
+msgid "deasserted"
+msgstr "無效"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:111
+msgid "Every network"
+msgstr "所有網路"
+
+#: tabby-serial/src/components/serialTab.component.ts:343
+msgid "Every network (0.0.0.0): other machines can connect"
+msgstr "所有網路（0.0.0.0）：其他機器可以連入"
+
+#: tabby-serial/src/api.ts:72
+msgid "flow control"
+msgstr "流量控制"
+
+#: tabby-serial/src/components/serialTab.component.ts:336
+msgid "Listen at %s"
+msgstr "監聽 %s"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:105
+msgid "Listen on"
+msgstr "監聽位置"
+
+#: tabby-serial/src/profiles.ts:103
+msgid "Network serial"
+msgstr "網路序列埠"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:135
+msgid "Optional; a client has to say it first. Only a client of this app can"
+msgstr "可選；用戶端必須先說出它。只有本應用程式的用戶端能做到"
+
+#: tabby-serial/src/api.ts:531
+msgid "Other machines reach it at {addresses}"
+msgstr "其他機器透過 {addresses} 連入"
+
+#: tabby-serial/src/api.ts:42
+msgid "parity"
+msgstr "同位位元"
+
+#: tabby-serial/src/profiles.ts:237
+msgid "Port on another machine"
+msgstr "另一台機器上的序列埠"
+
+#: tabby-serial/src/api.ts:527
+msgid "Port shared at {address}"
+msgstr "序列埠已共用，位址 {address}"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:73
+msgid "Said first when the server asks for one; only the sharing of this app asks"
+msgstr "伺服器要求時最先說出；只有本應用程式的共用會要求"
+
+#: tabby-serial/src/api.ts:16
+msgid "Share"
+msgstr "共用"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:98
+msgid "Share on the network"
+msgstr "共用到網路"
+
+#: tabby-serial/src/components/serialTab.component.ts:346
+msgid "Share the port: where to listen for clients"
+msgstr "共用序列埠：在哪裡監聽用戶端"
+
+#: tabby-serial/src/components/serialTab.component.pug:23
+msgid "Share this port over the network, as RFC 2217: another machine can read the device, type to it, and change the baud rate and the lines"
+msgstr "把序列埠共用到網路（RFC 2217）：另一台機器可以讀裝置、向裝置輸入、改傳輸速率和控制線"
+
+#: tabby-serial/src/components/serialTab.component.ts:125
+msgid "Shared at {address}"
+msgstr "共用中 · {address}"
+
+#: tabby-serial/src/api.ts:570
+msgid "Shared: the client left"
+msgstr "共用：用戶端已斷線"
+
+#: tabby-serial/src/api.ts:570
+msgid "Shared: {address} attached"
+msgstr "共用：{address} 已連線"
+
+#: tabby-serial/src/api.ts:71
+msgid "stop bits"
+msgstr "停止位元"
+
+#: tabby-serial/src/components/serialTab.component.pug:17
+msgid "Stop sharing"
+msgstr "停止共用"
+
+#: tabby-serial/src/api.ts:596
+msgid "The client asked for another {setting}, which cannot be changed on an open port"
+msgstr "用戶端請求改{setting}，但開啟中的序列埠改不了"
+
+#: tabby-serial/src/api.ts:593
+msgid "The client asked for the lines, which the port could not take"
+msgstr "用戶端請求設定控制線，但序列埠做不到"
+
+#: tabby-serial/src/api.ts:590
+msgid "The client asked for {rate} baud, which the port cannot do"
+msgstr "用戶端請求 {rate} 的傳輸速率，但這個序列埠做不到"
+
+#: tabby-serial/src/api.ts:580
+msgid "The client changed the baud rate to {rate}"
+msgstr "用戶端把傳輸速率改成了 {rate}"
+
+#: tabby-serial/src/api.ts:601
+msgid "The client was let go: it did not read what the device said"
+msgstr "用戶端已被斷開：它不讀裝置送來的資料"
+
+#: tabby-serial/src/serialErrors.ts:67
+msgid "The host of {port} is not found. Check the address."
+msgstr "找不到 {port} 的主機。檢查一下位址。"
+
+#: tabby-serial/src/api.ts:563
+msgid "The port is not shared: no address to listen at was given"
+msgstr "序列埠沒有共用：沒有填要監聽的位址"
+
+#: tabby-serial/src/api.ts:521
+msgid "The port is not shared: {host} is no address to listen at"
+msgstr "序列埠沒有共用：{host} 不是可以監聽的位址"
+
+#: tabby-serial/src/components/serialTab.component.pug:14
+msgid "The port is shared as RFC 2217: another machine reads the device, types to it, and sets the port, one client at a time"
+msgstr "序列埠按 RFC 2217 共用：另一台機器可以讀裝置、向裝置輸入、設定序列埠，一次一個用戶端"
+
+#: tabby-serial/src/api.ts:387
+msgid "The server changed the baud rate to {rate}"
+msgstr "伺服器把傳輸速率改成了 {rate}"
+
+#: tabby-serial/src/api.ts:413
+msgid "The server did not answer in time"
+msgstr "伺服器沒有及時回應"
+
+#: tabby-serial/src/api.ts:371
+msgid "The server did not ask for the word: it was not said"
+msgstr "伺服器沒有要求口令：口令沒有送出去"
+
+#: tabby-serial/src/api.ts:409
+msgid "The server kept Break {state}"
+msgstr "伺服器讓 Break 保持{state}"
+
+#: tabby-serial/src/api.ts:406
+msgid "The server kept the baud rate at {rate}"
+msgstr "伺服器把傳輸速率保持在 {rate}"
+
+#: tabby-serial/src/api.ts:364
+msgid "The server kept the {setting} at {kept}, not {asked}"
+msgstr "伺服器把{setting}保持在 {kept}，而不是 {asked}"
+
+#: tabby-serial/src/api.ts:411
+msgid "The server kept {line} {state}"
+msgstr "伺服器讓 {line} 保持{state}"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:110
+msgid "This machine only"
+msgstr "僅本機"
+
+#: tabby-serial/src/components/serialTab.component.ts:342
+msgid "This machine only (127.0.0.1)"
+msgstr "僅本機（127.0.0.1）"
+
+#: tabby-serial/src/profiles.ts:233
+msgid "Type the address of the serial server, as 192.168.1.10:2217"
+msgstr "輸入序列埠伺服器的位址，如 192.168.1.10:2217"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:99
+msgid "While the port is open, one other machine can read the device, type to it, and change the baud rate and the lines, as RFC 2217"
+msgstr "序列埠開啟期間，另一台機器可以讀裝置、向裝置輸入、改傳輸速率和控制線（RFC 2217）"
+
+#: tabby-serial/src/components/serialProfileSettings.component.pug:72
+msgid "Word"
+msgstr "口令"
+
+#: tabby-serial/src/profiles.ts:226
+msgid "{address} is not the address of a port on another machine: it is written as host:port"
+msgstr "{address} 不是另一台機器上序列埠的位址：位址寫成 主機:通訊埠"
+
+#: tabby-serial/src/api.ts:574
+msgid "{address} was turned away: a client is attached already"
+msgstr "已拒絕 {address}：已有一個用戶端連著"
+
+#: tabby-serial/src/api.ts:574
+msgid "{address} was turned away: it did not say the word"
+msgstr "已拒絕 {address}：它沒有說出口令"
+
 #: tabby-settings/src/components/profilesSettingsTab.component.ts:88
 msgid "{name} copy"
 msgstr "{name} 複製"
@@ -3161,9 +3393,25 @@ msgstr "檢視目前的記錄"
 msgid "{name} is back after {count} failed attempts"
 msgstr "{name} 已恢復連線，此前失敗了 {count} 次"
 
+#: tabby-serial/src/serialErrors.ts:69
+msgid "{port} asks for a word, and the one in the profile is not it — or there is none."
+msgstr "{port} 要求口令，而設定檔裡的口令不對，或者沒有填。"
+
+#: tabby-serial/src/serialErrors.ts:65
+msgid "{port} cannot be reached from this machine. Check the network."
+msgstr "從這台機器連不到 {port}。檢查一下網路。"
+
+#: tabby-serial/src/serialErrors.ts:68
+msgid "{port} closed the connection."
+msgstr "{port} 關閉了連線。"
+
 #: tabby-serial/src/serialErrors.ts
 msgid "{port} could not be opened: input/output error. Unplug the device, plug it in again and reconnect."
 msgstr "{port} 無法開啟：輸入/輸出錯誤。請拔下裝置重新插上，再重新連線。"
+
+#: tabby-serial/src/serialErrors.ts:66
+msgid "{port} did not answer in time. Check the network, the address and the port."
+msgstr "{port} 沒有及時回應。檢查網路、位址和通訊埠。"
 
 #: tabby-serial/src/serialErrors.ts
 msgid "{port} does not exist. Check that the device is plugged in and that it has this name."
@@ -3803,6 +4051,18 @@ msgstr "僅在此分頁中執行。工作階段關閉時會自動停止，也可
 #: tabby-session-tools/src/repeat/repeatSendModal.component.pug
 msgid "Fill from a quick command"
 msgstr "從快捷命令載入"
+
+#: tabby-serial/src/serialErrors.ts:64
+msgid "{port} refused the connection. Nothing listens there: check the address and the port, and that the serial server is running."
+msgstr "{port} 拒絕了連線。那裡沒有服務在監聽：檢查位址和通訊埠，並確認序列埠伺服器在執行。"
+
+#: tabby-serial/src/serialErrors.ts:70
+msgid "{port} speaks no RFC 2217: the data goes over, but the baud rate and the lines cannot be set from here."
+msgstr "{port} 不支援 RFC 2217：資料能通，但傳輸速率和控制線不能從這裡設定。"
+
+#: tabby-serial/src/serialErrors.ts:71
+msgid "{port} would not do as asked."
+msgstr "{port} 沒有照做。"
 
 #: tabby-session-tools/src/repeat/repeatSendModal.component.pug
 msgid "— Custom command —"

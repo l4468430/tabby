@@ -161,7 +161,8 @@ console.log('        results for 波特率:', JSON.stringify(v.results.map(r => 
 // said in the language of the interface: the page of the profiles, as its sidebar names it, and the kind of connection
 const serialName = await said('Serial')
 const serialPath = `${await page.evaluate(`ng.getComponent(${S}).searchPages().find(p => p.id === 'profiles').title`)} › ${serialName}`
-expect('SS-18: the baud rate, set in each serial profile and on no page of the settings, is found among what a serial connection has set in it', v.results, list => list.length >= 1 && list.every(r => r.title === '波特率' && r.marked.includes('波特率') && r.path === serialPath))
+// the row of the rate first, and nothing but rows of the same kind of connection that say the word, in their title or under it
+expect('SS-18: the baud rate, set in each serial profile and on no page of the settings, is found first among what a serial connection has set in it', v.results, list => list.length >= 1 && list[0].title === '波特率' && list[0].marked.includes('波特率') && list[0].path === serialPath && list.every(r => r.path === serialPath && (r.title.includes('波特率') || r.description.includes('波特率'))))
 await click(resultAt(0), 900)
 v = await view()
 expect('SS-18a: going to it shows the page of the profiles, where each serial profile is edited, and points no row out', v, x => x.shown === 'profiles' && x.hitRows.length === 0)
@@ -171,8 +172,8 @@ const parity = await said('Parity')
 v = await searchFor(parity)
 expect('SS-18b: and so is the parity, from another tab of the same editor', v.results, list => list.some(r => r.title === parity && r.path === serialPath))
 const ofSerial = await page.evaluate(`ng.getComponent(${S}).settingsSearch.entries.filter(e => e.pageId === 'profiles' && e.section === ${JSON.stringify(serialName)}).map(e => e.title)`)
-const serialTitles = [await said('Device'), '波特率', await said('Data bits'), await said('Stop bits'), parity, await said('Slow feed')]
-expect('SS-18c: what was read of the serial connection is its editor as it stands: the device and the rate on one tab, and the line settings on another', ofSerial, list => serialTitles.every(title => list.includes(title)))
+const serialTitles = [await said('Connection'), await said('Device'), '波特率', await said('Share on the network'), await said('Data bits'), await said('Stop bits'), parity, await said('Slow feed')]
+expect('SS-18c: what was read of the serial connection is its editor as it stands: the connection, the device, the rate and the sharing on one tab, and the line settings on another', ofSerial, list => serialTitles.every(title => list.includes(title)))
 const sshName = await said('SSH')
 expect('SS-18d: what other kinds of connection have set in them is read the same way, under their own names', await page.evaluate(`ng.getComponent(${S}).settingsSearch.entries.filter(e => e.pageId === 'profiles').map(e => e.section)`), list => [...new Set(list)].length >= 2 && list.includes(sshName))
 

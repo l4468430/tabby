@@ -115,6 +115,8 @@ A local MCP server on `127.0.0.1` lets an AI client work in the terminals: it ca
 * An open failure is explained, and a port in use is told from one denied.
 * When a device is unplugged, the tab waits for it and is connected again when it is back.
 * The lists of the ports follow the devices: a port plugged in while a list of them is open, the one to pick a port from, the profile picker or the editor of a profile, is in it a moment later, without the list being opened again.
+* A port shared over the network, as RFC 2217 says. **Share** in the toolbar, and another machine, one client at a time, reads the device, types to it, and changes the baud rate and the lines, which are really set on the port here. It listens on 127.0.0.1 unless every network is chosen, and a word can be required of a client. A profile can have its port shared as soon as the port is open.
+* A port on another machine, as RFC 2217 says: a profile with the address of the serial server (`rfc2217://192.168.1.10:2217`, or the address typed into the profile picker), used as a port of this machine is. The baud rate and the lines are set from here; a rate the server cannot do is kept at the server's, and said so.
 
 ## Find dialog
 

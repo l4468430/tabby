@@ -1,10 +1,13 @@
+import { serialPortLabel } from './net/networkPort'
+
 /**
- * The name a serial connection goes by: its port, as on the device. The manufacturer and the
- * device instance path the driver reports (e.g. "Prolific 7&24E76EFA8&83") say nothing about
- * which plug to look at, so they are only kept as a description.
+ * The name a serial connection goes by: its port, as on the device; for a port on another machine,
+ * its address there. The manufacturer and the device instance path the driver reports (e.g.
+ * "Prolific 7&24E76EFA8&83") say nothing about which plug to look at, so they are only kept as a
+ * description.
  */
 export function serialPortTitle (port: string | null | undefined, baudrate: number | null | undefined): string {
-    const name = port?.trim() ?? ''
+    const name = serialPortLabel(port)?.trim() ?? ''
     return name && baudrate ? `${name} @ ${baudrate}` : name
 }
 

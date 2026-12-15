@@ -1,7 +1,8 @@
 // What every suite uses to drive the instance over the DevTools protocol, once e2e/run.mjs has
 // started it: `connect(port)` gives the page, with `evaluate`, `until` (asks until true), `send` (a
 // call of the protocol as it is), `type` and `enter` (real keystrokes), `shot` (a PNG of the window),
-// and `prepare` (a terminal tab opened and waited for, if none is).
+// `closeTab` (the tab closed from its header, as a user does), and `prepare` (a terminal tab opened
+// and waited for, if none is).
 //
 // What the app throws and nothing catches, and what Angular's handler of errors says, is kept while
 // the suite runs and said as the suite ends, one `PAGE-ERROR` line each: a defect of the app, whatever
@@ -9,6 +10,28 @@
 import { writeFileSync } from 'node:fs'
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+/**
+ * Closes the tab whose header is named `title` the way a user does, with a real click on the close
+ * button of its header. A tab the app is asked to close through its `closeTab` has to be among the
+ * app's own tabs, which a tab inside a split is not: so asked, nothing is closed.
+ */
+export async function closeTab (page, title) {
+  const header = `[...document.querySelectorAll('tab-header')].find(h => (h.querySelector('.name')?.textContent || '').trim() === ${JSON.stringify(title)})`
+  const button = `(${header})?.querySelector('.buttons button:last-of-type')`
+  const at = await page.evaluate(`(() => { const b = ${button}; if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+  if (!at) {
+    throw new Error(`no tab header named ${JSON.stringify(title)} has a close button`)
+  }
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y })
+  await sleep(150)
+  await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  await sleep(500)
+  if (!await page.until(`!(${header})`, 40, 150)) {
+    throw new Error(`the tab named ${JSON.stringify(title)} was not closed`)
+  }
+}
 
 const pageErrors = []
 /** Thrown in the page and not known yet to be the suite's own doing: given a moment to turn out so */
@@ -125,8 +148,10 @@ export async function connect (port = 9223) {
     }
   }
   const enter = async () => {
-    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
-    await send('Input.dispatchKeyEvent', { type: 'char', text: '\r' })
+    // The key going down and its character in one turn, as a key pressed for real is. Sent apart,
+    // a list the key closes gives the focus back to what had it before in between, and the
+    // character lands there: on the button that opened the list, it opened the list again.
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
   }
   const focusTerminal = async () => {

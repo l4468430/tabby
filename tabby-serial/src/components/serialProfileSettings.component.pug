@@ -6,7 +6,20 @@ ul.nav-tabs(ngbNav, #nav='ngbNav', [destroyOnHide]='false')
         a(ngbNavLink, translate) General
         ng-template(ngbNavContent)
             .row
-                .col-6(ng:if='hostApp.platform !== Platform.Web')
+                // a port of this machine, or one on another machine; the browser's serial has no other machines
+                .col-6(*ngIf='hostApp.platform !== Platform.Web')
+                    .form-line.stacked
+                        .header
+                            .title(translate) Connection
+                        select.form-control(
+                            type='text',
+                            [(ngModel)]='connectionKind'
+                        )
+                            option(value='local', translate) A serial port of this machine
+                            option(value='network', translate) A port on another machine (RFC 2217)
+
+            .row(*ngIf='!network')
+                .col-6(*ngIf='hostApp.platform !== Platform.Web')
                     .form-line.stacked
                         .header
                             .title(translate) Device
@@ -29,6 +42,103 @@ ul.nav-tabs(ngbNav, #nav='ngbNav', [destroyOnHide]='false')
                             [placeholder]='"Ask every time"|translate',
                             [(ngModel)]='profile.options.baudrate',
                             [ngbTypeahead]='baudratesAutocomplete'
+                        )
+
+            // the address of a serial server on another machine
+            .row(*ngIf='network')
+                .col-5
+                    .form-line.stacked
+                        .header
+                            .title(translate) Host
+                        input.form-control(
+                            type='text',
+                            placeholder='192.168.1.10',
+                            [(ngModel)]='networkHost'
+                        )
+
+                .col-3
+                    .form-line.stacked
+                        .header
+                            .title(translate) Port
+                        input.form-control(
+                            type='number',
+                            placeholder='2217',
+                            [(ngModel)]='networkPortNumber'
+                        )
+
+                .col-4
+                    .form-line.stacked
+                        .header
+                            .title(translate) Word
+                            .description(translate) Said first when the server asks for one; only the sharing of this app asks
+                        input.form-control(
+                            type='password',
+                            autocomplete='off',
+                            [(ngModel)]='profile.options.password'
+                        )
+
+                .col-6
+                    .form-line.stacked
+                        .header
+                            .title(translate) Baud rate
+                            .description(translate) Asked of the server; kept by it where it cannot do it
+                        input.form-control(
+                            type='number',
+                            alwaysVisibleTypeahead,
+                            [placeholder]='"Ask every time"|translate',
+                            [(ngModel)]='profile.options.baudrate',
+                            [ngbTypeahead]='baudratesAutocomplete'
+                        )
+
+            // a port of this machine, shared over the network once it is open
+            .row(*ngIf='!network && hostApp.platform !== Platform.Web')
+                .col-6
+                    .form-line
+                        .header
+                            .title(translate) Share on the network
+                            .description(translate) While the port is open, one other machine can read the device, type to it, and change the baud rate and the lines, as RFC 2217
+                        toggle([(ngModel)]='profile.options.share.enabled')
+
+                .col-3(*ngIf='profile.options.share.enabled')
+                    .form-line.stacked
+                        .header
+                            .title(translate) Listen on
+                        select.form-control(
+                            type='text',
+                            [(ngModel)]='shareScope'
+                        )
+                            option(value='loopback', translate) This machine only
+                            option(value='any', translate) Every network
+                            option(value='other', translate) Another address
+                    input.form-control.mt-2(
+                        *ngIf='shareScope === "other"',
+                        type='text',
+                        placeholder='192.168.1.10',
+                        [(ngModel)]='profile.options.share.host'
+                    )
+
+                .col-3(*ngIf='profile.options.share.enabled')
+                    .form-line.stacked
+                        .header
+                            .title(translate) Port
+                            .description(translate) 0 for one that is free
+                        input.form-control(
+                            type='number',
+                            min='0',
+                            [(ngModel)]='profile.options.share.port'
+                        )
+
+            // the word stands on a row of its own, that its hint be said in few lines
+            .row(*ngIf='!network && hostApp.platform !== Platform.Web && profile.options.share.enabled')
+                .col-6
+                    .form-line.stacked
+                        .header
+                            .title(translate) Word
+                            .description(translate) Optional; a client has to say it first. Only a client of this app can
+                        input.form-control(
+                            type='text',
+                            autocomplete='off',
+                            [(ngModel)]='profile.options.share.word'
                         )
 
             stream-processing-settings([options]='profile.options')

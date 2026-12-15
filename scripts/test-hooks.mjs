@@ -1,7 +1,8 @@
 // Module hooks for unit tests of plugin internals (see test-register.mjs):
 // - compile .ts with the project's own TypeScript, so parameter properties etc. work on every
 //   Node version (Node's built-in type stripping does not support them);
-// - resolve extension-less relative imports the way webpack does;
+// - resolve extension-less relative imports the way webpack does, and `@serialport/*` to where
+//   the app has it installed;
 // - stand in for the few `tabby-core` runtime exports plugin internals use - the real package
 //   is the whole Angular app and cannot load outside Electron;
 // - stand in for `electron`'s ipcRenderer, which only exists inside an Electron renderer.
@@ -49,6 +50,10 @@ export function resolve (specifier, context, nextResolve) {
     }
     if (specifier === 'tabby-terminal') {
         return { url: TABBY_TERMINAL, shortCircuit: true }
+    }
+    if (specifier.startsWith('@serialport/')) {
+        // the serial library is installed for the app, not at the root of the repo
+        return nextResolve(specifier, { ...context, parentURL: new URL('../app/node_modules/', import.meta.url).href })
     }
     if (/^\.\.?\//.test(specifier) && !/\.[cm]?[jt]s$/.test(specifier) && context.parentURL?.endsWith('.ts')) {
         for (const candidate of [`${specifier}.ts`, `${specifier}/index.ts`]) {
