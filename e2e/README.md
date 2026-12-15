@@ -112,4 +112,4 @@ process.exitCode = failures ? 1 : 0
 
 ## The pictures of the README
 
-`node e2e/readme-shots.mjs` takes the pictures under `docs/fork/`: one instance per language, `zh-CN` and `en-US`, each started by `e2e/run.mjs` off the screen with a config that has what the pictures show. What is typed is typed for real, and what a device prints is sample text, let into a serial session on `COM1`. The exit code is 0 when every picture was taken. `SHOTS_LANG` names one language only.
+`node e2e/readme-shots.mjs` takes the pictures under `docs/fork/`: one instance per language, `zh-CN` and `en-US`, each started by `e2e/run.mjs` off the screen with a config that has what the pictures show. What is typed is typed for real, and what a device prints is sample text, let into a serial session on `COM1`. The exit code is 0 when every picture was taken. `SHOTS_LANG` names one language only, and `SHOTS_ONLY` the pictures, apart by commas, that are put under `docs/fork/`. The bridge of the instance is on `18423` as it is by default; where that port is in use already, as by the bridge of the user's own Tabby, it goes on another one, and `SHOTS_BRIDGE_PORT` names one.

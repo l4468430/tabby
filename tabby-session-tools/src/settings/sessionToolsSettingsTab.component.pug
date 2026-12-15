@@ -831,7 +831,10 @@ div.mt-4
                 i.fas([class.fa-eye]='!showAiToken', [class.fa-eye-slash]='showAiToken')
             button.btn.btn-outline-secondary.btn-sm(*ngIf='cfg.aiBridge.requireAuth', (click)='copyAiToken()', translate) Copy token
             button.btn.btn-outline-secondary.btn-sm(*ngIf='cfg.aiBridge.requireAuth', (click)='regenerateAiToken()', translate) Regenerate
-            button.btn.btn-secondary.btn-sm((click)='copyAiClientConfig()', translate) Copy MCP config JSON
+            // outlined like the buttons beside it, with its icon: filled, it was so close to the page in colour that it read as a line of text, and with no token asked for it is the one button of the row
+            button.btn.btn-outline-secondary.btn-sm((click)='copyAiClientConfig()')
+                i.fas.fa-copy
+                span(translate) Copy MCP config JSON
 
     .form-line.flex-wrap(*ngIf='cfg.aiBridge.enabled')
         .header.w-100

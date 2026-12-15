@@ -100,7 +100,7 @@ The log of a session opens in a tab of its own, timestamps and all, and is searc
 
 ## AI terminal bridge (MCP)
 
-![The settings of the AI terminal bridge: the server running on port 18423, access and confirmation](docs/fork/en-US/ai-bridge.png)
+![The settings of the AI terminal bridge: the server running, access and confirmation](docs/fork/en-US/ai-bridge.png)
 
 A local MCP server on `127.0.0.1` lets an AI client work in the terminals: it can list the sessions, read the screen and the output, search and wait for text, run commands, send input and keys, and set DTR, RTS and Break of a serial port. Each tab's access is its own (off, read-only, or read and execute), commands can be asked about first, a token can be required, and every call is written to an audit log. The settings page copies the configuration for the client.
 

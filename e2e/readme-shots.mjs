@@ -2,13 +2,16 @@
 //
 //   node e2e/readme-shots.mjs                     one instance per language, zh-CN and en-US
 //   SHOTS_LANG=zh-CN node e2e/readme-shots.mjs    one language only
+//   SHOTS_ONLY=ai-bridge node e2e/readme-shots.mjs    only these pictures, by name and apart by commas, are put under docs/fork/
+//   SHOTS_BRIDGE_PORT=18555 node e2e/readme-shots.mjs    the bridge of the instance on that port, not 18423
 //
 // Each instance is started by e2e/run.mjs off the screen, with a profile of its own and a config that
 // has what the pictures show (a PowerShell profile, a serial one on COM1, sample quick commands and
-// output triggers, the bridge of the session tools on). What is typed is typed for real, the commands
-// of the terminal are real commands, and the pictures are what the page shows. What a device would
-// print is sample text, let into the serial session as the port would let it in, as nothing is wired
-// to the port. The pictures end up under docs/fork/<language>/.
+// output triggers, the bridge of the session tools on, on 18423 as it is by default, or on another
+// port where that one is taken already, as by the bridge of the user's own Tabby). What is typed is
+// typed for real, the commands of the terminal are real commands, and the pictures are what the page
+// shows. What a device would print is sample text, let into the serial session as the port would let
+// it in, as nothing is wired to the port. The pictures end up under docs/fork/<language>/.
 //
 // Run by e2e/run.mjs with a port and a folder, it takes the pictures of that one instance:
 //   node e2e/readme-shots.mjs <debugPort> <shotDir>
@@ -73,6 +76,8 @@ if (process.argv.length > 2) {
     await shoot(Number(process.argv[2]), process.argv[3])
 } else {
     const languages = process.env.SHOTS_LANG ? [process.env.SHOTS_LANG] : LANGUAGES
+    // all the pictures are taken in the one run of an instance; only those named are put under docs/fork/
+    const kept = process.env.SHOTS_ONLY ? process.env.SHOTS_ONLY.split(',').map(name => name.trim()).filter(name => PICTURES.includes(name)) : PICTURES
     let failed = false
     for (const language of languages) {
         const port = 9371 + LANGUAGES.indexOf(language)
@@ -83,31 +88,52 @@ if (process.argv.length > 2) {
         } catch {
             // nothing listens on the port: it is free
         }
+        const bridgePort = await portForTheBridge()
         const out = join(tmpdir(), 'tabby-e2e', `readme-shots-${language}-${new Date().toISOString().replace(/[:.]/g, '-')}`)
         rmSync(out, { recursive: true, force: true })
         const res = spawnSync(process.execPath, [join(REPO, 'e2e', 'run.mjs'), String(port), join(out, 'profile'), join(out, 'shots'), fileURLToPath(import.meta.url)], {
             cwd: REPO,
             stdio: 'inherit',
-            env: { ...process.env, TABBY_TEST_LANG: language, TABBY_TEST_CONFIG: config() },
+            env: { ...process.env, TABBY_TEST_LANG: language, TABBY_TEST_CONFIG: config(bridgePort) },
         })
         const folder = join(REPO, 'docs', 'fork', language)
         mkdirSync(folder, { recursive: true })
         let taken = 0
-        for (const name of PICTURES) {
+        for (const name of kept) {
             const file = join(out, 'shots', `${name}.png`)
             if (existsSync(file)) {
                 copyFileSync(file, join(folder, `${name}.png`))
                 taken++
             }
         }
-        console.log(`${language}: ${taken} of ${PICTURES.length} pictures under docs/fork/${language}/`)
-        if (res.status !== 0 || taken !== PICTURES.length) failed = true
+        console.log(`${language}: ${taken} of ${kept.length} pictures under docs/fork/${language}/`)
+        if (res.status !== 0 || taken !== kept.length) failed = true
     }
     process.exitCode = failed ? 1 : 0
 }
 
+/** The bridge is on 18423 by default: SHOTS_BRIDGE_PORT names another, and another is taken where that one is in use already, as by the bridge of the user's own Tabby */
+async function portForTheBridge () {
+    const named = Number(process.env.SHOTS_BRIDGE_PORT) || 18423
+    for (const candidate of named === 18423 ? [18423, 18555] : [named, named + 1]) {
+        try {
+            await fetch(`http://127.0.0.1:${candidate}/`, { signal: AbortSignal.timeout(1500) })
+            console.error(`port ${candidate} answers already: the bridge of the instance goes on the next one`)
+        } catch (error) {
+            if (error.name === 'TimeoutError') {
+                console.error(`port ${candidate} does not answer: taken for in use, and the bridge of the instance goes on the next one`)
+                continue
+            }
+            // nothing listens there: it is free
+            return candidate
+        }
+    }
+    console.error('no port found for the bridge of the instance: name one with SHOTS_BRIDGE_PORT')
+    process.exit(2)
+}
+
 /** What the instances start with: the profiles and the sample rules the pictures show */
-function config () {
+function config (bridgePort) {
     // the session logs of the instance: e2e/run.mjs gives them a folder of the profile's, merged under this
     const q = value => JSON.stringify(String(value))
     const quickCommands = [
@@ -160,6 +186,7 @@ ${quickCommands.map(([name, command, group]) => `    - name: ${q(name)}
         cooldownMs: 5000
   aiBridge:
     enabled: true
+    port: ${bridgePort}
 `
 }
 
