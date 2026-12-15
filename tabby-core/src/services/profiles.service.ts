@@ -1,3 +1,4 @@
+import { merge, type Observable } from 'rxjs'
 import { Injectable, Inject } from '@angular/core'
 import { TranslateService } from '@ngx-translate/core'
 import { NewTabParameters } from './tabs.service'
@@ -32,6 +33,9 @@ export class ProfilesService {
         extensions: null,
     }
 
+    /** Says when the built-in profiles of any provider have changed, for what lists them; see ProfileProvider.builtinProfilesChanged$ */
+    builtinProfilesChanged$: Observable<unknown>
+
     constructor (
         private app: AppService,
         private config: ConfigService,
@@ -40,7 +44,11 @@ export class ProfilesService {
         private translate: TranslateService,
         private platform: PlatformService,
         @Inject(ProfileProvider) private profileProviders: ProfileProvider<Profile>[],
-    ) { }
+    ) {
+        this.builtinProfilesChanged$ = merge(
+            ...this.profileProviders.map(x => x.builtinProfilesChanged$).filter((x): x is Observable<unknown> => !!x),
+        )
+    }
 
     /*
     * Methods used to interact with ProfileProvider
@@ -299,7 +307,7 @@ export class ProfilesService {
             try {
                 const recentProfiles = this.getRecentProfiles()
 
-                let options: SelectorOption<void>[] = recentProfiles.map((p, i) => ({
+                const options: SelectorOption<void>[] = recentProfiles.map((p, i) => ({
                     ...this.selectorOptionForProfile(p),
                     group: this.translate.instant('Recent'),
                     icon: 'fas fa-history',
@@ -326,88 +334,115 @@ export class ProfilesService {
                     })
                 }
 
-                let profiles = await this.getProfiles()
+                // A provider's built-in profiles may follow what is outside the app, as the serial
+                // ones follow the ports of the machine: the list follows them while it is open.
+                // An option that is in the list still is the same object as it was before, so that
+                // the row selected in the list stays on it as others come and go.
+                let listed = new Map<string, SelectorOption<void>>()
 
-                if (!this.config.store.terminal.showBuiltinProfiles) {
-                    profiles = profiles.filter(x => !x.isBuiltin)
-                } else {
-                    profiles = profiles.map(p => {
-                        if (p.isBuiltin) { p.group = 'Built-in' }
-                        if (!p.icon) { p.icon = 'fas fa-network-wired' }
-                        return p
-                    })
-                }
+                /** What is offered after the recent profiles, for the profiles as they are now */
+                const listTheRest = async (): Promise<SelectorOption<void>[]> => {
+                    const listedNow = new Map<string, SelectorOption<void>>()
+                    /** The option that went by the key before, where there was one, and otherwise what `make` gives; it goes by the key now */
+                    const asListed = (key: string, make: () => SelectorOption<void>): SelectorOption<void> => {
+                        const option = listed.get(key) ?? make()
+                        listedNow.set(key, option)
+                        return option
+                    }
+                    let profiles = await this.getProfiles()
 
-                profiles = profiles.filter(x => !x.isTemplate)
+                    if (!this.config.store.terminal.showBuiltinProfiles) {
+                        profiles = profiles.filter(x => !x.isBuiltin)
+                    } else {
+                        profiles = profiles.map(p => {
+                            if (p.isBuiltin) { p.group = 'Built-in' }
+                            if (!p.icon) { p.icon = 'fas fa-network-wired' }
+                            return p
+                        })
+                    }
 
-                profiles = profiles.filter(x => x.id && !this.config.store.profileBlacklist.includes(x.id))
+                    profiles = profiles.filter(x => !x.isTemplate)
 
-                options = [...options, ...profiles.map((p): SelectorOption<void> => ({
-                    ...this.selectorOptionForProfile(p),
-                    weight: p.isBuiltin ? 2 : 1,
-                    callback: () => resolve(p),
-                }))]
+                    profiles = profiles.filter(x => x.id && !this.config.store.profileBlacklist.includes(x.id))
 
-                // One "open all" entry per group, covering its subgroups
-                const isInGroup = (id: string|undefined, groupId: string) => {
-                    for (let depth = 0; id && depth <= 30; depth++) {
-                        if (id === groupId) {
-                            return true
+                    const rest: SelectorOption<void>[] = profiles.map(p => asListed(`profile:${p.id}`, () => ({
+                        ...this.selectorOptionForProfile(p),
+                        weight: p.isBuiltin ? 2 : 1,
+                        callback: () => resolve(p),
+                    })))
+
+                    // One "open all" entry per group, covering its subgroups
+                    const isInGroup = (id: string|undefined, groupId: string) => {
+                        for (let depth = 0; id && depth <= 30; depth++) {
+                            if (id === groupId) {
+                                return true
+                            }
+                            id = this.resolveProfileGroup(id)?.parentGroupId
                         }
-                        id = this.resolveProfileGroup(id)?.parentGroupId
+                        return false
                     }
-                    return false
-                }
-                for (const group of this.getSyncProfileGroups()) {
-                    const members = profiles.filter(p => !p.isBuiltin && isInGroup(p.group, group.id))
-                    if (members.length > 1) {
-                        options.push({
-                            name: this.translate.instant('Open all in group'),
-                            description: this.translate.instant('{count} profiles', { count: members.length }),
-                            group: this.resolveProfileGroupPath(group.id).join(' 🡒 '),
-                            icon: 'fas fa-layer-group',
-                            weight: 1,
+                    for (const group of this.getSyncProfileGroups()) {
+                        const members = profiles.filter(p => !p.isBuiltin && isInGroup(p.group, group.id))
+                        if (members.length > 1) {
+                            rest.push(asListed(`group:${group.id}`, () => ({
+                                name: this.translate.instant('Open all in group'),
+                                description: this.translate.instant('{count} profiles', { count: members.length }),
+                                group: this.resolveProfileGroupPath(group.id).join(' 🡒 '),
+                                icon: 'fas fa-layer-group',
+                                weight: 1,
+                                callback: () => {
+                                    resolve(null)
+                                    this.launchProfiles(members)
+                                },
+                            })))
+                        }
+                    }
+
+                    try {
+                        const { SettingsTabComponent } = window['nodeRequire']('tabby-settings')
+                        rest.push(asListed('manage profiles', () => ({
+                            name: this.translate.instant('Manage profiles'),
+                            icon: 'fas fa-window-restore',
+                            weight: 10,
                             callback: () => {
+                                this.app.openNewTabRaw({
+                                    type: SettingsTabComponent,
+                                    inputs: { activeTab: 'profiles' },
+                                })
                                 resolve(null)
-                                this.launchProfiles(members)
                             },
-                        })
-                    }
+                        })))
+                    } catch { }
+
+                    this.getProviders().forEach(provider => {
+                        if (provider instanceof QuickConnectProfileProvider) {
+                            rest.push(asListed(`quick connect:${provider.id}`, () => ({
+                                name: this.translate.instant('Quick connect'),
+                                freeInputPattern: this.translate.instant('Connect to "%s"...'),
+                                description: `(${provider.name.toUpperCase()})`,
+                                icon: 'fas fa-arrow-right',
+                                weight: provider.id !== this.config.store.defaultQuickConnectProvider ? 1 : 0,
+                                callback: query => {
+                                    const profile = provider.quickConnect(query)
+                                    resolve(profile)
+                                },
+                            })))
+                        }
+                    })
+
+                    listed = listedNow
+                    return rest
                 }
 
-                try {
-                    const { SettingsTabComponent } = window['nodeRequire']('tabby-settings')
-                    options.push({
-                        name: this.translate.instant('Manage profiles'),
-                        icon: 'fas fa-window-restore',
-                        weight: 10,
-                        callback: () => {
-                            this.app.openNewTabRaw({
-                                type: SettingsTabComponent,
-                                inputs: { activeTab: 'profiles' },
-                            })
-                            resolve(null)
-                        },
-                    })
-                } catch { }
-
-                this.getProviders().forEach(provider => {
-                    if (provider instanceof QuickConnectProfileProvider) {
-                        options.push({
-                            name: this.translate.instant('Quick connect'),
-                            freeInputPattern: this.translate.instant('Connect to "%s"...'),
-                            description: `(${provider.name.toUpperCase()})`,
-                            icon: 'fas fa-arrow-right',
-                            weight: provider.id !== this.config.store.defaultQuickConnectProvider ? 1 : 0,
-                            callback: query => {
-                                const profile = provider.quickConnect(query)
-                                resolve(profile)
-                            },
-                        })
-                    }
+                const opened = this.selector.show(this.translate.instant('Select profile or enter an address'), [...options, ...await listTheRest()])
+                const following = this.builtinProfilesChanged$.subscribe(() => {
+                    listTheRest().then(rest => this.selector.setOptions(opened, [...options, ...rest]))
                 })
-
-                await this.selector.show(this.translate.instant('Select profile or enter an address'), options).catch(() => reject())
+                try {
+                    await opened.catch(() => reject())
+                } finally {
+                    following.unsubscribe()
+                }
             } catch (err) {
                 reject(err)
             }

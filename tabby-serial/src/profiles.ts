@@ -2,11 +2,12 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import slugify from 'slugify'
 import deepClone from 'clone-deep'
 import { Injectable } from '@angular/core'
-import { NewTabParameters, PartialProfile, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, NotificationsService } from 'tabby-core'
+import { Observable, skip } from 'rxjs'
+import { NewTabParameters, PartialProfile, SelectorOption, SelectorService, HostAppService, Platform, TranslateService, QuickConnectProfileProvider, NotificationsService } from 'tabby-core'
 import { SerialProfileSettingsComponent } from './components/serialProfileSettings.component'
 import { SerialTabComponent } from './components/serialTab.component'
 import { SerialService } from './services/serial.service'
-import { SerialProfile } from './api'
+import { SerialPortInfo, SerialProfile } from './api'
 import { pickBaudRate } from './baudRate'
 import { loadLastBaudRates, rememberBaudRate } from './lastBaudRates'
 import { serialPortTitle } from './portTitle'
@@ -38,6 +39,12 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         clearServiceMessagesOnConnect: false,
     }
 
+    /**
+     * Says when the ports have changed, for what lists the built-in profiles: there is one of them
+     * for each port. Nothing is said where the ports are not listed, as on the web.
+     */
+    readonly builtinProfilesChanged$?: Observable<unknown>
+
     constructor (
         private selector: SelectorService,
         private serial: SerialService,
@@ -46,6 +53,10 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
         private notifications: NotificationsService,
     ) {
         super()
+        if (this.hostApp.platform !== Platform.Web) {
+            // the list as it is comes at once from watchPorts, and is no change: only what comes after is said
+            this.builtinProfilesChanged$ = this.serial.watchPorts().pipe(skip(1))
+        }
     }
 
     async getBuiltinProfiles (): Promise<SerialProfile[]> {
@@ -102,14 +113,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
                 this.notifications.error(this.translate.instant('No serial ports found'))
                 return null
             }
-            const port = ports.length === 1 ? ports[0].name : await this.selector.show(
-                this.translate.instant('Select a serial port'),
-                ports.map(p => ({
-                    name: p.name,
-                    description: p.description,
-                    result: p.name,
-                })),
-            ).catch(() => null)
+            const port = ports.length === 1 ? ports[0].name : await this.pickAPort(ports)
             // the list was dismissed
             if (!port) {
                 return null
@@ -134,6 +138,31 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             type: SerialTabComponent,
             inputs: { profile },
         }
+    }
+
+    /**
+     * The list of the ports, to pick one from. It follows the ports while it is open: a device
+     * plugged in while the user looks is in the list a moment later, without the list being
+     * opened again, and the row selected stays on its port as others come and go.
+     */
+    private async pickAPort (ports: SerialPortInfo[]): Promise<string | null> {
+        // an option is the same object for as long as its port is listed: the row selected in the
+        // list stays on it by that
+        const options = new Map<string, SelectorOption<string>>()
+        const list = (found: SerialPortInfo[]): SelectorOption<string>[] => found.map(p => {
+            let option = options.get(p.name)
+            if (!option) {
+                option = { name: p.name, result: p.name }
+                options.set(p.name, option)
+            }
+            option.description = p.description
+            return option
+        })
+        const opened = this.selector.show(this.translate.instant('Select a serial port'), list(ports))
+        // the list as it is comes at once, and is no change: only what comes after is followed
+        const following = this.serial.watchPorts().pipe(skip(1)).subscribe(found => this.selector.setOptions(opened, list(found)))
+        // dismissed: nothing is picked, and nothing is looked for any more
+        return opened.catch(() => null).finally(() => following.unsubscribe())
     }
 
     getSuggestedName (profile: SerialProfile): string {

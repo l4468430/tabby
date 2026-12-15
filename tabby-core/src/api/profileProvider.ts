@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-type-alias */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable @typescript-eslint/no-empty-function */
+import { Observable } from 'rxjs'
 import { BaseTabComponent } from '../components/baseTab.component'
 import { NewTabParameters } from '../services/tabs.service'
 import { FullyDefined } from '../services/config.service'
@@ -72,6 +73,14 @@ export abstract class ProfileProvider<P extends Profile> {
     configDefaults: Pick<Profile, 'options'>
 
     abstract getBuiltinProfiles (): Promise<PartialProfile<P>[]>
+
+    /**
+     * Says when what getBuiltinProfiles() gives has changed, for a provider whose built-in
+     * profiles follow something outside the app, as the serial ones follow the ports of the
+     * machine, plugged in and out. What lists profiles asks for them again then. Nothing comes
+     * from it while nobody listens. Undefined where the list stands still.
+     */
+    builtinProfilesChanged$?: Observable<unknown>
 
     /** What a new tab of the profile is opened with; null when the user backs out of what was asked for it, and nothing is opened */
     abstract getNewTabParameters (profile: P): Promise<NewTabParameters<BaseTabComponent>|null>

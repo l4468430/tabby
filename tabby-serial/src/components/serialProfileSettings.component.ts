@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
-import { Component } from '@angular/core'
-import { debounceTime, distinctUntilChanged, map } from 'rxjs'
+import { Component, OnDestroy } from '@angular/core'
+import { Subscription, debounceTime, distinctUntilChanged, map } from 'rxjs'
 import { FullyDefined, HostAppService, Platform, ProfileSettingsComponent } from 'tabby-core'
 import { SerialPortInfo, BAUD_RATES, SerialProfile } from '../api'
 import { SerialService } from '../services/serial.service'
@@ -11,10 +11,11 @@ import { SerialProfilesService } from '../profiles'
     templateUrl: './serialProfileSettings.component.pug',
     styleUrls: ['./serialProfileSettings.component.scss'],
 })
-export class SerialProfileSettingsComponent implements ProfileSettingsComponent<SerialProfile, SerialProfilesService> {
+export class SerialProfileSettingsComponent implements ProfileSettingsComponent<SerialProfile, SerialProfilesService>, OnDestroy {
     profile: FullyDefined<SerialProfile>
-    foundPorts: SerialPortInfo[]
+    foundPorts: SerialPortInfo[] = []
     Platform = Platform
+    private watchingPorts: Subscription | null = null
 
     constructor (
         private serial: SerialService,
@@ -42,7 +43,15 @@ export class SerialProfileSettingsComponent implements ProfileSettingsComponent<
         return port
     }
 
-    async ngOnInit () {
-        this.foundPorts = await this.serial.listPorts()
+    ngOnInit (): void {
+        // The list under the field follows the ports while the editor is open, as devices are
+        // plugged in and out: it is of what there is each time it drops.
+        this.watchingPorts = this.serial.watchPorts().subscribe(ports => {
+            this.foundPorts = ports
+        })
+    }
+
+    ngOnDestroy (): void {
+        this.watchingPorts?.unsubscribe()
     }
 }

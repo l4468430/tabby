@@ -114,6 +114,7 @@ A local MCP server on `127.0.0.1` lets an AI client work in the terminals: it ca
 * A file sent over the port with XMODEM or YMODEM, as U-Boot takes it with `loadx` and `loady`.
 * An open failure is explained, and a port in use is told from one denied.
 * When a device is unplugged, the tab waits for it and is connected again when it is back.
+* The lists of the ports follow the devices: a port plugged in while a list of them is open, the one to pick a port from, the profile picker or the editor of a profile, is in it a moment later, without the list being opened again.
 
 ## Find dialog
 

@@ -230,6 +230,22 @@ const SUITES = [
     { name: 'status-bar-click', file: 'status-bar-swallowed-click.e2e.mjs', what: 'a click on the status bar is not swallowed while its entries are redrawn' },
     { name: 'serial-names', file: 'serial-port-names.e2e.mjs', what: 'a serial tab is named after its port, and a port in use says so' },
     { name: 'serial-send-file', file: 'serial-send-file.e2e.mjs', what: 'a file sent over the serial port with XMODEM and YMODEM from the toolbar, on a real COM port: waiting for the device to ask, keys typed meanwhile, how the file goes, how it ended, and the device having it whole' },
+    {
+        name: 'serial-hotplug',
+        file: 'serial-hotplug.e2e.mjs',
+        what: 'the lists of the serial ports follow the devices while each is open, a port of a moment standing in for one plugged in: the page of the profiles, the Device field of an editor, the profile picker and the list of the ports; what is typed stays, and the row selected stays on its entry',
+        // a profile that has no port asks for one each time, which is what opens the list of the ports
+        config: yaml(`
+        profiles:
+          - id: asks-for-its-port
+            type: serial
+            name: ASKPORT
+            group: ''
+            options:
+              port: ''
+              baudrate: null
+        `),
+    },
     { name: 'session-tools', file: 'session-tools-basics.e2e.mjs', what: 'the status bar entry, the placeholder dialog, the quick command bar, an output trigger' },
     { name: 'bridge', file: 'bridge-server.e2e.mjs', what: 'the MCP server of the bridge: over HTTP, over stdio, access and approval' },
     { name: 'bridge-cold-boot', file: 'bridge-cold-boot.e2e.mjs', what: 'the MCP server of the bridge is up from a cold start, before any terminal is', config: bridgeOn(BRIDGE_PORT.coldBoot), env: { TABBY_TEST_COLD_PORT: String(BRIDGE_PORT.coldBoot) } },

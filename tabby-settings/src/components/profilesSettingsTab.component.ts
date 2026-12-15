@@ -57,6 +57,12 @@ export class ProfilesSettingsTabComponent extends BaseComponent {
         await this.refreshProfiles()
         this.subscribeUntilDestroyed(this.config.changed$, () => this.refreshProfileGroups())
         this.subscribeUntilDestroyed(this.config.changed$, () => this.refreshProfiles())
+        // A provider's built-in profiles may follow what is outside the app, as the serial ones
+        // follow the ports of the machine: the page follows them while it is open.
+        this.subscribeUntilDestroyed(this.profilesService.builtinProfilesChanged$, () => {
+            this.refreshProfiles()
+            this.refreshProfileGroups()
+        })
     }
 
     async refreshProfiles (): Promise<void> {

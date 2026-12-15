@@ -12,7 +12,8 @@ import { SelectorOption } from '../api/selector'
 })
 export class SelectorModalComponent<T> {
     @Input() options: SelectorOption<T>[]
-    @Input() filteredOptions: SelectorOption<T>[]
+    // empty until the list is first made of the options, in ngOnInit
+    @Input() filteredOptions: SelectorOption<T>[] = []
     @Input() filter = ''
     @Input() name: string
     @Input() selectedIndex = 0
@@ -101,6 +102,24 @@ export class SelectorModalComponent<T> {
         }
         this.selectedIndex = Math.max(0, this.selectedIndex)
         this.selectedIndex = Math.min(this.filteredOptions.length - 1, this.selectedIndex)
+    }
+
+    /**
+     * What the list offers, replaced while it is open, for a list that follows what it lists, as
+     * one of serial ports follows the devices plugged in and out. What is typed stays. So does the
+     * row selected, on the very option it is on where that option is in the list still; otherwise
+     * it stays at its place in the list.
+     */
+    setOptions (options: SelectorOption<T>[]): void {
+        const selected = this.filteredOptions[this.selectedIndex]
+        this.options = options
+        this.hasGroups = this.options.some(x => x.group)
+        this.onFilterChange()
+        // the row selected stays on its option where the option is in the list still
+        const still = this.filteredOptions.indexOf(selected)
+        if (still >= 0) {
+            this.selectedIndex = still
+        }
     }
 
     filterMatches (option: SelectorOption<T>, terms: string[]): boolean {
