@@ -2,7 +2,7 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 
 import { Injector, Component } from '@angular/core'
 
-import { first } from 'rxjs'
+import { take } from 'rxjs'
 
 import { ConnectableTerminalProfile } from './interfaces'
 import { BaseTerminalTabComponent } from './baseTerminalTab.component'
@@ -21,6 +21,12 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     private reconnectAttempts = 0
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null
     private reconnectingAsScheduled = false
+    /**
+     * Set until the first connection of a tab that was reopened with its history is made. For
+     * profiles set so, a connection clears the terminal of the messages of the connection, which
+     * would take the history with it: the history is put back then, before anything else.
+     */
+    private historyToPutBack = false
 
     constructor (protected injector: Injector) {
         super(injector)
@@ -64,6 +70,9 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     }
 
     protected onFrontendReady (): void {
+        // super.onFrontendReady() shows the history the tab was reopened with while the connection
+        // is made: it is not to be lost to the clearing that connection ends with
+        this.historyToPutBack = !!this.savedState
         this.initializeSession().then(
             () => {
                 this.retryIfSessionFailed()
@@ -112,7 +121,9 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
         if (!this.reconnectOffered) {
             this.reconnectOffered = true
             this.write(this.translate.instant(_('Press any key to reconnect')) + '\r\n')
-            this.input$.pipe(first()).subscribe(() => {
+            // take, not first: the tab may be closed before any key is pressed, and the terminal's
+            // input ending then is no error
+            this.input$.pipe(take(1)).subscribe(() => {
                 if (!this.session?.open && this.reconnectOffered) {
                     this.reconnect()
                 }
@@ -178,9 +189,19 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     }
 
     private clearServiceMessagesOnConnect (): void {
-        if (this.profile.clearServiceMessagesOnConnect && this.session?.open) {
-            this.frontend?.clear()
+        if (!(this.profile.clearServiceMessagesOnConnect && this.session?.open)) {
+            return
         }
+        // In the order of the tab's writings, so that it takes the messages of the connection and
+        // not the output of the session that comes from now on
+        const putHistoryBack = this.historyToPutBack
+        this.betweenWrites(() => {
+            this.frontend?.clear()
+            if (putHistoryBack) {
+                this.historyToPutBack = false
+                this.restoreHistory()
+            }
+        })
     }
 
     /**

@@ -1040,6 +1040,10 @@ msgstr "非聚焦時隱藏視窗"
 msgid "Hides the docked terminal when you click away."
 msgstr "點擊別處時隱藏停靠的終端"
 
+#: tabby-terminal/src/api/baseTerminalTab.component.ts:612
+msgid "History restored"
+msgstr "歷史已恢復"
+
 #: locale/tmp-html/tabby-plugin-manager/src/components/pluginsSettingsTab.component.html:26
 msgid "Homepage"
 msgstr "首頁"

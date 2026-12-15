@@ -103,6 +103,14 @@ export abstract class Frontend {
     abstract clearSelection (): void
     abstract focus (): void
     abstract write (data: string): Promise<void>
+    /**
+     * Has `work` run between two writings: once all given to the terminal before it is on it, and
+     * before all given to it after. What is given to the terminal is written to it a moment later,
+     * one giving after another, and `work` runs in the turn of the giving before it, so that what
+     * it gives the terminal is written in that turn too: as a rule, nothing of what `work` undoes
+     * shows in between. Goes on once `work` was run, or was given up on.
+     */
+    abstract betweenWrites (work: () => void): Promise<void>
     abstract clear (): void
     abstract visualBell (): void
 

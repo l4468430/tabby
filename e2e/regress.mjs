@@ -83,6 +83,8 @@ const BRIDGE_PORT = {
     coldBoot: Number(process.env.TABBY_TEST_COLD_PORT || 18431),
     audit: Number(process.env.TABBY_TEST_AUDIT_PORT || 18429),
 }
+// The telnet server of the `tab-recovery` suite listens on this port, started by the suite itself
+const TELNET_PORT = { echo: Number(process.env.TABBY_TEST_TELNET_PORT || 18599) }
 const bridgeOn = port => yaml(`
         sessionTools:
           aiBridge:
@@ -188,6 +190,41 @@ const SUITES = [
     `),
     },
     { name: 'scrollback', file: 'scrollback.e2e.mjs', what: 'scrolling back to read while the terminal keeps printing: the view stays, by wheel, scrollbar, key or selection, and through a resize; it follows again at the bottom or on input; rows printed below the view are counted and said by a notice that goes back down when clicked' },
+    {
+        name: 'tab-recovery',
+        file: 'tab-recovery.e2e.mjs',
+        what: 'the history of a tab is there still once the app is closed and started again: the tab connects again on its own, the history stays through the clearing that a connection starts with, and what the new connection prints comes after it; also while the host is away at first, and through the retries that bring it back',
+        // the app is started twice in the one profile, and the tab goes to a telnet server of the suite's own, which stands in for an SSH host, there being no SSH server to test against; the clearing is on, as SSH profiles have it by default. The tab reconnects by itself, a second apart, which is what brings it back in the run of a host away at first; the reconnecting is not told on the desktop, where a toast would show on the user's
+        config: yaml(`
+        terminal:
+          desktopNotifications: false
+        sessionTools:
+          autoReconnect:
+            enabled: true
+            initialDelay: 1
+            multiplier: 1
+            maxDelay: 1
+            maxAttempts: 0
+        profiles:
+          - id: echo
+            type: telnet
+            name: ECHO
+            group: ''
+            clearServiceMessagesOnConnect: true
+            extensions:
+              session-tools:
+                autoReconnect: on
+            options:
+              host: 127.0.0.1
+              port: ${TELNET_PORT.echo}
+        `),
+        // once with the server there as the app starts again, and once without it: the connection is refused then, and made by the retries of the tab once the server is back
+        runs: [
+            { label: 'host there at once' },
+            { label: 'host away at first', env: { TABBY_TEST_HOST_AWAY_FIRST: '1' } },
+        ],
+        env: { TABBY_TEST_LAUNCHES: '2', TABBY_TEST_TELNET_PORT: String(TELNET_PORT.echo) },
+    },
     { name: 'selector', file: 'selector.e2e.mjs', what: 'the selector popups, as they were' },
     { name: 'status-bar-entries', file: 'status-bar-entries.e2e.mjs', what: 'every entry of the status bar still works, and quickly' },
     { name: 'status-bar-click', file: 'status-bar-swallowed-click.e2e.mjs', what: 'a click on the status bar is not swallowed while its entries are redrawn' },

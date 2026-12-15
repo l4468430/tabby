@@ -840,6 +840,27 @@ export class XTermFrontend extends Frontend {
         }
     }
 
+    betweenWrites (work: () => void): Promise<void> {
+        // The terminal answers an empty writing once all given to it before is written. It is not
+        // counted on to: should it never answer, the writings of the tab go on, without `work`.
+        return new Promise<void>(resolve => {
+            const giveUp = setTimeout(() => {
+                console.warn('The terminal did not say when it was between two writings; what was to run there is not run')
+                resolve()
+            }, 5000)
+            this.xterm.write('', () => {
+                clearTimeout(giveUp)
+                try {
+                    work()
+                } catch (error) {
+                    console.error('What was to run between the terminal\'s writings failed', error)
+                } finally {
+                    resolve()
+                }
+            })
+        })
+    }
+
     clear (): void {
         this.xterm.clear()
         // The terminal keeps the selection it had, on rows that are gone now: a search would go

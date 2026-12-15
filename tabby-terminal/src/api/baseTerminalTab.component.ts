@@ -1,3 +1,4 @@
+import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import { Observable, Subject, first, auditTime, debounce, interval } from 'rxjs'
 import { Spinner } from 'cli-spinner'
 import colors from 'ansi-colors'
@@ -181,7 +182,8 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.revealToolbar = false
     }, 1000)
 
-    private frontendWriteLock = Promise.resolve()
+    /** The writings of the tab, one after another: each waits for the one before it */
+    protected frontendWriteLock = Promise.resolve()
 
     get input$ (): Observable<Buffer> {
         if (!this.frontend) {
@@ -434,7 +436,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             this.configure()
         })
 
-        const cls: new (..._) => Frontend = shouldUseWebGL(
+        const cls: new (...args: any[]) => Frontend = shouldUseWebGL(
             this.config.store.terminal.frontend,
             this.config.store.hacks.disableGPU,
         ) ? XTermWebGLFrontend : XTermFrontend
@@ -537,12 +539,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
     protected onFrontendReady (): void {
         this.frontendIsReady = true
         if (this.savedState) {
-            this.frontend!.restoreState(this.savedState)
-            if (!this.savedStateIsLive) {
-                this.frontend!.write('\r\n\r\n')
-                this.frontend!.write(colors.bgWhite.black(' * ') + colors.bgBlackBright.white(' History restored '))
-                this.frontend!.write('\r\n\r\n')
-            }
+            this.restoreHistory()
         }
 
         this.input$.subscribe(data => {
@@ -590,6 +587,31 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
         this.frontendWriteLock = this.frontendWriteLock.then(() =>
             this.withSpinnerPaused(() => this.writeRaw(data)))
         await this.frontendWriteLock
+    }
+
+    /**
+     * Has `work` done in the order of the tab's writings: after all written before it, and before
+     * all written after. A session goes on writing while this waits, and those writings wait too.
+     */
+    protected betweenWrites (work: () => void): void {
+        this.frontendWriteLock = this.frontendWriteLock
+            .then(() => this.withSpinnerPaused(() => this.frontend?.betweenWrites(work)))
+            .catch(() => {
+                // the terminal is gone: the writings after this are told so, one by one
+            })
+    }
+
+    /** Puts back on the terminal the history the tab was reopened with, and says where it ends */
+    protected restoreHistory (): void {
+        if (!this.frontend) {
+            return
+        }
+        this.frontend.restoreState(this.savedState)
+        if (!this.savedStateIsLive) {
+            this.frontend.write('\r\n\r\n')
+            this.frontend.write(colors.bgWhite.black(' * ') + colors.bgBlackBright.white(` ${this.translate.instant(_('History restored'))} `))
+            this.frontend.write('\r\n\r\n')
+        }
     }
 
     protected async writeRaw (data: string): Promise<void> {

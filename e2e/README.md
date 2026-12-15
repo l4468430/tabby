@@ -1,8 +1,8 @@
 # End-to-end checks
 
-These check the app as a user sees it. Each suite starts the app once, with a profile of its own and its window kept out of sight (a corner of one pixel until its page is up, then off the screen), and drives it with real mouse clicks and real keystrokes, sent through the DevTools protocol. It reads what the app shows and what it holds, and says `PASS` or `FAIL` for each thing checked.
+These check the app as a user sees it. Each suite starts the app once, with a profile of its own and its window kept out of sight (a corner of one pixel until its page is up, then off the screen; the `tab-recovery` suite starts it twice in the same profile, for what a tab keeps across that), and drives it with real mouse clicks and real keystrokes, sent through the DevTools protocol. It reads what the app shows and what it holds, and says `PASS` or `FAIL` for each thing checked.
 
-They were written for what this fork adds to Tabby: the session tools (the compose bar, quick commands, logging and its viewer, output triggers, the AI terminal bridge with its MCP server), the serial plugin, the find dialog (also on a stream with no line end in it, found more times than are kept, while output keeps coming in), scrolling back to read under output, clearing the terminal from its menu, the status bar, the search of the settings, and the Chinese catalogs.
+They were written for what this fork adds to Tabby: the session tools (the compose bar, quick commands, logging and its viewer, output triggers, the AI terminal bridge with its MCP server), the serial plugin, the find dialog (also on a stream with no line end in it, found more times than are kept, while output keeps coming in), scrolling back to read under output, clearing the terminal from its menu, the history of a tab kept across the app being started again, the status bar, the search of the settings, and the Chinese catalogs.
 
 The user's own instance is not touched: another profile, another folder, ports of their own, and the session logs of an instance in a folder of its profile (`logs` under it), not among the user's own logs in the Documents folder. A serial port another program has open gives way to the next one, and with no serial port to use the serial suites say `SKIP` and pass.
 
@@ -47,6 +47,7 @@ It starts `dist/win-unpacked/Tabby.exe` with a profile of its own, takes its win
 | `TABBY_TEST_LANG` | The language of the interface, `zh-CN` by default. The `language` suite is run once without it, for the system's own language, and once with `en-US`. |
 | `TABBY_TEST_CDP_PORT` | The first of the ports the instances are listened to on, 9333 by default; each run takes the next one. A port that answers already is refused, not used. |
 | `TABBY_TEST_MCP_PORT`, `TABBY_TEST_COLD_PORT`, `TABBY_TEST_AUDIT_PORT` | The ports the AI terminal bridge is asked on: 18442, 18431 and 18429 by default. |
+| `TABBY_TEST_TELNET_PORT` | The port of the telnet server the `tab-recovery` suite starts for its tab, on 127.0.0.1: 18599 by default. Something else on it has that run skipped. |
 | `TABBY_TEST_SERIAL_SKIP` | Serial ports not to use, comma-separated (`COM11,COM12`): those another program has open. |
 | `TABBY_TEST_SERIAL_BUSY` | A serial port another program has open (`COM11`), for the message for a port in use. Without it that message is read off a port the run itself holds. |
 | `TABBY_TEST_SERIAL_CONTROL_PORT` | The port whose DTR and RTS lines the `bridge-serial` suite sets, and on which it holds Break: `COM1` by default, the port of the motherboard, to which usually nothing is wired. A line that drops may reset a device, so it is not one of the adapter ports. A port named in `TABBY_TEST_SERIAL_SKIP` is never used. |
@@ -102,10 +103,12 @@ process.exitCode = failures ? 1 : 0
 - Print one `PASS` or `FAIL` line per check, with what was found under a failing one. `e2e/regress.mjs` counts them, and the `PAGE-ERROR` lines too: what the app threw and nothing caught, or what Angular's handler of errors said, while the suite ran. `connect` keeps them and says them as the suite ends, so nothing is to be done for them in the suite; a check that passes while the app throws is no pass.
 - Say `SKIP  <why>` and exit with 0 when the machine lacks what the suite takes.
 - Give the suite a line in the table of `e2e/regress.mjs`, with the config its instance is to start with. The config may be made for the run (`config: ({ out, key }) => ...`), naming files under the run's folder; and what must stand before the instance starts is put there by `beforeStart ({ out, key })`, as the logs older than the setting keeps that `log-retention` finds removed at the start.
+- For what a tab keeps across the app being started again, give the line `env: { TABBY_TEST_LAUNCHES: '2' }`: the app is started twice in the one profile, the suite running in each start and told which by `TABBY_TEST_LAUNCH`. The profile is made anew before the first start only. The first start is ended by the suite itself, as the user ends it: `ng.getComponent(document.querySelector('app-root')).app.closeWindow()`, then waited until the port for the suites no longer answers.
 - To read what the app holds, `ng.getComponent(element)` gives the component of an element (`ng.getComponent(document.querySelector('app-root')).config`, `...app`, and so on down).
 - Code run through `page.evaluate` is outside Angular's zone: nothing is redrawn because of it. What a user does with a real click or a key is. After a change made from `page.evaluate`, make a real click before reading what is shown.
 - A click is sent as the mouse moving to the middle of the element and the button going down and up (`Input.dispatchMouseEvent`); a key as `Input.dispatchKeyEvent` going down and up. Pick the element by what it shows, in the language of the interface or in either language, not by its place.
 - `e2e/cdp-lib.mjs` has `prepare(page)`, which opens a terminal tab and waits until its session is up, if none is; `type`, `enter` and `focusTerminal`; and `TAB`, an expression for the terminal tab a compose bar is shown for.
+- A suite may start what it needs for itself, listening on 127.0.0.1 only. `e2e/telnet-echo-server.mjs` is a server of the suite's own, which stands in for an SSH host, there being no SSH server to test against.
 
 ## The pictures of the README
 

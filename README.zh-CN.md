@@ -136,6 +136,7 @@
 * 登录脚本不怕输出被拆成几包发来，行与行之间可以加延时。本地 shell 也有登录脚本。
 * macOS Terminal 的配色方案。
 * 界面语言跟随系统。简体和繁体中文翻译是完整的。
+* 应用重新启动后标签页的历史记录还在，SSH、Telnet 标签页也是：连接成功时的清屏照旧只清掉连接过程的信息，历史留着，新连接的输出接在后面。
 * Windows 上由 Chromium 绘制的菜单也跟随主题。
 * `build-release.bat` 和 `build-release.sh` 分别在 Windows 和 Linux 上打包；`run.bat` 和 `run.sh` 从源码启动 Tabby。
 

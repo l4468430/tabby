@@ -141,6 +141,7 @@ The settings have a search: what is looked for is found in the pages and in what
 * Login scripts that survive output split in packets, with delays between the lines. Local shells have login scripts too.
 * The color schemes of macOS Terminal.
 * The interface takes the system's language. The Chinese catalogs, simplified and traditional, are complete.
+* The history of a tab is still there when the app is started again, in SSH and telnet tabs too: it stays through the clearing that a connection starts with, and what the new connection prints comes after it.
 * Menus drawn by Chromium follow the theme on Windows.
 * `build-release.bat` and `build-release.sh` make the release on Windows and on Linux; `run.bat` and `run.sh` start Tabby from the sources.
 

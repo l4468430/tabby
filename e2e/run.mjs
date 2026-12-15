@@ -1,11 +1,13 @@
 // Starts the app once with a profile of its own and its window kept out of sight, and runs the given
 // suites in it one after another; the app is ended in any case. The window shows a corner of one
-// pixel until its page is up, and is off the screen from then on.
+// pixel until its page is up, and is off the screen from then on. With TABBY_TEST_LAUNCHES the app is
+// started that many times in a row in the profile, the suites running in each start.
 //
 //   node e2e/run.mjs <debugPort> <profileDir> <shotDir> <suite...>
 //
 // A suite is a script that takes the port and the folder for its pictures, and answers with its exit
-// code. The profile folder is made anew: the instance starts from an almost empty config.yaml, with
+// code. The profile folder is made anew before the first start: the instance starts from an almost
+// empty config.yaml, with
 // TABBY_TEST_CONFIG (YAML) merged into it, in the language TABBY_TEST_LANG names. Nothing of the
 // user's own instance is touched: another profile, another folder, and a port that answers already
 // is refused, not used. The session logs of the instance go to a folder of its own: at their default
@@ -92,20 +94,15 @@ writeFileSync(join(profileDir, 'window.json'), JSON.stringify({
     maximized: false,
 }), 'utf8')
 
-const logFd = openSync(join(profileDir, 'electron.log'), 'w')
-const child = spawn(process.execPath, [
-    electronCli,
-    'app',
-    `--user-data-dir=${profileDir}`,
-    `--remote-debugging-port=${port}`,
-    '--disable-background-timer-throttling',
-    '--disable-backgrounding-occluded-windows',
-    '--disable-renderer-backgrounding',
-], {
-    cwd: REPO,
-    env: { ...process.env, TABBY_DEV: '1', TABBY_CONFIG_DIRECTORY: profileDir },
-    stdio: ['ignore', logFd, logFd],
-})
+/**
+ * How many times the app is started in the profile, one after another, the suites running in each
+ * of them: TABBY_TEST_LAUNCHES. More than one is for what a tab keeps across the app being started
+ * again, as its history is: the profile is made anew before the first start only, and the app goes
+ * on keeping to it what it kept. A suite ends a start itself by having the app close its window, as
+ * it does when the user does; a start not so ended is ended here. TABBY_TEST_LAUNCH, in a suite, is
+ * the number of its start.
+ */
+const launches = Math.max(1, Number(process.env.TABBY_TEST_LAUNCHES) || 1)
 
 /**
  * Takes the window off the screen as soon as the page can be asked: through the app's own remote
@@ -134,38 +131,58 @@ async function moveOffScreen () {
     }
 }
 
-let exitCode = 0
-try {
-    let ready = false
-    for (let i = 0; i < 60; i++) {
-        try {
-            const targets = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json())
-            if (targets.some(t => t.type === 'page' && String(t.url).includes('index.html'))) {
-                ready = true
-                break
-            }
-        } catch { /* not up yet */ }
-        await sleep(500)
-    }
-    if (!ready) {
-        throw new Error(`The app did not open port ${port} in 30 s. Its log: ${join(profileDir, 'electron.log')}`)
-    }
-    const place = await moveOffScreen()
-    console.log(place ? `the window is off the screen: ${JSON.stringify(place)}` : 'the window could not be taken off the screen: a corner of one pixel of it stays on the display')
-    await sleep(1500)
-
-    for (const suite of suites) {
-        console.log(`\n=== ${suite} ===`)
-        const res = spawnSync(process.execPath, [resolve(suite), String(port), shotDir], { stdio: 'inherit' })
-        if (res.status !== 0) {
-            exitCode = res.status || 1
+/** Starts the app with the profile, waits for its page, and takes its window off the screen */
+async function startApp (launch) {
+    const logFd = openSync(join(profileDir, 'electron.log'), launch === 1 ? 'w' : 'a')
+    const child = spawn(process.execPath, [
+        electronCli,
+        'app',
+        `--user-data-dir=${profileDir}`,
+        `--remote-debugging-port=${port}`,
+        '--disable-background-timer-throttling',
+        '--disable-backgrounding-occluded-windows',
+        '--disable-renderer-backgrounding',
+    ], {
+        cwd: REPO,
+        env: { ...process.env, TABBY_DEV: '1', TABBY_CONFIG_DIRECTORY: profileDir },
+        stdio: ['ignore', logFd, logFd],
+    })
+    try {
+        let ready = false
+        // a minute and a half: started cold, with the disk and the processor busy, the app can take more than half of it
+        for (let i = 0; i < 180; i++) {
+            try {
+                const targets = await fetch(`http://127.0.0.1:${port}/json`).then(r => r.json())
+                if (targets.some(t => t.type === 'page' && String(t.url).includes('index.html'))) {
+                    ready = true
+                    break
+                }
+            } catch { /* not up yet */ }
+            await sleep(500)
         }
+        if (!ready) {
+            throw new Error(`The app did not open port ${port} in 90 s. Its log: ${join(profileDir, 'electron.log')}`)
+        }
+        const place = await moveOffScreen()
+        console.log(place ? `the window is off the screen: ${JSON.stringify(place)}` : 'the window could not be taken off the screen: a corner of one pixel of it stays on the display')
+        await sleep(1500)
+    } catch (error) {
+        await endApp(child)
+        throw error
     }
-} catch (error) {
-    console.error(String(error.message || error))
-    exitCode = START_FAILED
-} finally {
-    // asked to end as a browser, then made to, with whatever it started, should it still be there
+    return child
+}
+
+/** Ends the app: asked to end as a browser, then made to, with whatever it started, should it still be there. Goes on once it is gone, or ten seconds have passed */
+async function endApp (child) {
+    const gone = new Promise(resolvePromise => {
+        if (child.exitCode !== null || child.signalCode !== null) {
+            resolvePromise()
+            return
+        }
+        child.once('exit', resolvePromise)
+        setTimeout(resolvePromise, 10000)
+    })
     try {
         const version = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(3000) }).then(r => r.json())
         const ws = new WebSocket(version.webSocketDebuggerUrl)
@@ -181,6 +198,34 @@ try {
         spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
     } else {
         try { child.kill('SIGKILL') } catch { /* gone */ }
+    }
+    // the next start, should there be one, is of the same profile: the one before is to have let go of it
+    await gone
+}
+
+let exitCode = 0
+for (let launch = 1; launch <= launches && exitCode !== START_FAILED; launch++) {
+    let child = null
+    try {
+        child = await startApp(launch)
+        for (const suite of suites) {
+            console.log(`
+=== ${suite}${launches > 1 ? ` (start ${launch} of ${launches})` : ''} ===`)
+            const res = spawnSync(process.execPath, [resolve(suite), String(port), shotDir], {
+                stdio: 'inherit',
+                env: { ...process.env, TABBY_TEST_LAUNCH: String(launch) },
+            })
+            if (res.status !== 0) {
+                exitCode = res.status || 1
+            }
+        }
+    } catch (error) {
+        console.error(String(error.message || error))
+        exitCode = START_FAILED
+    } finally {
+        if (child) {
+            await endApp(child)
+        }
     }
 }
 process.exit(exitCode)
