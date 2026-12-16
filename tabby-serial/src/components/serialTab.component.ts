@@ -183,6 +183,12 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
             return
         }
         super.retryIfSessionFailed()
+        // A port on another machine that could not be reached is left as the tab of an SSH host
+        // is: any key pressed connects again, where no retry is scheduled for it. A port of this
+        // machine keeps its Connect button, and is waited for while its device is gone.
+        if (!this.session?.open && this.session?.network && (!this.wantsReconnect() || !this.autoReconnectEnabled())) {
+            this.offerReconnection()
+        }
     }
 
     get waitingText (): string {
@@ -298,6 +304,9 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
         }
         const set = shareOptionsOf(this.profile.options)
         const host = await this.pickShareScope()
+        // the list had the focus, as the button that opened it had, and both are gone now that the
+        // port is shared: the terminal has it back
+        this.focusTheTerminal()
         // the list was dismissed, or the session changed while it was open
         if (host === null || this.session !== session || !session.open) {
             return
@@ -315,6 +324,15 @@ export class SerialTabComponent extends ConnectableTerminalTabComponent<SerialPr
     /** Stops sharing the port; a client that is attached is let go */
     async stopSharingPort (): Promise<void> {
         await this.session?.stopSharing()
+        // what was clicked to stop the sharing went with it: the terminal has the focus back
+        this.focusTheTerminal()
+    }
+
+    /** Has the terminal take the focus, where this tab is the one in front: what is typed goes to the port at once */
+    private focusTheTerminal (): void {
+        if (this.hasFocus) {
+            this.frontend?.focus()
+        }
     }
 
     /**

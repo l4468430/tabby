@@ -4,14 +4,15 @@
 // through files in a folder both read. The port listens on 127.0.0.1 only.
 //
 // From the toolbar (TABBY_TEST_SHARE_RUN=1): the port is not shared until Share is clicked and a
-// place to listen chosen; then what is typed in the other instance really reaches this port (seen
-// by wraps put on the port's own write, update and set), what is given to the port to say is on
-// the other side's terminal, a rate and a line changed there are really set here, a second client
-// is turned away, and closing the tab ends the other side's session.
+// place to listen chosen; then the terminal has the focus back, and what is typed here reaches the
+// port with no client attached; what is typed in the other instance really reaches this port (seen
+// by wraps put on the port's own write, update and set), what is given to the port to say is on the
+// other side's terminal, a rate and a line changed there are really set here, a second client is
+// turned away, and closing the tab ends the other side's session.
 //
 // From the profile, with a word (TABBY_TEST_SHARE_RUN=2): the port is shared as soon as it is open;
 // a client without the word or with a wrong one is turned away and told so, one with it is served;
-// Stop sharing ends it and closes the port.
+// Stop sharing ends it and closes the port, and leaves the terminal with the focus.
 //
 // The port is a real COM port of this machine, opened once: TABBY_TEST_SERIAL_SKIP names those not
 // to be opened. Nothing is wired to such a port in a test, so what the device says is given to the
@@ -270,6 +271,11 @@ try {
     expect(`SHARE-10: Stop sharing ends the sharing, the port staying open (${took === null ? 'not within the time' : `within ${took} ms`})`, await serialState(), s => s.open === true && s.sharing === false && s.shareAddress === null)
     expect('SHARE-11: nothing listens on the port any more', await refused(SHARE_PORT), true)
     expect('SHARE-12: the Share button is offered again, and the sharing is no longer told of', [await evaluate(`!!(${toolbarButton('共享|Share')})`), await toolbarText()], ([offered, text]) => offered === true && !/共享中 ·|Shared at /.test(text))
+    // what was clicked to stop the sharing went with it: the terminal has the focus back, and what is typed goes to the port
+    await evaluate(`window.__seen.written.length = 0`)
+    await typeText('typed after the stop')
+    took = await within(async () => (await seenText()).includes('typed after the stop'), 3000)
+    expect(`SHARE-12b: after Stop sharing, the terminal has the focus again: what is typed for real reaches the port (${took === null ? 'not within the time' : `within ${took} ms`})`, [await evaluate(`document.activeElement === ${TAB}.frontend?.xterm?.textarea`), await seenText()], ([hasFocus, text]) => hasFocus === true && text.includes('typed after the stop'))
     const code = await Promise.race([peerDone, within(() => false, 60000).then(() => 'still running')])
     console.log(`        the other instance ended with ${code === 'still running' ? 'nothing: it is still running' : `code ${code}`}`)
     expect('SHARE-13: the other instance is told of the end by its own checks, and ends well', code, c => c === 0)
@@ -395,6 +401,15 @@ try {
     expect('SHARE-10: the terminal says where the port is shared, this machine only, with no other address named', await rows(), list => list.some(row => /串口已共享，地址 127\.0\.0\.1|Port shared at 127\.0\.0\.1/.test(row)) && !list.some(row => /其他机器通过|Other machines reach/.test(row)))
     expect('SHARE-11: the toolbar says the port is shared with no client yet, and offers to stop it', [await toolbarText(), await sharingLight(), await evaluate(`!!(${toolbarButton('共享|Share')})`)], ([text, light, offered]) => /共享中 · 127\.0\.0\.1/.test(text) && !/客户端已连接/.test(text) && light?.amber === true && light.green === false && /停止共享|Stop sharing/.test(text) && offered === false)
     await page.shot(`${shotDir}/serial-share-1-shared.png`)
+
+    // ---- typed here, with no client attached: the terminal has the focus back after the list ---------------------
+    // the list had the focus, as the button that opened it had, and both are gone once the port is shared
+    const focused = () => evaluate(`document.activeElement === ${TAB}.frontend?.xterm?.textarea`)
+    // emptied where it is: the wrap goes on writing into the array it was given
+    await evaluate(`window.__seen.written.length = 0`)
+    await typeText('typed here')
+    took = await within(async () => (await seenText()).includes('typed here'), 3000)
+    expect(`SHARE-11b: after Share, the terminal has the focus again: what is typed for real reaches the port, with no client attached (${took === null ? 'not within the time' : `within ${took} ms`})`, [await focused(), await seenText()], ([hasFocus, text]) => hasFocus === true && text.includes('typed here'))
 
     // ---- the other instance ------------------------------------------------------------------------------------------
     startTheOther()

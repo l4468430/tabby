@@ -252,12 +252,12 @@ const SUITES = [
     {
         name: 'serial-network',
         file: 'serial-network.e2e.mjs',
-        what: 'a serial port on another machine, as RFC 2217 says, against a server of the suite\'s own on 127.0.0.1: a profile made for it in the editor and opened from the page of the profiles, typed to for real, a rate the server refuses and one it takes, lines set from here, the server letting the client go, the quick connect, a server not there',
+        what: 'a serial port on another machine, as RFC 2217 says, against a server of the suite\'s own on 127.0.0.1: a profile made for it in the editor, the template for such ports opened by a click on the page of the profiles, the profile opened from that page, typed to for real, a rate the server refuses and one it takes, lines set from here, the server letting the client go and a key connecting again, the quick connect, a server not there and a key trying it again',
     },
     {
         name: 'serial-share',
         file: 'serial-share.e2e.mjs',
-        what: 'a real COM port shared over the network, as RFC 2217 says, to a second instance of the app that the suite starts itself, on 127.0.0.1: typed to for real through both processes to the port, a rate and a line changed from there and really set on the port, a second client turned away, the tab closed; and shared from its profile, with a word',
+        what: 'a real COM port shared over the network, as RFC 2217 says, to a second instance of the app that the suite starts itself, on 127.0.0.1: the terminal with the focus back once it is shared, typed to for real through both processes to the port, a rate and a line changed from there and really set on the port, a second client turned away, the tab closed; and shared from its profile, with a word, stopped with the focus back',
         // three profiles of a port: one shares nothing until asked from the toolbar, at the port named here; one shares with a word as soon as its port is open; one names no address to listen at, which shares nothing and says so
         config: yaml(`
         profiles:

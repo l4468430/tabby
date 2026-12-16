@@ -1,9 +1,10 @@
 // A serial port on another machine, used from this one as RFC 2217 says, with real mouse and
-// keyboard: a profile made for it in the editor, from the template for such ports, and opened with
-// two clicks from the page of the profiles; typed to for real, with what the server answers on the
-// screen; what is given to the server as the device's own output; a baud rate the server refuses,
-// and one it takes, the title following; lines set from here; the server letting the client go,
-// which ends the session without a device being waited for; the quick connect; a server not there.
+// keyboard: a profile made for it in the editor, from the template for such ports, which a click on
+// the page of the profiles opens too, and opened with two clicks from that page; typed to for real,
+// with what the server answers on the screen; what is given to the server as the device's own
+// output; a baud rate the server refuses, and one it takes, the title following; lines set from
+// here; the server letting the client go, which ends the session without a device being waited for,
+// and a key connecting again; the quick connect; a server not there, and a key trying it again.
 //
 // The server is e2e/rfc2217-echo-server.mjs, written from the RFC alone: this machine has no serial
 // server to test against. Nothing is opened but a socket to 127.0.0.1.
@@ -186,7 +187,6 @@ const savedNow = await evaluate(`(() => { const settings = ng.getComponent(docum
 expect('NET-4: the profile is saved on the page, named after its address and rate', savedNow, r => r.editorOpen === false && r.profiles.some(p => p.name === `${address} @ ${PROFILE_RATE}`) && r.rows.includes(`${address} @ ${PROFILE_RATE}`))
 expect('NET-5: and what it keeps is the address, the rate and the word; nothing of sharing is kept, as none is set for a port on another machine', savedNow.profiles.find(p => p.name === `${address} @ ${PROFILE_RATE}`) ?? null, p => p !== null && p.port === `${PREFIX}${address}` && Number(p.baudrate) === PROFILE_RATE && p.password === 'open' && p.share !== true)
 
-// ---- opened with two clicks on its row --------------------------------------------------------------
 // ---- the template of such ports, clicked on the page: the editor of a new profile made from it -----------------
 const templateRow = `[...document.querySelectorAll('${ROWS}')].find(e => /^(网络串口|Network serial)$/.test((e.querySelector('span.no-wrap')?.textContent || '').trim()))`
 /** What the editor open shows: the kind of connection, and what the profile has */
@@ -208,6 +208,7 @@ expect('NET-5f: and the editor opens, as on one click', [await editorNow(), awai
 await key('Escape', 'Escape', 27)
 await page.until(`!document.querySelector('.modal.show')`, 20, 150)
 
+// ---- opened with two clicks on its row --------------------------------------------------------------
 await doubleClick(profileRow, 1500)
 const cameUp = await within(sessionOpen, 15000)
 expect(`NET-6: two clicks on the row open a serial tab for the port on another machine (${cameUp === null ? 'not within the time' : `within ${cameUp} ms`})`, [cameUp, await serialState()], ([ms, state]) => ms !== null && state.open && state.network && state.port === `${PREFIX}${address}` && state.baudrate === PROFILE_RATE && state.waiting === false)
@@ -219,11 +220,14 @@ expect('NET-11: and nothing was complained of', await errorsShown(), list => lis
 await page.shot(`${shotDir}/serial-network-02-open.png`)
 
 // ---- typed for real: it reaches the server, and what it answers is on the screen -------------------------
+// what the tab is given to send, and from where, for the check below to tell by when it is not what was typed
+const fed = () => evaluate(`(() => { const s = ${TAB}.session; if (!window.__fed) { window.__fed = []; const real = s.feedFromTerminal.bind(s); s.feedFromTerminal = d => { window.__fed.push([Buffer.from(d).toString('latin1'), (new Error().stack || '').split('\\n').slice(2, 5).map(x => x.trim().slice(0, 70)).join(' < ')]); return real(d) } } return true })()`)
 await click(`[...document.querySelectorAll('serial-tab .xterm-screen')].at(-1)`, 300)
+await fed()
 await typeText('ping')
 await key('Enter', 'Enter', 13, 0, CR)
 let took = await within(async () => server.seen.lines.includes('ping'), 4000)
-expect(`NET-12: what is typed for real reaches the server as it was typed (${took === null ? 'not within the time' : `within ${took} ms`})`, server.seen.lines, lines => lines.includes('ping'))
+expect(`NET-12: what is typed for real reaches the server as it was typed (${took === null ? 'not within the time' : `within ${took} ms`})`, [server.seen.lines, server.seen.written, await evaluate(`window.__fed ?? null`)], ([lines, written]) => lines.includes('ping'))
 took = await within(() => rowHas('you said: ping'), 4000)
 expect(`NET-13: what the server answers is on the terminal (${took === null ? 'not within the time' : `within ${took} ms`})`, await rows(), list => list.some(row => row.includes('you said: ping')))
 // the profile has a word, and this server did not ask for one, as only the sharing of this app does
@@ -268,6 +272,13 @@ expect(`NET-21: the server letting the client go ends the session (${took === nu
 expect('NET-22: the tab does not wait for a device, there being none on this machine to wait for', await serialState(), state => state.waiting === false)
 expect('NET-23: the terminal says that the server closed the connection', await rows(), list => list.some(row => /关闭了连接|closed the connection/.test(row)))
 await page.shot(`${shotDir}/serial-network-05-closed.png`)
+
+// ---- and offers to connect again on any key, as the tab of an SSH host does: a key connects again ----------------
+expect('NET-23b: and says that any key connects again', await rows(), list => list.some(row => /按任意键重新连接|Press any key to reconnect/.test(row)))
+await click(`[...document.querySelectorAll('serial-tab .xterm-screen')].at(-1)`, 300)
+await typeText('k')
+took = await within(sessionOpen, 10000)
+expect(`NET-23c: a key typed for real connects the port again (${took === null ? 'not within the time' : `within ${took} ms`})`, [await serialState(), server.seen.connections], ([state, count]) => state.open === true && state.network === true && count === 2)
 await closeLastTab()
 
 // ---- the quick connect: an address typed into the profile picker ------------------------------------------
@@ -275,7 +286,7 @@ const QUERY = `${PREFIX}${address}@9600`
 const quick = await quickConnect(QUERY)
 expect('NET-24: the profile picker offers the quick connect of the serial plugin, with the address typed into it', quick.offered, list => list.some(text => /快速连接|Quick connect|连接到|Connect to/.test(text) && /\(SERIAL\)/.test(text) && text.includes(QUERY)))
 took = quick.opened ? await within(sessionOpen, 10000) : null
-expect(`NET-25: it opens the port on another machine (${took === null ? 'not within the time' : `within ${took} ms`})`, [quick.opened, await serialState(), server.seen.connections], ([opened, state, count]) => opened && state.open && state.port === `${PREFIX}${address}` && state.baudrate === 9600 && state.title === `${address} @ 9600` && count === 2)
+expect(`NET-25: it opens the port on another machine (${took === null ? 'not within the time' : `within ${took} ms`})`, [quick.opened, await serialState(), server.seen.connections], ([opened, state, count]) => opened && state.open && state.port === `${PREFIX}${address}` && state.baudrate === 9600 && state.title === `${address} @ 9600` && count === 3)
 await closeLastTab()
 
 // ---- a server that is not there ---------------------------------------------------------------------------
@@ -288,6 +299,14 @@ took = nowhere.opened ? await within(async () => !(await sessionOpen()), 6000) :
 expect(`NET-26: a server not there: the session is not open (${took === null ? 'not within the time' : `within ${took} ms`})`, [nowhere.opened, await serialState()], ([opened, state]) => opened && state.open === false)
 expect('NET-27: the tab says that the connection was refused, and does not wait for a device', [await rows(), await serialState()], ([list, state]) => list.some(row => /拒绝了连接|refused the connection/.test(row)) && state.waiting === false)
 await page.shot(`${shotDir}/serial-network-06-refused.png`)
+
+// ---- and any key tries the connection again ----------------------------------------------------------------
+const refusedRows = async () => (await rows()).filter(row => /拒绝了连接|refused the connection/.test(row)).length
+expect('NET-28: and says that any key connects again', await rows(), list => list.some(row => /按任意键重新连接|Press any key to reconnect/.test(row)))
+await click(`[...document.querySelectorAll('serial-tab .xterm-screen')].at(-1)`, 300)
+await typeText('r')
+took = await within(async () => (await refusedRows()) >= 2, 8000)
+expect(`NET-29: a key typed for real tries the connection again: it is refused once more, and the key connects again after that (${took === null ? 'not within the time' : `within ${took} ms`})`, [await serialState(), await refusedRows(), await rows()], ([state, count, list]) => state.open === false && count >= 2 && list.some(row => /按任意键重新连接|Press any key to reconnect/.test(row)))
 
 await server.close()
 page.close()
