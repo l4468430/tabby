@@ -187,6 +187,27 @@ expect('NET-4: the profile is saved on the page, named after its address and rat
 expect('NET-5: and what it keeps is the address, the rate and the word; nothing of sharing is kept, as none is set for a port on another machine', savedNow.profiles.find(p => p.name === `${address} @ ${PROFILE_RATE}`) ?? null, p => p !== null && p.port === `${PREFIX}${address}` && Number(p.baudrate) === PROFILE_RATE && p.password === 'open' && p.share !== true)
 
 // ---- opened with two clicks on its row --------------------------------------------------------------
+// ---- the template of such ports, clicked on the page: the editor of a new profile made from it -----------------
+const templateRow = `[...document.querySelectorAll('${ROWS}')].find(e => /^(网络串口|Network serial)$/.test((e.querySelector('span.no-wrap')?.textContent || '').trim()))`
+/** What the editor open shows: the kind of connection, and what the profile has */
+const editorNow = () => evaluate(`(() => { const h = ${HOST}; if (!h || !document.querySelector('.modal.show')) return null; const p = ng.getComponent(h).profile; return { kind: h.querySelector('select.form-control')?.value, host: !!h.querySelector('input[placeholder="192.168.1.10"]'), name: document.querySelector('.modal.show .modal-body input.form-control')?.value ?? null, id: p.id ?? null, address: p.options.port } })()`)
+const serialProfilesSaved = () => evaluate(`ng.getComponent(document.querySelector('settings-tab')).config.store.profiles.filter(p => p.type === 'serial').length`)
+const savedBefore = await serialProfilesSaved()
+await click(templateRow, 150)
+expect('NET-5b: a click on the template does not open the editor at once: it is held back for a second click, as for a saved profile', await evaluate(`!!document.querySelector('.modal.show')`), false)
+await page.until(`!!document.querySelector('.modal.show')`, 20, 150)
+expect('NET-5c: after the moment the editor opens, on a new profile for a port on another machine, with its address asked for', await editorNow(), e => e !== null && e.kind === 'network' && e.host === true && e.name === '' && !e.id)
+await key('Escape', 'Escape', 27)
+await page.until(`!document.querySelector('.modal.show')`, 20, 150)
+expect('NET-5d: Escape closes it, and nothing is saved', [await serialProfilesSaved(), await evaluate(`document.querySelectorAll('serial-tab').length`)], ([saved, tabs]) => saved === savedBefore && tabs === 0)
+// two clicks: no connection comes of a template, and the editor opens once all the same
+await doubleClick(templateRow, 250)
+expect('NET-5e: two clicks on the template open no connection, and no editor at once', [await evaluate(`document.querySelectorAll('serial-tab').length`), await evaluate(`!!document.querySelector('.modal.show')`)], ([tabs, editor]) => tabs === 0 && editor === false)
+await page.until(`!!document.querySelector('.modal.show')`, 20, 150)
+expect('NET-5f: and the editor opens, as on one click', [await editorNow(), await evaluate(`document.querySelectorAll('.modal.show').length`)], ([e, editors]) => e !== null && e.kind === 'network' && editors === 1)
+await key('Escape', 'Escape', 27)
+await page.until(`!document.querySelector('.modal.show')`, 20, 150)
+
 await doubleClick(profileRow, 1500)
 const cameUp = await within(sessionOpen, 15000)
 expect(`NET-6: two clicks on the row open a serial tab for the port on another machine (${cameUp === null ? 'not within the time' : `within ${cameUp} ms`})`, [cameUp, await serialState()], ([ms, state]) => ms !== null && state.open && state.network && state.port === `${PREFIX}${address}` && state.baudrate === PROFILE_RATE && state.waiting === false)

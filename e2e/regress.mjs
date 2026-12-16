@@ -374,7 +374,7 @@ const SUITES = [
     {
         name: 'profiles',
         file: 'profiles.e2e.mjs',
-        what: 'one click on a profile opens its editor, two open its connection',
+        what: 'one click on a profile opens its editor, two open its connection, and a click on a template the editor of a new profile made from it',
         config: yaml(`
         profiles:
           - type: local

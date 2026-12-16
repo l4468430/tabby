@@ -134,7 +134,7 @@ Scrolled back to read, the view stays where it is while the session goes on prin
 
 ![The settings with a search for log, and its results](docs/fork/en-US/settings-search.png)
 
-The settings have a search: what is looked for is found in the pages and in what each kind of connection has set, and a result goes to its row. One click on a profile opens its editor, and two open its connection.
+The settings have a search: what is looked for is found in the pages and in what each kind of connection has set, and a result goes to its row. One click on a profile opens its editor, and two open its connection. A click on a template, "Network serial" among them, opens the editor of a new profile made from it.
 
 ## Also in this fork
 

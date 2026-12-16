@@ -90,30 +90,35 @@ export class ProfilesSettingsTabComponent extends BaseComponent {
 
     /**
      * A click on a profile opens its editor, unless a second click follows, two being what opens the
-     * connection: the editor is held back for a moment, to let that second click come. A built-in
-     * profile has no editor, and is opened by two clicks alone.
+     * connection: the editor is held back for a moment, to let that second click come. A template
+     * is what a new profile is made from, and has no connection to open: a click on it opens the
+     * editor of a new profile made from it. The other built-in profiles have no editor, and are
+     * opened by two clicks alone.
      */
     profileClicked (profile: PartialProfile<Profile>): void {
-        if (profile.isBuiltin) {
+        if (profile.isBuiltin && !profile.isTemplate) {
             return
         }
         clearTimeout(this.pendingEditor?.timer)
         this.pendingEditor = {
             timer: setTimeout(() => {
                 this.pendingEditor = null
-                void this.editProfile(profile)
+                void (profile.isTemplate ? this.newProfile(profile) : this.editProfile(profile))
             }, DOUBLE_CLICK_WAIT),
         }
     }
 
-    /** Two clicks on a profile open its connection, in place of the editor its first click had in store */
+    /**
+     * Two clicks on a profile open its connection, in place of the editor its first click had in
+     * store. On a template that editor opens all the same, once: there is no connection to open.
+     */
     profileDoubleClicked (profile: PartialProfile<Profile>): void {
+        if (profile.isTemplate) {
+            return
+        }
         clearTimeout(this.pendingEditor?.timer)
         this.pendingEditor = null
-        // a template is what a new profile is made from, not something to connect with
-        if (!profile.isTemplate) {
-            this.launchProfile(profile)
-        }
+        this.launchProfile(profile)
     }
 
     ngOnDestroy (): void {

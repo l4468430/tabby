@@ -1,6 +1,7 @@
 // Real mouse check of the profile list of the settings: one click on a profile opens its editor after
-// a moment, two clicks open its connection instead, the play button clicked twice opens it once, and
-// no editor opens after the settings are closed.
+// a moment, two clicks open its connection instead, the play button clicked twice opens it once, one
+// click on a template opens the editor of a new profile made from it, and no editor opens after the
+// settings are closed.
 import { connect, sleep } from '../cdp-lib.mjs'
 
 const [port, shotDir] = process.argv.slice(2)
@@ -35,6 +36,7 @@ const S = `document.querySelector('settings-tab')`
 const ROW = `[...document.querySelectorAll('settings-tab .tab-content > .tab-pane.active .collapse-item')].find(r => r.querySelector('span.no-wrap')?.textContent.trim() === 'E2E-Local')`
 const PLAY = `${ROW}?.querySelector('button .fa-play')?.closest('button')`
 const center = expr => page.evaluate(`(() => { const el = ${expr}; if (!el) return null; el.scrollIntoView({ block: 'center', inline: 'nearest' }); const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height } })()`)
+const evaluate = expr => page.evaluate(expr)
 const press = async (r, clickCount = 1) => {
   await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: r.x, y: r.y, button: 'left', clickCount })
   await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: r.x, y: r.y, button: 'left', clickCount })
@@ -118,15 +120,46 @@ await sleep(1300)
 s = await state()
 expect('PC-8: the play button, clicked twice as fast, opens the connection once', { before: tabsBefore, after: s.tabs, editor: s.editor }, v => v.after === v.before + 1 && !v.editor)
 
+// ------------------------------------------------------------ one click on a template: the editor of a new profile made from it
+const TEMPLATE = `[...document.querySelectorAll('settings-tab .tab-content > .tab-pane.active .collapse-item')].find(r => /^(串口连接|Serial connection)$/.test((r.querySelector('span.no-wrap')?.textContent || '').trim()))`
+await click(settingsHeader, 800)
+const beforeTemplate = await state()
+const template = await center(TEMPLATE)
+if (!template || !template.w) throw new Error('the template of the serial connection is not on the page')
+/** The element Angular made for the editor of the serial profile, which has no name of its own */
+const SERIAL_EDITOR = `[...document.querySelectorAll('ng-component')].find(e => { try { const c = ng.getComponent(e); return !!c && 'foundPorts' in c } catch { return false } })`
+await press(template)
+await sleep(150)
+expect('PC-9: one click on a template does not open the editor at once either', (await state()).editor, false)
+await page.until(`!!document.querySelector('ngb-modal-window')`, 20, 100)
+s = await state()
+expect('PC-10: it opens after the moment, on a new profile made from the template: the editor of a serial profile, with nothing in its name, and nothing opened', { ...s, serialEditor: await evaluate(`!!(${SERIAL_EDITOR})`), kind: await evaluate(`(${SERIAL_EDITOR})?.querySelector('select.form-control')?.value ?? null`) }, v => v.editor && v.editorName === '' && v.serialEditor && v.kind === 'local' && v.tabs === beforeTemplate.tabs && v.names.join() === beforeTemplate.names.join())
+await page.shot(`${shotDir}/pc-04-template.png`)
+await key('Escape', 'Escape', 27)
+await page.until(`!document.querySelector('ngb-modal-window')`, 20, 100)
+
+// two clicks on it: no connection comes of a template, and the editor opens once all the same
+await mouse(template, 1)
+await sleep(60)
+await press(template, 2)
+await sleep(250)
+expect('PC-11: two clicks on a template open no editor at once', (await state()).editor, false)
+s = await state()
+expect('PC-12: and no connection', s, v => v.tabs === beforeTemplate.tabs && v.names.join() === beforeTemplate.names.join())
+await page.until(`!!document.querySelector('ngb-modal-window')`, 20, 100)
+expect('PC-13: and the editor opens, once', await page.evaluate(`document.querySelectorAll('ngb-modal-window').length`), 1)
+await key('Escape', 'Escape', 27)
+await page.until(`!document.querySelector('ngb-modal-window')`, 20, 100)
+
 // ------------------------------------------------------------ the settings closed while an editor is in store
 await click(settingsHeader, 800)
 await press(await center(ROW))
 await sleep(120)
 const closeButton = `[...(${settingsHeader}).querySelectorAll('button')].find(b => b.textContent.trim() === '\\u00d7')`
 await click(closeButton, 400)
-expect('PC-9: the settings were closed while the editor of that click was still in store', await page.evaluate(`!document.querySelector('settings-tab')`), true)
+expect('PC-14: the settings were closed while the editor of that click was still in store', await page.evaluate(`!document.querySelector('settings-tab')`), true)
 await sleep(1200)
-expect('PC-10: and no editor opens behind their back', await page.evaluate(`!!document.querySelector('ngb-modal-window')`), false)
+expect('PC-15: and no editor opens behind their back', await page.evaluate(`!!document.querySelector('ngb-modal-window')`), false)
 
 page.close()
 console.log(`\ndone: ${failures} failed`)
