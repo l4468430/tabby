@@ -261,12 +261,15 @@ export class SessionToolsService {
         }
         const state = this.states.get(tab)
         if (state) {
-            this.disconnectSession(tab, state)
+            // first: whatever letting go of its session throws, the tab is not held any more
             this.states.delete(tab)
+            this.disconnectSession(tab, state)
         }
-        this.aiBridge.detachTab(tab)
-        this.composeBars.delete(tab)
-        this.broadcastTabs.delete(tab)
+        this.lettingGo([
+            () => this.aiBridge.detachTab(tab),
+            () => { this.composeBars.delete(tab) },
+            () => { this.broadcastTabs.delete(tab) },
+        ])
     }
 
     registerComposeBar (tab: BaseTerminalTabComponent<any>, bar: ComposeBarHandle): void {
@@ -1426,24 +1429,49 @@ export class SessionToolsService {
     }
 
     private disconnectSession (tab: BaseTerminalTabComponent<any>, state: TabState): void {
-        state.inputSubscription?.unsubscribe()
+        // what is held is let go of here, before anything acts on it: a step that throws keeps nothing
+        const input = state.inputSubscription
         state.inputSubscription = null
-        state.sessionClosedSubscription?.unsubscribe()
+        const closed = state.sessionClosedSubscription
         state.sessionClosedSubscription = null
-        this.clearPendingSendTimers(state)
-        if (state.repeatSender) {
-            this.stopRepeatSend(tab, 'disconnected')
-        }
-        this.aiBridge.detachSession(tab)
-        state.triggerUnsubscribe?.()
+        const middleware = state.middleware
+        state.middleware = null
+        const encoding = state.encoding
+        state.encoding = null
+        this.lettingGo([
+            () => input?.unsubscribe(),
+            () => closed?.unsubscribe(),
+            () => this.clearPendingSendTimers(state),
+            () => {
+                if (state.repeatSender) {
+                    this.stopRepeatSend(tab, 'disconnected')
+                }
+            },
+            () => this.aiBridge.detachSession(tab),
+            () => state.triggerUnsubscribe?.(),
+            () => this.stopSuggesting(state),
+            // also closes the log file, in case the session was not destroyed
+            () => middleware?.close(),
+            () => encoding?.close(),
+        ])
         state.triggerUnsubscribe = null
         state.triggerEngine = null
-        this.stopSuggesting(state)
-        // also closes the log file, in case the session was not destroyed
-        state.middleware?.close()
-        state.middleware = null
-        state.encoding?.close()
-        state.encoding = null
+    }
+
+    /**
+     * Runs each step, whatever the ones before did. This is what lets go of a session or a tab: a
+     * step that throws is logged and goes on no further, and the rest run all the same. Were they
+     * not to, the tab would stay in the tables, with its terminal and all it held, for as long as
+     * the app runs.
+     */
+    private lettingGo (steps: (() => void)[]): void {
+        for (const step of steps) {
+            try {
+                step()
+            } catch (e) {
+                this.logger.warn('Letting go of a tab, one step could not be done', e)
+            }
+        }
     }
 
     /** Per-line processing of a session's output: on-screen timestamps and keyword highlighting, as configured */
@@ -1593,8 +1621,10 @@ export class SessionToolsService {
             subscription.unsubscribe()
         }
         state.suggesterSubscriptions = []
-        state.suggester?.dispose()
+        // let go of here, before it is disposed: the suggester holds the terminal it reads
+        const suggester = state.suggester
         state.suggester = null
+        suggester?.dispose()
     }
 
     /** Whether suggestions are on for the tab, which takes the command history too */

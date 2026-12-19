@@ -250,6 +250,48 @@ const SUITES = [
     },
     { name: 'session-tools', file: 'session-tools-basics.e2e.mjs', what: 'the status bar entry, the placeholder dialog, the quick command bar, an output trigger' },
     {
+        name: 'tab-memory',
+        file: 'tab-memory.e2e.mjs',
+        what: 'tabs opened, filled and closed leave nothing behind, with logging, highlighting, the bridge and suggestions on as a user has them: the session tools hold a state for the tabs that are open only, and the page keeps little of a tab closed, in memory and in nodes',
+        // the session tools as a user of serial ports has them: logging started by itself, rules of highlighting, the bridge on
+        config: yaml(`
+        profiles:
+          - id: memory-pick
+            type: serial
+            name: MEMORY-PICK
+            group: ''
+            options:
+              port: ''
+              baudrate: 115200
+        sessionTools:
+          log:
+            autoStartTypes:
+              - ssh
+              - serial
+              - telnet
+          highlight:
+            rules:
+              - enabled: true
+                pattern: 'error|failed|failure|critical|fatal|denied|panic'
+                isRegex: true
+                caseSensitive: false
+                foreground: '#ff5252'
+                bold: true
+              - enabled: true
+                pattern: 'success|succeeded|ok|passed|connected'
+                isRegex: true
+                caseSensitive: false
+                foreground: '#00e676'
+          aiBridge:
+            enabled: true
+            port: ${BRIDGE_PORT.bridge}
+            requireAuth: false
+            defaultAccess: write
+            approvalMode: never
+    `),
+        env: { TABBY_TEST_MCP_PORT: String(BRIDGE_PORT.bridge) },
+    },
+    {
         name: 'serial-network',
         file: 'serial-network.e2e.mjs',
         what: 'a serial port on another machine, as RFC 2217 says, against a server of the suite\'s own on 127.0.0.1: a profile made for it in the editor, the template for such ports opened by a click on the page of the profiles, the profile opened from that page, typed to for real, a rate the server refuses and one it takes, lines set from here, the server letting the client go and a key connecting again, the quick connect, a server not there and a key trying it again',

@@ -1325,6 +1325,11 @@ export class XTermFrontend extends Frontend {
      * taken: a cursor scrolled back out of view has no suggestion.
      */
     setSuggestion (suggestion: InlineSuggestion | null): void {
+        // The terminal gone, there is nothing to show a suggestion on, and none shown to take
+        // away. Asked all the same, as a tab is let go of after its terminal is.
+        if (this.disposed) {
+            return
+        }
         this.suggestion = null
         const cell = this.xtermCore._renderService?.dimensions?.css?.cell
         const screen = suggestion && this.xterm.element?.querySelector('.xterm-screen')

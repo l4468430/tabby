@@ -781,7 +781,7 @@ export class BaseTerminalTabComponent<P extends BaseTerminalProfile> extends Bas
             try {
                 decorator.detach(this)
             } catch (e) {
-                this.logger.warn('Decorator attach() throws', e)
+                this.logger.warn('Decorator detach() throws', e)
             }
         })
         this.output.complete()
