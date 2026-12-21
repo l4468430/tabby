@@ -12,6 +12,7 @@ import { pickBaudRate } from './baudRate'
 import { loadLastBaudRates, rememberBaudRate } from './lastBaudRates'
 import { serialPortTitle } from './portTitle'
 import { isWholeNetworkPort } from './net/networkPort'
+import { PORTS_KNOWN_LIFETIME } from './portsWatch'
 import {
     NETWORK_PORT_EMPTY, NETWORK_TEMPLATE_ID, networkProfileFor, networkQuickConnectString, profileIsNetwork,
 } from './serialProfile'
@@ -66,8 +67,16 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
     ) {
         super()
         if (this.hostApp.platform !== Platform.Web) {
-            // the list as it is comes at once from watchPorts, and is no change: only what comes after is said
-            this.builtinProfilesChanged$ = this.serial.watchPorts().pipe(skip(1))
+            // what any look finds that is a change is said, from whoever asked for the ports; the list
+            // as it is comes at once from watchPorts, and is no change. Whoever listens is looking out
+            // for the ports while they do, as the lists that stay open are to follow the devices
+            this.builtinProfilesChanged$ = new Observable(subscriber => {
+                subscriber.add(this.serial.watchPorts().subscribe())
+                return this.serial.portsChanged$.subscribe(subscriber)
+            })
+            // the ports are looked for once as the app comes up: the profiles are asked for whenever a
+            // menu opens, and the first asking is not to wait for the listing
+            this.serial.listPorts()
         }
     }
 
@@ -86,6 +95,11 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
 
         // A port that was opened before reconnects at the rate it was last opened with
         const lastBaudRates = loadLastBaudRates(window.localStorage)
+        // The ports as last found, not waited for: listing them takes half a second on a machine with
+        // many tty devices, and the profiles are asked for whenever a menu opens. Where what was
+        // found is old, a look is made meanwhile, and what it finds that is a change is said through
+        // builtinProfilesChanged$, for the lists that stay open.
+        const ports = await this.serial.portsKnown(PORTS_KNOWN_LIFETIME)
         return [
             {
                 id: `serial:template`,
@@ -108,7 +122,7 @@ export class SerialProfilesService extends QuickConnectProfileProvider<SerialPro
             } as SerialProfile,
             // Named after the port itself: the driver's description (manufacturer and device
             // instance path) does not say which plug to look at
-            ...(await this.serial.listPorts()).map(p => ({
+            ...ports.map(p => ({
                 id: `serial:port-${slugify(p.name).replace('.', '-')}`,
                 type: 'serial',
                 name: p.description ? `${p.name} — ${p.description}` : p.name,

@@ -68,16 +68,18 @@ const within = async (test, ms) => {
 /** What a check says of a list that followed, or did not */
 const followed = ms => (ms === null ? 'not within the time' : `within ${ms} ms`)
 
-// ---- the listing of the ports, with the ports of a moment added to what it gives -------------------
+// ---- the listing of the ports, with the ports of a moment added to what it gives ------------------
 await click(`[...document.querySelectorAll('app-root button.btn-tab-bar')].at(-1)`, 1500)
 if (!await evaluate(`!!document.querySelector('settings-tab')`)) skipped('the settings did not open')
 const hasSerial = await evaluate(`(() => {
   const settings = ng.getComponent(document.querySelector('settings-tab'));
   const service = settings.profilesService.getProviders().find(x => x.id === 'serial')?.serial;
-  const real = service.listPorts.bind(service);
+  // the listing is what every way of learning the ports asks, the looking out for them and the
+  // asking for them as known included: a port of a moment is in each of them
+  const real = service.listPortsNow.bind(service);
   window.__ofAMoment = [];
   window.__listings = 0;
-  service.listPorts = async () => { window.__listings++; return [...await real(), ...window.__ofAMoment.map(name => ({ name }))]; };
+  service.listPortsNow = async () => { window.__listings++; return [...await real(), ...window.__ofAMoment.map(name => ({ name }))]; };
   return !!service
 })()`)
 if (!hasSerial) skipped('no serial ports are listed on this platform')
@@ -111,10 +113,13 @@ const rowsOnThePage = () => evaluate(`[...document.querySelectorAll('${ROWS}')].
 const onThePage = async name => (await rowsOnThePage()).some(text => isOf(text, name))
 const defaultProfileOptions = () => evaluate(`[...document.querySelectorAll('settings-tab select.form-control option')].map(o => (o.textContent || '').trim())`)
 
-expect('PAGE-1: the ports of the machine are on the page of the profiles in the settings', await rowsOnThePage(), rows => real.every(name => rows.some(text => isOf(text, name))))
+// the page has the ports as last found, and looks for them again where that is old: a port that came
+// while nobody looked is on the page once that look is done
+let took = await within(async () => { const rows = await rowsOnThePage(); return real.every(name => rows.some(text => isOf(text, name))) }, FOLLOWED_WITHIN_MS)
+expect(`PAGE-1: the ports of the machine are on the page of the profiles in the settings (${followed(took)})`, await rowsOnThePage(), rows => real.every(name => rows.some(text => isOf(text, name))))
 expect('PAGE-2: they are looked for again while the page is open', await listingsIn(2500), count => count >= 2)
 await plugged([PLUGGED])
-let took = await within(() => onThePage(PLUGGED), FOLLOWED_WITHIN_MS)
+took = await within(() => onThePage(PLUGGED), FOLLOWED_WITHIN_MS)
 expect(`PAGE-3: a port plugged in while the page is open is on it, without the page being opened again (${followed(took)})`, took, ms => ms !== null)
 expect('PAGE-4: and is among the profiles a new tab can start from', await defaultProfileOptions(), options => options.some(text => isOf(text, PLUGGED)))
 await plugged([])
