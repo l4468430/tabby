@@ -10,6 +10,8 @@ import { ElectronService } from '../services/electron.service'
 import { ElectronHostWindow } from './hostWindow.service'
 import { ShellIntegrationService } from './shellIntegration.service'
 import { ElectronHostAppService } from './hostApp.service'
+import { MenuDismissedClick, PagePoint } from './menuDismissedClick'
+import { Menu } from 'electron'
 import { configPath } from '../../../app/lib/config'
 const fontManager = require('fontmanager-redux') // eslint-disable-line
 
@@ -40,6 +42,15 @@ export class ElectronPlatformService extends PlatformService {
     supportsWindowControls = true
     private safeExternalSchemes = new Set(['http', 'https', 'ftp', 'mailto'])
     private configPath: string
+    /** Knows the click by which a menu was dismissed, see MenuDismissedClick */
+    private readonly menuDismissedClick: MenuDismissedClick
+
+    /**
+     * Pops a menu of the system's up where the pointer is, and is through once the menu is closed.
+     * A suite stands in for the system's menus with it, which nothing sent through the DevTools
+     * protocol reaches.
+     */
+    popUpMenu: (menu: Menu) => Promise<void> = menu => new Promise(resolve => { menu.popup({ callback: resolve }) })
 
     constructor (
         private hostApp: ElectronHostAppService,
@@ -51,6 +62,21 @@ export class ElectronPlatformService extends PlatformService {
     ) {
         super()
         this.configPath = configPath
+        this.menuDismissedClick = new MenuDismissedClick(at => this.rightClickAt(at))
+        // asked for outside the page's change detection: nothing is redrawn because of a button
+        // coming up. The right click made of one is an event like any other, and does its own
+        this.zone.runOutsideAngular(() => {
+            document.addEventListener('mousedown', event => {
+                if (event.button === 2) {
+                    this.menuDismissedClick.press()
+                }
+            }, true)
+            document.addEventListener('mouseup', event => {
+                if (event.button === 2) {
+                    this.menuDismissedClick.release(event)
+                }
+            }, true)
+        })
 
         electron.ipcRenderer.on('host:display-metrics-changed', () => {
             this.zone.run(() => this.displayMetricsChanged.next())
@@ -227,7 +253,25 @@ export class ElectronPlatformService extends PlatformService {
     }
 
     popupContextMenu (menu: MenuItemOptions[], _event?: MouseEvent): void {
-        this.electron.Menu.buildFromTemplate(menu.map(item => this.rewrapMenuItemOptions(item))).popup({})
+        const built = this.electron.Menu.buildFromTemplate(menu.map(item => this.rewrapMenuItemOptions(item)))
+        this.menuDismissedClick.menuOpened()
+        this.popUpMenu(built).then(() => this.menuDismissedClick.menuClosed())
+    }
+
+    /**
+     * Makes the right click at `at` that the click which closed a menu was, see MenuDismissedClick:
+     * what is under the point is told of it as of one made there.
+     */
+    private rightClickAt (at: PagePoint): void {
+        document.elementFromPoint(at.clientX, at.clientY)?.dispatchEvent(new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: at.clientX,
+            clientY: at.clientY,
+            button: 2,
+            buttons: 0,
+        }))
     }
 
     rewrapMenuItemOptions (menu: MenuItemOptions): MenuItemOptions {

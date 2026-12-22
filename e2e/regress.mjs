@@ -159,6 +159,16 @@ const SUITES = [
           rightClick: menu
     `),
     },
+    {
+        name: 'menu-elsewhere',
+        file: 'menu-elsewhere.e2e.mjs',
+        what: 'a right click on another tab, or from the terminal\'s menu onto a tab, while a menu is open opens the menu there of the one click: the release of the click that closed the menu is made the right click it was',
+        // the menu on a right click in the terminal, as Windows has it off by default
+        config: yaml(`
+        terminal:
+          rightClick: menu
+    `),
+    },
     { name: 'serial', file: 'serial.e2e.mjs', what: 'the serial plugin on a real COM port: a custom baud rate, local echo, the title, waiting for a device' },
     { name: 'find-typing', file: 'find-while-typing.e2e.mjs', what: 'the find dialog as the text is typed, F3, a match across a wrapped line, whole word' },
     { name: 'quick-commands', file: 'quick-commands-manage.e2e.mjs', what: 'quick commands run, edited, moved and deleted from their menu, in the panel and on the bar', config: quickCommands(['alpha', 'bravo', 'charlie']) },
