@@ -71,11 +71,21 @@ ul.nav-tabs(ngbNav, #nav='ngbNav', [destroyOnHide]='false')
                         .header
                             .title(translate) Word
                             .description(translate) Said first when the server asks for one; only the sharing of this app asks
-                        input.form-control(
-                            type='password',
-                            autocomplete='off',
-                            [(ngModel)]='profile.options.password'
-                        )
+                        .input-group
+                            input.form-control(
+                                #wordInput,
+                                [type]='showWord ? "text" : "password"',
+                                autocomplete='off',
+                                [(ngModel)]='profile.options.password'
+                            )
+                            // shown as typed while the eye is pressed; the mouse going down on it takes the focus from nothing, and the caret stays in the field
+                            button.btn.btn-secondary(
+                                type='button',
+                                (mousedown)='$event.preventDefault()',
+                                (click)='toggleWord(wordInput)',
+                                [ngbTooltip]='(showWord ? "Hide the password" : "Show the password")|translate'
+                            )
+                                i.fas([class.fa-eye]='!showWord', [class.fa-eye-slash]='showWord')
 
                 .col-6
                     .form-line.stacked

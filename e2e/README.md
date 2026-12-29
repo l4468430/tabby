@@ -56,6 +56,7 @@ It starts `dist/win-unpacked/Tabby.exe` with a profile of its own, takes its win
 | `TABBY_TEST_PEER_PORT` | The debug port of the second instance the `serial-share` suite starts, in a profile of its own next to the first one's: the port of the run and 500 more by default. |
 | `TABBY_TEST_PACKAGED_PORT` | The port the bridge is asked on in `e2e:packaged`: 18444 by default. |
 | `TABBY_TEST_PACKAGED_CDP_PORT` | The port `e2e:packaged` listens to the packaged app on: 9395 by default. |
+| `TABBY_TEST_SSH_SILENT_PORT` | The port the `password-eye` suite listens on itself and says nothing from, on 127.0.0.1 only: the SSH profile of its instance connects there, and stays connecting. 18596 by default. Something else on it has that run skipped. |
 | `VERBOSE` | Print what was found for the checks that passed too. |
 
 ## What cannot be driven
@@ -114,6 +115,9 @@ process.exitCode = failures ? 1 : 0
 - `e2e/cdp-lib.mjs` has `prepare(page)`, which opens a terminal tab and waits until its session is up, if none is; `type`, `enter` and `focusTerminal`; `TAB`, an expression for the terminal tab a compose bar is shown for; and `closeTab(page, title)`, which closes the tab whose header is named so with a real click on the close button of its header. A tab the app is asked to close through its own `closeTab` has to be among the app's own tabs, which a tab inside a split is not: so asked, nothing is closed.
 - To tell a tab left behind from one let go of, the `tab-memory` suite asks the page what it holds once the garbage is collected (`HeapProfiler.collectGarbage`, then `Runtime.getHeapUsage` and `Memory.getDOMCounters`). The first tabs opened warm the caches of the page, and a few of the nodes of the last tab closed wait for the page's own collecting: what is kept is read over the batches after the first, and a little is allowed.
 - A suite may start what it needs for itself, listening on 127.0.0.1 only. `e2e/telnet-echo-server.mjs` and `e2e/rfc2217-echo-server.mjs` are servers of the suite's own, the second written from the RFC alone, as this machine has no serial server to test against. The `serial-share` suite starts a second instance of the app with `e2e/run.mjs`, in a profile next to its own, and the two are told what to do through files in a folder both read, as they cannot talk to each other. What those print comes out with the run's own output, and is counted with it.
+- A field shown as typed where it hid what was typed is read by its `type`, and by the caret: the kind of a field changed, its selection is lost, so type a character after the eye was clicked and see where it lands. A tip bound as `this ? "that" : "the other"|translate` is translated in the one case only: the question is put in brackets, before the pipe.
+- No SSH server is on this machine to ask for a password. The `password-eye` suite listens and says nothing, and an SSH tab that connects there stays connecting; the suite then puts a question on the tab as the handler of its session's questions does, and the tab shows the panel. The question is the suite's own: the panel, and what it does with what is typed, are the app's.
+- A password the app keeps goes into the keychain of the machine, under the name of the connection: no folder of the instance, and still there once the instance is gone. A suite stands in for what keeps it, as `password-eye` does for the passwords of SSH profiles, reached through the editor of a profile, and reads what the stand-in was asked to keep.
 
 ## The pictures of the README
 

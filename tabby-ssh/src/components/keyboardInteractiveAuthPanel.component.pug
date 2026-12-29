@@ -12,14 +12,24 @@
         ) {{part.text}}
         span(*ngIf='!part.url') {{part.text}}
 
-input.form-control.mt-2(
-    #input,
-    autofocus,
-    [type]='shouldEcho() ? "text" : "password"',
-    placeholder='Response',
-    (keyup.enter)='next()',
-    [(ngModel)]='prompt.responses[step]'
-)
+.input-group.mt-2
+    input.form-control(
+        #input,
+        autofocus,
+        [type]='shouldEcho() || showResponse ? "text" : "password"',
+        placeholder='Response',
+        (keyup.enter)='next()',
+        [(ngModel)]='prompt.responses[step]'
+    )
+    // the server asked for no echo: shown as typed while the eye is pressed. The mouse going down on it takes the focus from nothing: the caret stays in the input, to type on
+    button.btn.btn-secondary(
+        *ngIf='!shouldEcho()',
+        type='button',
+        (mousedown)='$event.preventDefault()',
+        (click)='toggleResponse()',
+        [ngbTooltip]='(showResponse ? "Hide the response" : "Show the response")|translate'
+    )
+        i.fas([class.fa-eye]='!showResponse', [class.fa-eye-slash]='showResponse')
 
 .d-flex.mt-3
     checkbox(

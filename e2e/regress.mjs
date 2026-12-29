@@ -87,6 +87,9 @@ const BRIDGE_PORT = {
 const TELNET_PORT = { echo: Number(process.env.TABBY_TEST_TELNET_PORT || 18599) }
 // The port the `serial-share` suite shares a COM port on, between its two instances, on 127.0.0.1
 const SHARE_PORT = Number(process.env.TABBY_TEST_SHARE_PORT || 18597)
+// The port the `password-eye` suite listens on itself and says nothing from, on 127.0.0.1: the SSH
+// profile of its instance connects there, and waits
+const SSH_SILENT_PORT = Number(process.env.TABBY_TEST_SSH_SILENT_PORT || 18596)
 const bridgeOn = port => yaml(`
         sessionTools:
           aiBridge:
@@ -411,6 +414,26 @@ const SUITES = [
           log:
             enabled: true
     `),
+    },
+    {
+        name: 'password-eye',
+        file: 'password-eye.e2e.mjs',
+        what: 'the eye that shows a password as it was typed, with the caret left in the field to type on: in the dialog that asks for one, in the word of a serial port on another machine, and in the panel of the keyboard-interactive authentication of SSH, shown for a question the suite puts on the tab while it connects to a server that says nothing, the suite\'s own',
+        // an SSH profile that connects to the server of the suite, which answers nothing: the session waits
+        config: yaml(`
+        profiles:
+          - id: eye-ssh
+            type: ssh
+            name: EYE-SSH
+            group: ''
+            options:
+              host: 127.0.0.1
+              port: ${SSH_SILENT_PORT}
+              user: tester
+              auth: password
+              readyTimeout: 120000
+    `),
+        env: { TABBY_TEST_SSH_SILENT_PORT: String(SSH_SILENT_PORT) },
     },
     {
         name: 'log-retention',

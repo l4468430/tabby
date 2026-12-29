@@ -1,5 +1,5 @@
 import { Component, Input, Output, EventEmitter, ViewChild, ElementRef, ChangeDetectionStrategy, OnInit, ChangeDetectorRef } from '@angular/core'
-import { PlatformService } from 'tabby-core'
+import { PlatformService, keepCaretWhile } from 'tabby-core'
 import { KeyboardInteractivePrompt } from '../session/ssh'
 import { SSHProfile } from '../api'
 import { PasswordStorageService } from '../services/passwordStorage.service'
@@ -25,6 +25,8 @@ export class KeyboardInteractiveAuthComponent implements OnInit {
     @Output() done = new EventEmitter()
     @ViewChild('input') input: ElementRef
     remember = false
+    /** Whether what was typed is shown as typed; every question starts with it hidden */
+    showResponse = false
 
     constructor (
         private passwordStorage: PasswordStorageService,
@@ -98,9 +100,17 @@ export class KeyboardInteractiveAuthComponent implements OnInit {
         }
     }
 
+    /** Shows what was typed, or hides it again; the caret stays where it was, to type on */
+    toggleResponse (): void {
+        keepCaretWhile(this.input.nativeElement, () => {
+            this.showResponse = !this.showResponse
+        })
+    }
+
     previous (): void {
         if (this.step > 0) {
             this.step--
+            this.showResponse = false
         }
         this.input.nativeElement.focus()
     }
@@ -116,6 +126,7 @@ export class KeyboardInteractiveAuthComponent implements OnInit {
             return
         }
         this.step++
+        this.showResponse = false
         this.input.nativeElement.focus()
     }
 

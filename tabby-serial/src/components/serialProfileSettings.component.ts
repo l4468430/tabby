@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types */
 import { Component, OnDestroy } from '@angular/core'
 import { Subscription, debounceTime, distinctUntilChanged, map } from 'rxjs'
-import { FullyDefined, HostAppService, Platform, ProfileSettingsComponent } from 'tabby-core'
+import { FullyDefined, HostAppService, Platform, ProfileSettingsComponent, keepCaretWhile } from 'tabby-core'
 import { SerialPortInfo, BAUD_RATES, SerialProfile } from '../api'
 import { SerialService } from '../services/serial.service'
 import { SerialProfilesService } from '../profiles'
@@ -20,6 +20,15 @@ export class SerialProfileSettingsComponent implements ProfileSettingsComponent<
     private watchingPorts: Subscription | null = null
     /** The address of the port on another machine while the editor shows a port of this machine: had back on switching */
     private addressPutAside = NETWORK_PORT_EMPTY
+    /** Whether the word of the port on another machine is shown as typed; the editor opens with it hidden */
+    showWord = false
+
+    /** Shows the word as typed, or hides it again; the caret stays where it was, to type on */
+    toggleWord (input: HTMLInputElement): void {
+        keepCaretWhile(input, () => {
+            this.showWord = !this.showWord
+        })
+    }
 
     constructor (
         private serial: SerialService,

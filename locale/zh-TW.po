@@ -5295,3 +5295,21 @@ msgstr "裝置在 {minutes} 分鐘內沒有請求 {name}"
 #: tabby-serial/src/components/serialTab.component.ts:402
 msgid "Cannot send {name}"
 msgstr "無法傳送 {name}"
+
+#: tabby-core/src/components/promptModal.component.pug:18
+#: tabby-serial/src/components/serialProfileSettings.component.pug:86
+msgid "Show the password"
+msgstr "顯示密碼"
+
+#: tabby-core/src/components/promptModal.component.pug:18
+#: tabby-serial/src/components/serialProfileSettings.component.pug:86
+msgid "Hide the password"
+msgstr "隱藏密碼"
+
+#: tabby-ssh/src/components/keyboardInteractiveAuthPanel.component.pug:30
+msgid "Show the response"
+msgstr "顯示回答"
+
+#: tabby-ssh/src/components/keyboardInteractiveAuthPanel.component.pug:30
+msgid "Hide the response"
+msgstr "隱藏回答"

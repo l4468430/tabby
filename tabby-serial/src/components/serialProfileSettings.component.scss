@@ -5,7 +5,10 @@
     align-items: stretch;
     gap: 6px;
 
-    > .form-control {
+    // a group of a field and its eye too, which the app gives a third of the line otherwise: in a
+    // column so narrow the eye would go under the field
+    > .form-control,
+    > .input-group {
         width: 100%;
     }
 }

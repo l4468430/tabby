@@ -76,3 +76,21 @@ export function serializeFunction <T extends () => Promise<any>> (fn: T): T {
         return res
     }) as T
 }
+
+/**
+ * Runs `change`, which changes what kind a text field is, as between one that shows a password as
+ * typed and one that hides it, and keeps the field as it was to type in: with the focus, and its
+ * selection where it was. A field loses its selection when it changes its kind, and changes it
+ * once drawn anew, after `change` returns: the selection is put back then.
+ */
+export function keepCaretWhile (input: HTMLInputElement, change: () => void): void {
+    // a field that had not the focus has its caret go to the end
+    const held = document.activeElement === input
+    const from = held ? input.selectionStart : input.value.length
+    const to = held ? input.selectionEnd : input.value.length
+    change()
+    setTimeout(() => {
+        input.focus()
+        input.setSelectionRange(from, to)
+    })
+}

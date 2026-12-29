@@ -1,13 +1,23 @@
 .modal-body
-    input.form-control(
-        [type]='password ? "password" : "text"',
-        autofocus,
-        [(ngModel)]='value',
-        #input,
-        [placeholder]='prompt',
-        (keyup.enter)='ok()',
-        (keyup.esc)='cancel()',
-    )
+    .input-group
+        input.form-control(
+            [type]='password && !showPassword ? "password" : "text"',
+            autofocus,
+            [(ngModel)]='value',
+            #input,
+            [placeholder]='prompt',
+            (keyup.enter)='ok()',
+            (keyup.esc)='cancel()',
+        )
+        // the mouse going down on the button takes the focus from nothing: the caret stays in the input, to type on
+        button.btn.btn-secondary(
+            *ngIf='password',
+            type='button',
+            (mousedown)='$event.preventDefault()',
+            (click)='togglePassword()',
+            [ngbTooltip]='(showPassword ? "Hide the password" : "Show the password")|translate',
+        )
+            i.fas([class.fa-eye]='!showPassword', [class.fa-eye-slash]='showPassword')
     .d-flex.align-items-start.mt-2
         checkbox(
             *ngIf='showRememberCheckbox',
