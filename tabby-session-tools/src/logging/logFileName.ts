@@ -52,6 +52,7 @@ function expandVariables (segment: string, ctx: LogFileNameContext): string {
         hour: formatTimestamp('HH', ctx.date),
         minute: formatTimestamp('mm', ctx.date),
         second: formatTimestamp('ss', ctx.date),
+        millisecond: formatTimestamp('SSS', ctx.date),
     }
     return segment.replace(/\{([a-z]+)\}/g, (match, key: string) => variables[key] ?? match)
 }

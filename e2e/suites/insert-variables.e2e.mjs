@@ -83,7 +83,7 @@ const chipsShown = await chips(nameLine)
 const variablesWord = await word('Variables')
 const xshellWord = await word('Xshell style')
 const labels = await page.evaluate(`[...(${nameLine}).querySelectorAll('.d-flex span.text-muted')].map(s => s.textContent.trim())`)
-expect('IV-1: under the file name, every variable it may hold is offered, and what Xshell writes for the same', [chipsShown, labels], ([c, l]) => JSON.stringify(c.slice(0, 13)) === JSON.stringify(['{name}', '{type}', '{host}', '{user}', '{port}', '{date}', '{time}', '{year}', '{month}', '{day}', '{hour}', '{minute}', '{second}']) && JSON.stringify(c.slice(13)) === JSON.stringify(['%n', '%Y', '%m', '%d', '%H', '%M', '%S']) && JSON.stringify(l) === JSON.stringify([variablesWord, xshellWord]))
+expect('IV-1: under the file name, every variable it may hold is offered, and what Xshell writes for the same', [chipsShown, labels], ([c, l]) => JSON.stringify(c.slice(0, 14)) === JSON.stringify(['{name}', '{type}', '{host}', '{user}', '{port}', '{date}', '{time}', '{year}', '{month}', '{day}', '{hour}', '{minute}', '{second}', '{millisecond}']) && JSON.stringify(c.slice(14)) === JSON.stringify(['%n', '%Y', '%m', '%d', '%H', '%M', '%S', '%L']) && JSON.stringify(l) === JSON.stringify([variablesWord, xshellWord]))
 expect('IV-2: the name starts as it is set, with the input to itself', v, s => typeof s.value === 'string' && s.setting === s.value && s.preview !== null)
 const chip = (line, text) => `[...(${line}).querySelectorAll('button.font-monospace')].find(b => b.textContent.trim() === ${JSON.stringify(text)})`
 
@@ -149,6 +149,18 @@ await key('End', 'End', 35)
 await click(chip(formatLine, '%d'), 500)
 expect('IV-13: an Xshell date token too', await page.evaluate(`(${formatInput}).value`), 'YYYY' + formatBefore + '%d')
 expect('IV-14: its tip says the day of the sample', [await tipOn(chip(formatLine, '%d')), await tipOf('29')], ([tip, said]) => tip === said)
+
+// ------------------------------------------------------------ the millisecond, in a variable and as Xshell writes it
+await click(nameInput, 200)
+await key('a', 'KeyA', 65, 2)
+await click(chip(nameLine, '{millisecond}'), 500)
+v = await state()
+expect('IV-15: {millisecond} is put in place of what is selected, and gives the milliseconds of the sample session, three digits', [v.value, v.preview], ([value, preview]) => value === '{millisecond}' && /[\\/]123\.log$/.test(preview))
+await key('End', 'End', 35)
+await click(chip(nameLine, '%L'), 500)
+v = await state()
+expect('IV-16: Xshell\'s %L is put after it, and gives the same', [v.value, v.preview], ([value, preview]) => value === '{millisecond}%L' && /[\\/]123123\.log$/.test(preview))
+expect('IV-17: and the tip on each says the milliseconds of the sample session', [[await tipOn(chip(nameLine, '{millisecond}')), await tipOn(chip(nameLine, '%L'))], await Promise.all([tipOf('123'), tipOf('123')])], ([tips, said]) => JSON.stringify(tips) === JSON.stringify(said))
 await page.shot(`${shotDir}/insert-variables.png`)
 
 page.close()

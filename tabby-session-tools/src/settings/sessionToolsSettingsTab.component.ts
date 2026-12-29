@@ -45,7 +45,8 @@ const SAMPLE_CONTEXT: LogFileNameContext = {
     host: '10.0.0.1',
     user: 'root',
     port: '22',
-    date: new Date(2026, 10, 29, 9, 30, 5),
+    // with milliseconds: what a name's {millisecond} gives for it is not a row of zeros
+    date: new Date(2026, 10, 29, 9, 30, 5, 123),
 }
 
 /** What is the matter with a rule's pattern, as the page says it under the rule */
@@ -136,8 +137,8 @@ export class SessionToolsSettingsTabComponent implements OnDestroy {
         const inTheName = offered(text => expandLogFileNamePart(text, SAMPLE_CONTEXT))
         const inTheTime = offered(text => formatTimestamp(text, SAMPLE_CONTEXT.date))
         const inTheXshellTime = offered(text => expandPercentDateTokens(text, SAMPLE_CONTEXT.date))
-        this.fileNameVariables = ['{name}', '{type}', '{host}', '{user}', '{port}', '{date}', '{time}', '{year}', '{month}', '{day}', '{hour}', '{minute}', '{second}'].map(inTheName)
-        this.xshellNameTokens = ['%n', '%Y', '%m', '%d', '%H', '%M', '%S'].map(inTheName)
+        this.fileNameVariables = ['{name}', '{type}', '{host}', '{user}', '{port}', '{date}', '{time}', '{year}', '{month}', '{day}', '{hour}', '{minute}', '{second}', '{millisecond}'].map(inTheName)
+        this.xshellNameTokens = ['%n', '%Y', '%m', '%d', '%H', '%M', '%S', '%L'].map(inTheName)
         this.formatTokens = this.timestampTokens.split(' ').map(inTheTime)
         this.xshellFormatTokens = ['%Y', '%y', '%m', '%d', '%H', '%I', '%M', '%S', '%L'].map(inTheXshellTime)
         for (const type of KNOWN_SESSION_TYPES) {

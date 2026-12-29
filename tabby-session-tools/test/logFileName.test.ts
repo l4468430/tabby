@@ -51,6 +51,23 @@ test('accepts Xshell-style tokens and subdirectories', () => {
     )
 })
 
+test('gives the millisecond too, three digits, in a variable and as Xshell writes it', () => {
+    const sharp = { ...context, date: new Date(2026, 10, 29, 9, 5, 7, 42) }
+    assert.equal(
+        buildLogFilePath('/tmp/x', '{date}_{time}{millisecond}', sharp),
+        path.join('/tmp', 'x', '20261129_090507042.log'),
+    )
+    assert.equal(
+        buildLogFilePath('/tmp/x', '%Y%m%d_%H%M%S%L', sharp),
+        path.join('/tmp', 'x', '20261129_090507042.log'),
+    )
+    // the name of a second apart were the same without them
+    assert.equal(
+        buildLogFilePath('/tmp/x', '{name}_{date}_{time}', { ...sharp, date: new Date(2026, 10, 29, 9, 5, 7, 900) }),
+        buildLogFilePath('/tmp/x', '{name}_{date}_{time}', sharp),
+    )
+})
+
 test('sanitizes whatever the variables produce', () => {
     const unsafe = { ...context, name: 'bad/name:*?' }
     assert.equal(buildLogFilePath('/tmp/x', '{name}.log', unsafe), path.join('/tmp', 'x', 'bad_name___.log'))
