@@ -583,7 +583,10 @@ export class XTermFrontend extends Frontend {
         this.configureColors(profile.terminalColorScheme)
 
         if (this.enableWebGL) {
-            this.attachWebGLAddon()
+            // A renderer made by a recovery asked for meanwhile, while attach() waited, is kept
+            if (!this.webGLAddon) {
+                this.attachWebGLAddon()
+            }
             this.platformService.displayMetricsChanged$.pipe(
                 takeUntil(this.destroyed$),
             ).subscribe(() => {
@@ -1522,6 +1525,15 @@ export class XTermFrontend extends Frontend {
      * hidden, and flushes any GPU context recovery deferred until now.
      */
     reactivate (): void {
+        // Nothing is to be recovered in a pane that is not attached: its renderer is made by
+        // attach(), which a tab is shown before it has run to the end. A recovery asked for
+        // until then would only stay pending, and when the pane is shown again after that it
+        // would make a second renderer in place of the one attach() made. The first xterm lets
+        // go of without the cursor blink timer of the WebGL addon, which keeps it, and the whole
+        // terminal with it, alive for as long as the app runs.
+        if (!this.isAttachActive()) {
+            return
+        }
         // An app- or window-level GPU reset can blank the canvas without firing
         // xterm's per-canvas contextlost event, so pendingRendererRecovery stays
         // unset. Treat a WebGL frontend that has lost its addon as needing
@@ -1540,12 +1552,17 @@ export class XTermFrontend extends Frontend {
     }
 
     private attachWebGLAddon (): void {
+        // The renderer there is, if any, is let go of first: xterm drops it when the new one is
+        // set without the cursor blink timer of the addon, as above
+        disposeWebglAddon(this.webGLAddon)
         const addon = new WebglAddon()
         // xterm fires this when the GPU drops the canvas context (driver reset,
         // backgrounded app, too many live contexts).
         addon.onContextLoss(() => this.onWebGLContextLoss())
         this.xterm.loadAddon(addon)
         this.webGLAddon = addon
+        // A renderer made now is a whole one, whatever recovery was pending
+        this.pendingRendererRecovery = false
     }
 
     private onWebGLContextLoss (): void {

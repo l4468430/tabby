@@ -13,6 +13,15 @@ import { connect, sleep } from '../cdp-lib.mjs'
 
 const [port, shotDir] = process.argv.slice(2)
 const page = await connect(port)
+// A window on the desktop is focused while its tabs come and go, and the cursor of a focused
+// terminal blinks: what a terminal let go of while it blinks keeps is held by the blink's timer,
+// and is seen here only with the page taken for focused. The window of the instance is off the
+// screen and has no focus of its own.
+await page.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+/** How often the cursor of a focused terminal blinks: the timer of the WebGL addon (@xterm/addon-webgl, 600 ms), and of nothing else in the app */
+const BLINK_MS = 600
+// Those timers are counted from here on: every interval of the blink made is kept on a list, and taken off when cleared
+await page.evaluate(`(() => { window.__blinks = []; const set = window.setInterval, clear = window.clearInterval; window.setInterval = (fn, ms, ...rest) => { const id = set.call(window, fn, ms, ...rest); if (ms === ${BLINK_MS}) window.__blinks.push(id); return id }; window.clearInterval = id => { const at = window.__blinks.indexOf(id); if (at >= 0) window.__blinks.splice(at, 1); return clear.call(window, id) }; return true })()`)
 /** Tabs a batch opens and closes; the lines each is given */
 const TABS_A_BATCH = 5
 const LOCAL_BATCHES = 3
@@ -62,9 +71,9 @@ const measure = async () => {
   await sleep(400)
   const heap = await page.send('Runtime.getHeapUsage', {})
   const dom = await page.send('Memory.getDOMCounters', {})
-  return { mb: heap.usedSize / 1048576, nodes: dom.nodes, states: await statesHeld(), tabs: await terminalTabs() }
+  return { mb: heap.usedSize / 1048576, nodes: dom.nodes, states: await statesHeld(), tabs: await terminalTabs(), blinks: await evaluate(`window.__blinks.length`) }
 }
-const say = (when, m) => console.log(`        ${when}: ${m.mb.toFixed(1)} MB, ${m.nodes} nodes, a state for ${m.states} of ${m.tabs} terminal tabs`)
+const say = (when, m) => console.log(`        ${when}: ${m.mb.toFixed(1)} MB, ${m.nodes} nodes, a state for ${m.states} of ${m.tabs} terminal tabs, ${m.blinks} blinking`)
 
 /** The text a device or a host is taken to print: long lines, some with the words the rules of highlighting look for */
 const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,:;_-/()[]{}='
@@ -229,6 +238,32 @@ if (!com) {
   expect(`TM-6: and few nodes: under ${MOST_NODES_A_TAB} a tab (${serial.aTab.nodes.toFixed(1)} a tab)`, serial.aTab.nodes, nodes => nodes < MOST_NODES_A_TAB)
   await page.shot(`${shotDir}/tab-memory-2-serial.png`)
 }
+
+// ------------------------------------------------------------ local tabs opened together, closed from the front
+// As tabs are had at work: several open at once, and each one closed, or gone back to, has the one
+// behind it shown again, its terminal drawn again by the renderer of the WebGL addon. A renderer
+// made afresh then in place of the one still there has xterm let the first go without the timer
+// of the cursor's blink, and the timer keeps the first, its terminal and its tab, for as long as
+// the app runs. Of that the heap tells little, a terminal's scrollback being outside it: the
+// timers of the blink alive are counted.
+const beforeTogether = await measure()
+say('before', beforeTogether)
+for (let n = 0; n < TABS_A_BATCH; n++) {
+  await openLocal()
+  await feed(LINES)
+}
+await page.shot(`${shotDir}/tab-memory-3-together.png`)
+for (let n = 0; n < TABS_A_BATCH; n++) {
+  await closeFront()
+}
+// the blink of a terminal let go of while its cursor was to start blinking begins up to BLINK_MS after
+await sleep(BLINK_MS + 200)
+const together = await measure()
+say(`after ${TABS_A_BATCH} local tabs opened together and closed from the front`, together)
+expect(`TM-7: the session tools hold a state for the terminal tabs that are open then, and for none of the ${TABS_A_BATCH} closed`, [together.states, together.tabs], ([states, tabs]) => states === tabs)
+expect(`TM-8: and the page keeps little of a tab closed: under ${MOST_MB_A_TAB} MB a tab (${((together.mb - beforeTogether.mb) / TABS_A_BATCH).toFixed(2)} a tab)`, together.mb - beforeTogether.mb, mb => mb < MOST_MB_A_TAB * TABS_A_BATCH)
+expect(`TM-9: and few nodes: under ${MOST_NODES_A_TAB} a tab (${((together.nodes - beforeTogether.nodes) / TABS_A_BATCH).toFixed(1)} a tab)`, together.nodes - beforeTogether.nodes, nodes => nodes < MOST_NODES_A_TAB * TABS_A_BATCH)
+expect(`TM-10: and the cursor of no terminal closed keeps blinking: at most the one timer of the terminal in front alive (${together.blinks})`, together.blinks, blinks => blinks <= 1)
 
 page.close()
 console.log(`\ndone: ${failures} failed`)
