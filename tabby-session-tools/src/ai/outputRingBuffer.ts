@@ -2,6 +2,8 @@ import { AnsiStripper } from '../logging/ansiStripper'
 
 /** Default memory cap for one session's plain-text output ring buffer (2 MiB) */
 export const DEFAULT_RING_BUFFER_BYTES = 2 * 1024 * 1024
+/** The longest unfinished line kept before it is committed as it stands, in UTF-16 units */
+const MAX_PARTIAL_CHARS = 16384
 
 export interface OutputLine {
     seq: number
@@ -83,36 +85,58 @@ export class OutputRingBuffer {
         if (!plain) {
             return
         }
+        // Whether the unfinished line took text or lost some since it was last committed; it counts
+        // as altered then, and only then
         let altered = false
-        for (const ch of plain) {
-            if (ch === '\n') {
-                this.pendingCR = false
-                this.commitPartial()
-                altered = false
-            } else if (ch === '\r') {
-                this.pendingCR = true
-            } else if (ch === '\b') {
-                if (this.pendingCR) {
-                    this.pendingCR = false
+        let at = 0
+        while (at < plain.length) {
+            // Up to the next newline, carriage return or backspace the text goes on in one piece
+            let stop = plain.length
+            for (let i = at; i < plain.length; i++) {
+                const code = plain.charCodeAt(i)
+                if (code === 10 || code === 13 || code === 8) {
+                    stop = i
+                    break
                 }
-                if (this.partial.length > 0) {
-                    this.partial = this.partial.slice(0, -1)
-                    altered = true
-                }
-            } else {
+            }
+            if (stop > at) {
                 if (this.pendingCR) {
                     // Lone CR followed by printable text rewrites the current line (progress bars, prompts)
-                    altered = altered || this.partial.length > 0
                     this.partial = ''
                     this.pendingCR = false
                 }
-                this.partial += ch
-                altered = true
-                if (this.partial.length > 16384) {
+                let text = plain.slice(at, stop)
+                // What does not fit in the longest line kept is committed in pieces, as it went on past it a character at a time
+                while (text) {
+                    const room = MAX_PARTIAL_CHARS + 1 - this.partial.length
+                    if (text.length < room) {
+                        this.partial += text
+                        break
+                    }
+                    this.partial += text.slice(0, room)
+                    text = text.slice(room)
                     this.commitPartial()
-                    altered = false
                 }
+                altered = this.partial.length > 0
             }
+            if (stop === plain.length) {
+                break
+            }
+            const code = plain.charCodeAt(stop)
+            if (code === 10) {
+                this.pendingCR = false
+                this.commitPartial()
+                altered = false
+            } else if (code === 13) {
+                this.pendingCR = true
+            } else if (this.pendingCR) {
+                this.pendingCR = false
+            }
+            if (code === 8 && this.partial.length > 0) {
+                this.partial = this.partial.slice(0, -1)
+                altered = true
+            }
+            at = stop + 1
         }
         if (altered && this.partial) {
             this.partialSeq = ++this.seq
@@ -208,7 +232,10 @@ export class OutputRingBuffer {
     }
 
     private commitPartial (): void {
-        const text = this.partial
+        // One string, flat: the line went on in pieces, each piece a string holding the one before,
+        // and a line kept as such a tree costs many times its text. Slicing a whole string gives the
+        // same string made one piece, in V8 at least; where it does not, the line is only kept as it was
+        const text = this.partial.length > 1 ? this.partial.slice(0) : this.partial
         this.partial = ''
         const line: OutputLine = { seq: ++this.seq, text }
         this.lines.push(line)
